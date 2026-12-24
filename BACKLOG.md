@@ -5,31 +5,6 @@ Práce, která se zrovna nedělá. Priorita je pořadí sekcí; uzavřený ticke
 
 ## Vysoká priorita
 
-### BL-12 — Claudemon: vyhodnotit klikatelný prototyp UI
-**Oblast:** UX · docs/prototypes/claudemon-ui.html
-
-Prototyp ukazuje cílový stav: chat uprostřed, průběh změny jako trať, požadavky s důkazy,
-board a připravenost projektu. Data jsou ukázková a žádný agent neběží. Bez vyhodnocení by se
-formát stavu (BL-14) navrhoval naslepo a GUI by si později vynutilo jeho změnu.
-
-Závěry z prvního kola (2026-12-24), zapracované do prototypu i plánu: začíná se chatem
-s orchestrátorem a výběr ticketu je až druhý krok; přibyl diff, cena a výstup každého kroku
-a vracení mezi kroky. Druhé kolo: přepínání projektů, a pořadí ticketů.
-Třetí kolo: volba „kolik najednou“ zrušená, pořadí plyne ze závislostí a stránka Práce má
-úzké sloupce chat, diagram běhu a detail ticketu. Čtvrté kolo: práci jde přidat a zadání
-změnit i za běhu. Páté kolo: projekt má jedinou obrazovku se stálým chatem, diagram
-a board jsou dva pohledy, náležitosti jsou v nastavení a projekt se zakládá nad složkou.
-Šesté kolo: návraty kroků jsou vidět
-na bloku, hotové tickety mají seznam s hledáním. Sedmé kolo: backlog
-z GUI zmizel, tickety přicházejí jen chatem, aby se GUI nevázalo na konkrétní tracker.
-Prototyp schválen 2026-12-24. Po
-nezávislé revizi je stránka jen pro čtení: diagram, board, detail ticketu a seznam čekajících dotazů. Ovládá se
-v terminálu vedle ní. Tato
-úprava čeká na potvrzení.
-
-**Hotovo když:** je zapsané, které obrazovky a akce zůstávají, co se mění a jaké údaje musí
-BL-13 a BL-14 ukládat, aby je GUI mohlo zobrazit
-
 ### BL-13 — Požadavky a scénáře u každého ticketu
 **Oblast:** workflow · plugins/feature
 
@@ -138,7 +113,7 @@ naváže z uloženého stavu
 
 Při více ticketech naráz není z terminálu vidět, co běží, co čeká a na čem. Stránka Práce
 z prototypu: živý stav jako diagram závislostí nebo board, detail jednoho ticketu a seznam toho,
-co čeká na člověka. Stojí vedle terminálu s orchestrátorem a je jen pro čtení. Závisí na BL-12 a BL-17.
+co čeká na člověka. Stojí vedle terminálu s orchestrátorem a je jen pro čtení. Vychází z vyhodnoceného prototypu (BL-12) a závisí na BL-17.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
 
 **Pozor:** stránka nic nezapisuje ani nespouští; všechno ovládání je v terminálu
@@ -170,7 +145,7 @@ integrací nechají rodiče otevřeného
 ### BL-20 — Claudemon: detail požadavků
 **Oblast:** UX · plugins/claude-monitor
 
-Bez něj jsou důkazy vidět jen v terminálu. Vychází z prototypu a závisí na BL-12 a BL-16.
+Bez něj jsou důkazy vidět jen v terminálu. Vychází z vyhodnoceného prototypu (BL-12) a závisí na BL-16.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P05.
 
 **Hotovo když:** GUI zobrazí požadavky i u jediného FR, počty za FR i AC, původní a poslední

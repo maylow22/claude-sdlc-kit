@@ -118,7 +118,7 @@ Kontrolní agent kód neopravuje. Vydá verdikt CHANGES s nálezem a ticket se v
 
 ## 6. Backlog v pořadí realizace
 
-Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim odpovídají tickety P01 = BL-13, P02 = BL-14, P03 = BL-15, P04 = BL-16, P07 = BL-17, P11 = BL-23, P10 = BL-18, P08 = BL-19, P05 = BL-20, P06 = BL-21, P09 = BL-22. Před nimi se v BL-12 vyhodnotí [klikatelný prototyp UI](../prototypes/claudemon-ui.html), aby formát stavu počítal s tím, co má GUI zobrazit.
+Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim odpovídají tickety P01 = BL-13, P02 = BL-14, P03 = BL-15, P04 = BL-16, P07 = BL-17, P11 = BL-23, P10 = BL-18, P08 = BL-19, P05 = BL-20, P06 = BL-21, P09 = BL-22. Před nimi se v BL-12 vyhodnotil [klikatelný prototyp UI](../prototypes/claudemon-ui.html). Co z něj plyne pro formát stavu, je zapsané u BL-12 v BACKLOG.done.md.
 
 | Vydání | ID | Dodávka | Závisí na | Hotovo, když |
 |---|---|---|---|---|

@@ -3,6 +3,35 @@
 Tickety, které opustily `BACKLOG.md`. Nejnovější nahoře. Nic z toho není práce,
 která by čekala na udělání.
 
+### BL-12 — Claudemon: vyhodnotit klikatelný prototyp UI
+**Closed:** 2026-12-24 · done · claude/eloquent-rubin-wdzqbd
+**Oblast:** UX · docs/prototypes/claudemon-ui.html
+
+Prototyp ukazoval cílový stav GUI na ukázkových datech, bez běžícího agenta. Bez vyhodnocení by
+se formát stavu (BL-14) navrhoval naslepo a GUI by si později vynutilo jeho změnu.
+
+**Hotovo když:** je zapsané, které obrazovky a akce zůstávají, co se mění a jaké údaje musí
+BL-13 a BL-14 ukládat, aby je GUI mohlo zobrazit
+
+**Řešení:** prototyp prošel několika koly připomínek a nezávislou revizí. Výsledná podoba je
+v `docs/prototypes/claudemon-ui.html`, pravidla v `docs/plans/claude-sdlc-kit-plan.md`.
+
+- **Zůstává:** přehled projektů, stránka Práce s diagramem závislostí a boardem jako dvěma
+  pohledy na totéž, detail ticketu (průběh kroků s vracením, požadavky s důkazy, diff, cena),
+  seznam „Čeká na vás“, nastavení projektu jako dialog a seznam hotových ticketů s hledáním.
+- **Zmizelo:** chat v prohlížeči, všechna tlačítka, která něco spouštějí nebo schvalují,
+  backlog a zakládání projektu. Stránka je jen pro čtení a stojí vedle terminálu
+  s orchestrátorem, kde se všechno ovládá. Akce z webu jsou odložené (BL-21).
+- **Zrušeno cestou:** volba „kolik najednou“ (pořadí plyne ze závislostí) a vazba na konkrétní
+  tracker (tickety přicházejí přes orchestrátora).
+- **Co musí BL-13 ukládat:** požadavky a scénáře se stabilním ID, způsob kontroly, očekávání
+  a revizi, ke které se vážou výsledky.
+- **Co musí BL-14 ukládat:** projekt se složkou, repozitáři a náležitostmi; ticket se stavem,
+  závislostmi, větví, výchozím commitem a aktuálním krokem; každý pokus kroku s verdiktem,
+  výstupem, cílem a důvodem návratu a číslem kola; otevřené dotazy s ticketem a typem; výchozí
+  a poslední výsledek každého scénáře; čas dokončení kvůli posledním pěti hotovým. Tokeny, cena
+  a otisk diffu mají místo ve schématu, sbírat se začnou s BL-20.
+
 ### BL-1 — Dashboard umí jen tmavý režim
 **Closed:** 2026-09-21 · done · main
 **Oblast:** UX · plugins/claude-monitor/tools/claude_monitor.py
