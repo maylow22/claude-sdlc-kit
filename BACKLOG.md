@@ -20,7 +20,8 @@ Třetí kolo: volba „kolik najednou“ zrušená, pořadí plyne ze závislost
 změnit i za běhu. Páté kolo: projekt má jedinou obrazovku se stálým chatem, diagram
 a board jsou dva pohledy, náležitosti jsou v nastavení a projekt se zakládá nad složkou.
 Šesté kolo: návraty kroků jsou vidět
-na bloku, backlog a hotové tickety mají seznam s hledáním, zdrojem může být Jira.
+na bloku, hotové tickety mají seznam s hledáním. Sedmé kolo: backlog
+z GUI zmizel, tickety přicházejí jen chatem, aby se GUI nevázalo na konkrétní tracker.
 Prototyp zatím není schválený.
 
 **Hotovo když:** je zapsané, které obrazovky a akce zůstávají, co se mění a jaké údaje musí
@@ -125,7 +126,7 @@ běhu jde ticket přidat i pozastavit, stejný ticket nejde spustit dvakrát a o
 Práce se zadává v chatu, takže bez něj by se orchestrátor ovládal z terminálu a prohlížeč by se
 jen díval. Stránka Práce z prototypu: stálý chat vlevo, uprostřed živý stav
 jako diagram závislostí nebo board. Orchestrátor běží ve složce projektu, takže sem patří i založení
-projektu nad existující, naklonovanou nebo novou složkou a výběr ticketů z backlogu nebo z Jiry.
+projektu nad existující, naklonovanou nebo novou složkou. Backlog se v GUI neukazuje, tickety přicházejí chatem.
 Závisí na BL-12 a BL-17.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
 
