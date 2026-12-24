@@ -57,7 +57,7 @@ Zobrazení v Claudemonu (třetí vydání, do té doby stejné údaje vypíše C
 2. **Kontrola a schválení.** Rozšířit stávající plan review o kontrolu pokrytí v obou směrech. Každá povinnost má scénář a každý scénář má oporu v zadání nebo schváleném upřesnění. Uživatel schválí rozsah, scénáře, způsob ověření a plán v dnešním kroku 3. Uloží se revize. Ve stejném kroku se rozhodne, zda testy píše hlavní agent, nebo izolovaný tester.
 3. **Testy a výchozí běh.** U malého ticketu píše testy hlavní agent. U většího je před krokem 4 napíše izolovaný tester, který dostane schválené scénáře a výchozí revizi, smí přidat testy a fixture a produktový kód měnit nesmí. Výchozí výsledek v obou případech pořizuje **nástroj, ne agent**: založí dočasný worktree z výchozího commitu, přenese do něj pouze testy, fixture a konfiguraci testů, spustí cílené testy, zaznamená výsledek a worktree uklidí. Běh nezávisí na stavu implementace, proto jde provést i po ní. Využije se nejnižší vhodná úroveň, která skutečně ověří uživatelský výsledek. E2E zůstává pro celý průchod aplikací.
 4. **Implementace.** Hlavní agent postupuje po funkčních celcích, průběžně spouští dotčené scénáře a po opravách kontroluje regrese. Zachovat stávající rozdělení kontextu, lint, E2E, nezávislé review, opravy a dokumentaci.
-5. **Finální kontrola.** Security zůstává poslední kontrolou diffu. Teprve po ní a po opravách jejích nálezů se jednou spustí celá schválená sada včetně dříve zelených scénářů a dohodnuté regresní sady. Jakákoli další změna kódu, testů či dokumentace produktu zneplatní všechny výsledky a sada se spustí znovu. Která kontrola je změnou „dotčená“, se neodhaduje. O opakování security po větším zásahu rozhoduje dnešní pravidlo kroku 10.
+5. **Finální kontrola.** Security zůstává poslední kontrolou diffu. Teprve po ní a po opravách jejích nálezů se jednou spustí celá schválená sada včetně dříve zelených scénářů a dohodnuté regresní sady. Jakákoli další změna kódu, testů či dokumentace produktu zneplatní všechny výsledky a sada se spustí znovu. Která kontrola je změnou „dotčená“, se neodhaduje. Po změně kódu se před sadou zopakuje i security. Celý okruh popisuje Vracení mezi kroky v části 4.
 6. **Konzultace a uzavření.** Krok 11 ukáže výsledky i při blokaci. Krok 12 znovu ověří shodu schválené revize, obsahu a důkazů před přesunem do BACKLOG.done.md. Samotný administrativní přesun ticketu evidovat odděleně. Zachovat výslovný souhlas s commitem a pushem i ruční otevření PR přes URL.
 
 ## 4. Co znamená červená a zelená
@@ -79,12 +79,35 @@ GREEN vyžaduje úspěch všech povinných automatických kontrol scénáře nad
 - U čistého refaktoringu chránit chování průchodem PASS → GREEN. U čisté dokumentace použít schválenou kontrolu dokumentu. Nevyrábět umělé selhání.
 - U podticketů spustit nad společnou výslednou verzí i scénáře rodiče. Pouhý součet úspěchů jednotlivých větví nestačí.
 
+### Vracení mezi kroky
+
+Kontrolní agent kód neopravuje. Vydá verdikt CHANGES s nálezem a ticket se vrátí tomu, kdo ho umí vyřešit. Návrat spouští workflow podle verdiktu, agenti si práci nepředávají mezi sebou.
+
+| Kdo vrací | Komu | Co poběží znovu |
+|---|---|---|
+| Review plánu | Plán | Plán a jeho review |
+| E2E, Lint | Kód | Kód, E2E, Lint |
+| Review | Kód | Kód, E2E, Lint, Review |
+| Security, nález v kódu | Kód | Kód, E2E, Lint, Security |
+| Security, nález v dokumentaci | Dokumentace | Dokumentace, Security |
+| Finální běh | Kód | Kód, E2E, Lint, Security, Finální běh |
+| Člověk u schválení nebo konzultace | krok, který vybere, s povinným komentářem | vše od vybraného kroku, u kódu bez opakování review a dokumentace |
+| Kdokoli, když je chybné samotné zadání | Rozpad | nová revize požadavků a nové schválení člověkem |
+
+- **Znovu běží jen nutný okruh.** Vynechané kroky zůstanou zelené s poznámkou, nad kterou verzí proběhly. Když oprava sáhne do souborů mimo nález, poběží znovu i review a dokumentace. Rozsah porovná nástroj z diffu.
+- **Security a finální běh se po změně kódu opakují vždy**, pokud už proběhly. Jsou to poslední kontroly výsledku.
+- **Druhý pokus kontroly je nový agent s čistým kontextem.** Dostane totéž co poprvé, nikoli historii sporu.
+- **Po dvou automatických kolech rozhoduje člověk:** ještě jedno kolo, nebo odložit nález do backlogu. Odložit nejde nesplněný scénář ani security nález critical a high. Limit platí pro ticket, návrat člověkem ho vynuluje.
+- **Každé kolo zůstává v historii** s důvodem, výstupem a cenou. Nic se nepřepisuje.
+
 ## 5. Technický návrh
 
 - **Specifikace v Gitu.** Zachovat stručné Done when. Každý ticket má složku .sdlc/<ticket>/ s požadavky (requirements.json), schváleným plánem, rozhodnutími z bran a závěrečným shrnutím. Složka cestuje ve feature větvi. Soubory po schválení plánu jsou jeden commit, shrnutí jde do commitu s kódem. Agenti sami necommitují a oba commity podléhají dnešnímu výslovnému souhlasu. První z nich se schvaluje spolu s plánem v kroku 3. S --yolo se neprovede a jeho soubory jdou až do závěrečného commitu. requirements.json nese ID, zdroj, revizi, požadavky, scénáře, očekávání a odkazy na testy. GUI ho vykreslí čitelně. Staré BL tickety načítat beze změny. Volný text dostane lokální ID. Citlivá data z Jiry nekopírovat automaticky.
 - **Stav běhu.** Lokální SQLite mimo worktree, například ~/.claude/sdlc/sdlc.sqlite3. Oddělit projekt, ticket, revizi zadání, běh, pokusy, schválení a důkazy. **Zapisující modul vlastní plugin feature**, protože se oba pluginy instalují a verzují zvlášť. claude-monitor databázi pouze čte a kontroluje verzi schématu. Akce z webu v P06 volají CLI pluginu feature. Bez něj monitor nabízí jen čtení. Stavové přechody ověří Python. Model dodává návrhy a vysvětlení.
 - **Důkaz.** Ukládat výchozí commit, otisk relevantního obsahu včetně necommitnutých a nových souborů, verzi testu, ID scénáře, identitu runneru, počet testů, čas, výsledek a cestu k lokálnímu reportu. Zahrnout konfiguraci a fixture. Samotné HEAD nestačí, protože kód se commituje až na konci. Z otisku vynechat závěrečné shrnutí a administrativní přesun ticketu, které vznikají až po finálním běhu. Revize requirements.json se hlídá zvlášť.
 - **Formát výsledků.** První adaptér čte JUnit XML, které umí pytest, Playwright i Vitest a které Python zpracuje standardní knihovnou. Scénář se s testem páruje přes ID v názvu testu, například AC-02. Runner bez JUnit výstupu, například unittest, dostane vlastní adaptér až podle potřeby.
+- **Výstup kroku.** U každého pokusu uložit verdikt, závěrečnou zprávu agenta nebo report nástroje, cílový krok návratu a otisk diffu před krokem a po něm. Z otisků GUI složí celý diff i samotnou poslední opravu. Celý přepis práce agenta se nekopíruje, uloží se jen odkaz na transcript, který může časem zmizet.
+- **Cena kroku.** U každého pokusu uložit model, čas a tokeny rozdělené na vstup, výstup a cache. Subagent má vlastní součet. Kroky hlavního agenta se oddělí podle začátku a konce kroku v transcriptu, takže jde o přibližnou hodnotu. Částka v dolarech je odhad podle ceníku API, u předplatného se neúčtuje. Neznámý model ukáže jen tokeny. Neměřený krok má „neměřeno“, nikdy nulu.
 - **Prostředí výchozího běhu.** Dočasný worktree nemá nainstalované závislosti ani lokální konfiguraci. Projekt proto určí přípravný příkaz. Když chybí nebo selže, výsledek je BLOCKED, nikdy RED.
 - **Obnova.** Po pádu označit nedokončený pokus jako přerušený. Před pokračováním porovnat worktree, revizi a otisky. Znovu spustit neplatné kontroly. flow-status může zobrazovat stav i nadále, rozhoduje uložený výsledek.
 - **GUI (třetí vydání).** Začít čtením přes existující lokální HTTP server. Později přidat povolené akce s kontrolou původu, oprávnění a očekávané revize. Nespouštět libovolný shellový příkaz z ticketu nebo browseru. Logy filtrovat a omezit jejich životnost.
@@ -97,13 +120,13 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 | Vydání | ID | Dodávka | Závisí na | Hotovo, když |
 |---|---|---|---|---|
 | 1 | P01 | Schéma FR/AC, složka ticketu, rozpad zadání a rozšíření plan review | — | Každý nový ticket měnící chování má nejméně jeden FR a AC. Nepokrytá část Done when i přidaný předpoklad jsou vidět. Změna textu projde bez scénářů. |
-| 1 | P02 | SQLite, revize, výsledky a CLI v pluginu feature | P01 | Dva worktrees stejného projektu se nepletou a po restartu lze obnovit běh. |
+| 1 | P02 | SQLite, revize, výsledky a CLI v pluginu feature | P01 | Dva worktrees stejného projektu se nepletou a po restartu lze obnovit běh. Každý pokus kroku má uložený výstup, důvod návratu, tokeny a otisk diffu. |
 | 1 | P03 | Výchozí běh v dočasném worktree a adaptér JUnit XML | P02 | Pilotní chyba je RED, chybějící nová funkce MISSING, nedostupný runner BLOCKED a již funkční kontrola PASS. Výsledek je stejný před implementací i po ní. |
-| 1 | P04 | Finální běh po security a podmínka uzavření v krocích 11 a 12 | P03 | Jediný neúspěšný, přeskočený nebo zastaralý scénář zabrání uzavření i s --yolo. |
+| 1 | P04 | Finální běh po security a podmínka uzavření v krocích 11 a 12 | P03 | Jediný neúspěšný, přeskočený nebo zastaralý scénář zabrání uzavření i s --yolo. Návrat spustí jen předepsaný okruh a po dvou kolech se zastaví u člověka. |
 | 2 | P07 | Orchestrátor a worktree pro každý ticket | P04 | Dva nezávislé tickety běží souběžně, každý ve vlastní session a worktree. Stejný ticket nejde spustit dvakrát. Krok 2 umí převzít připravenou větev. Orchestrátor nepíše kód a po restartu naváže z uloženého stavu. |
 | 2 | P10 | Fronta dotazů | P07 | Dotazy ze dvou běžících ticketů jsou na jednom místě v terminálu. Odpověď dojde správnému ticketu a zapíše se do jeho rozhodnutí. |
 | 2 | P08 | Rozpad story na podtickety, závislosti a společné ověření | P07, P10 | Podticket se spustí až po splnění závislostí. Dvě zelené větve s nefunkční integrací nechají rodiče otevřeného. |
-| 3 | P05 | Detail požadavků v Claudemonu | P04 | GUI vždy zobrazí požadavky i u jediného FR, počty za FR i AC, původní a poslední výsledek a konkrétní důvod blokace. |
+| 3 | P05 | Detail požadavků v Claudemonu | P04 | GUI vždy zobrazí požadavky i u jediného FR, počty za FR i AC, původní a poslední výsledek a konkrétní důvod blokace. Po otevření začíná chatem s orchestrátorem. Kliknutí na krok ukáže jeho pokusy, výstup a cenu, diff lze zúžit na poslední opravu. |
 | 3 | P06 | Schvalování, opakování, spouštění a odpovědi na dotazy z GUI | P05, P07, P10 | Uživatel vrátí návrh, schválí revizi, zopakuje kontrolu, spustí ticket nebo odpoví na dotaz. Staré okno nemůže schválit novou revizi. |
 | později | P09 | Další testovací a agentní adaptéry, historie a editor | P05, P07 | Druhý runner a druhý agent prokážou společný formát výsledků bez změny pravidel uzavření. |
 

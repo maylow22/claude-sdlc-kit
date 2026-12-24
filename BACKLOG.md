@@ -12,6 +12,10 @@ Prototyp ukazuje cílový stav: chat uprostřed, průběh změny jako trať, po�
 board a připravenost projektu. Data jsou ukázková a žádný agent neběží. Bez vyhodnocení by se
 formát stavu (BL-14) navrhoval naslepo a GUI by si později vynutilo jeho změnu.
 
+Závěry z prvního kola (2026-12-24), zapracované do prototypu i plánu: začíná se chatem
+s orchestrátorem a výběr ticketu je až druhý krok; přibyl diff, cena a výstup každého kroku
+a vracení mezi kroky. Zbývá potvrdit druhou verzi.
+
 **Hotovo když:** je zapsané, které obrazovky a akce zůstávají, co se mění a jaké údaje musí
 BL-13 a BL-14 ukládat, aby je GUI mohlo zobrazit
 
@@ -35,7 +39,8 @@ BL-13.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P02.
 
 **Pozor:** stav zapisuje nástroj, ne agent; claude-monitor databázi jen čte
-**Hotovo když:** dva worktrees stejného projektu se nepletou a po restartu lze běh obnovit
+**Hotovo když:** dva worktrees stejného projektu se nepletou, po restartu lze běh obnovit a každý
+pokus kroku má uložený výstup, důvod návratu, tokeny a otisk diffu
 
 ### BL-15 — Výchozí běh testů nad původní verzí
 **Oblast:** testy · plugins/feature
@@ -53,11 +58,12 @@ funkční kontrola PASS a výsledek je stejný před implementací i po ní
 **Oblast:** workflow · plugins/feature
 
 Ticket jde dnes uzavřít i s přeskočeným nebo zastaralým testem. Celá sada poběží jednou až po
-security a uzavření odmítne cokoli neprokázaného. Závisí na BL-15.
+security a uzavření odmítne cokoli neprokázaného. Patří sem i pravidla vracení mezi kroky, dnes
+neomezená a popsaná jen v próze. Závisí na BL-15.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P04.
 
 **Hotovo když:** jediný neúspěšný, přeskočený nebo zastaralý scénář zabrání uzavření i s
-`--yolo` a proběhl pilot z části 7 plánu s porovnáním tokenů a času
+`--yolo`, návrat spustí jen předepsaný okruh a po dvou kolech se zastaví u člověka a proběhl pilot z části 7 plánu s porovnáním tokenů a času
 
 ## Střední priorita
 
@@ -133,7 +139,7 @@ Bez něj jsou důkazy vidět jen v terminálu. Vychází z prototypu a závisí 
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P05.
 
 **Hotovo když:** GUI zobrazí požadavky i u jediného FR, počty za FR i AC, původní a poslední
-výsledek a konkrétní důvod blokace
+výsledek, konkrétní důvod blokace, diff a u každého kroku pokusy, výstup a cenu
 
 ### BL-21 — Claudemon: schvalování, spouštění a odpovědi
 **Oblast:** UX · plugins/claude-monitor

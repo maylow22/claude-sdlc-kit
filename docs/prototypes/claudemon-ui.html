@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Claudemon prototyp</title>
-<meta name="claude:search" content="Klikatelný prototyp ovládání agentního vývoje: seznam ticketů podle toho, kdo je na řadě, průběh jedné změny jako trať s kroky, chat s orchestrátorem a panel požadavků s důkazy před a po. Uživatel schvaluje plány, odpovídá na dotazy a zadává práci. Teplá tmavá i světlá podoba. Software factory, kanban, agent dashboard.">
+<meta name="claude:search" content="Klikatelný prototyp ovládání agentního vývoje. Začíná chatem s orchestrátorem, u ticketu ukazuje průběh jako trať s cenou a výstupem kroků, vracení mezi kroky, diff a požadavky s důkazy před a po. Uživatel schvaluje plány, odpovídá na dotazy a zadává práci. Teplá tmavá i světlá podoba. Software factory, kanban, agent dashboard.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light dark;
@@ -27,6 +27,7 @@ nav button[aria-current=page]{background:var(--soft);color:var(--fg);font-weight
 .btn{border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-height:44px;font-weight:570;background:var(--card)}
 .btn:hover{border-color:var(--dim)}.btn.pri{background:var(--hot);border-color:var(--hot);color:var(--onhot)}
 #work{display:grid;grid-template-columns:272px minmax(0,1fr) 344px;min-height:0}
+#work.solo{grid-template-columns:minmax(0,1fr) 344px}
 aside,#mid{min-height:0;overflow-y:auto}
 #list{border-inline-end:1px solid var(--line);padding:14px 10px}
 #list h2{font-size:13px;color:var(--dim);padding:14px 10px 5px;display:flex;justify-content:space-between}
@@ -41,14 +42,23 @@ code{font:13px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 .st{flex:none;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;border:1px solid;color:var(--dim)}
 .st.ask{background:var(--att);border-color:var(--att);color:#191817}.st.run{color:var(--hot)}.st.done{color:var(--ok)}
 #flow{display:block;width:100%;margin-top:10px}
-#flow text{fill:var(--dim);font-size:13px;text-anchor:middle;stroke:var(--card);stroke-width:5;paint-order:stroke;stroke-linejoin:round}#flow .cur text{fill:var(--fg);font-weight:650}
+#flow text{fill:var(--dim);font-size:13px;text-anchor:middle}#flow .cur text{fill:var(--fg);font-weight:650}
 #flow .rail{stroke:var(--line);stroke-width:6;fill:none;stroke-linejoin:round;stroke-linecap:round}#flow .rail.on{stroke:var(--hot)}
 #flow g{cursor:pointer}#flow .n{fill:var(--card);stroke:var(--line);stroke-width:3}
 #flow .ok .n{fill:var(--hot);stroke:var(--hot)}#flow .cur .n{stroke:var(--hot);stroke-width:4}#flow .cur.ask .n{stroke:var(--att);fill:var(--att)}
-#flow .skip .n{stroke-dasharray:3 4}#flow .skip text{text-decoration:line-through}
+#flow .skip .n{stroke-dasharray:3 4}#flow .skip text{opacity:.55}.tl button{padding:0}
 #flow .halo{fill:var(--hot);opacity:.22;transform-box:fill-box;transform-origin:center;animation:h 1.8s ease-in-out infinite}#flow .ask .halo{fill:var(--att)}
 #flow .tick{stroke:var(--onhot);stroke-width:2.5;fill:none}#flow .loop{stroke:var(--bad);stroke-width:2.5;stroke-dasharray:5 5;fill:none}
 @keyframes h{50%{transform:scale(1.35);opacity:.08}}
+#flow .stale .n{stroke:var(--att);stroke-dasharray:4 3}#flow .price{font-size:13px;font-weight:400!important}#flow .try{fill:var(--attink);font-weight:650}
+.back{color:var(--dim);margin-top:4px;font-size:14px}.back b{color:var(--bad)}
+.tot{display:flex;gap:2px 16px;flex-wrap:wrap;font-size:14px;font-variant-numeric:tabular-nums}
+#sw{display:flex;gap:4px;margin:8px 0 0 -10px}#sw button,.pick button{padding:8px 12px;border-radius:8px;color:var(--dim);min-height:44px}#sw [aria-selected=true]{background:var(--soft);color:var(--fg);font-weight:600}
+.pick{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.pick [aria-pressed=true]{background:var(--att);color:#191817;font-weight:600}.pick button{border:1px solid var(--line)}
+.df{border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}.df>div:first-child{display:flex;justify-content:space-between;gap:10px;padding:9px 13px;background:var(--soft)}
+.df .ln{display:grid;grid-template-columns:44px minmax(max-content,1fr);width:100%;font:13px/1.65 ui-monospace,Menlo,monospace;white-space:pre;padding:0 12px 0 0}.df .ln:hover{outline:1px solid var(--hot);outline-offset:-1px}.df .ln i{font-style:normal;color:var(--dim);text-align:end;padding-inline-end:10px}
+.df .add{background:color-mix(in srgb,var(--ok) 17%,transparent)}.df .del{background:color-mix(in srgb,var(--bad) 17%,transparent)}.scroll{overflow-x:auto}.scroll>div{min-width:max-content}
+.try-box{border-top:1px solid var(--line);padding:12px 0}.try-box>div{display:flex;justify-content:space-between;gap:8px}.try-box pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft);border-radius:9px;padding:10px 12px;font:13px/1.55 ui-monospace,Menlo,monospace;margin:8px 0}
 .waves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;position:relative;margin-top:12px}
 .waves>div{display:grid;gap:10px;align-content:center}.waves svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .waves path{fill:none;stroke:var(--line);stroke-width:3}.waves path.on{stroke:var(--hot)}
@@ -108,11 +118,29 @@ footer .btn{min-height:44px;padding:6px 12px;flex:none}
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const STEPS=[['Rozpad','hlavní agent'],['Plán','hlavní agent'],['Review plánu','plan-reviewer'],['Schválení','vy'],['Výchozí běh','nástroj'],['Kód','hlavní agent'],['E2E','e2e-tester'],['Lint','linter'],['Review','reviewer'],['Dokumentace','doc-writer'],['Security','security-reviewer'],['Finální běh','nástroj'],['Konzultace','vy'],['Commit a PR','vy']];
 const SAY={1:'Rozpad je hotový, píšu plán.',2:'Plán kontroluje nezávislý reviewer.',4:'Nástroj pouští testy nad původní verzí v dočasném worktree.',5:'Výchozí stav je zaznamenaný, píšu kód.',8:'Kód prochází review ve třech pohledech.',10:'Security kontroluje výsledný diff i dokumentaci.',11:'Pouštím celou schválenou sadu nad finální verzí.'};
-const LAB={run:'Agent pracuje',ask:'Čeká na vás',dep:'Čeká na jiné',done:'Hotovo'};
+const LAB={run:'Agent pracuje',ask:'Čeká na vás',dep:'Čeká na jiné',done:'Hotovo'},MAX=2;
+const COST=[[18,.24,2],[41,.58,4],[63,.71,3],0,[0,0,1],[128,1.92,14],[54,.49,6],[11,.05,1],[96,1.12,5],[37,.41,4],[82,.98,4],[0,0,2],0,0]; // tis. tokenů, USD, minuty
+const FAIL={'FA-122':{8:['Kontrola role je jen v rozhraní, API export pustí komukoli přihlášenému (export.py:31).']},
+'FA-123':{8:['Tlačítko neposílá zvolené období.','Období se posílá v místním čase místo UTC.','Při prázdném období spadne na 500.']}};
+const OUT=(t,i,n)=>[
+`${t.fr.length} požadavků, ${acs(t).length} scénářů. Každá část zadání má svůj scénář.`,
+`1. Upravit službu exportu\n2. Doplnit testy podle scénářů\n3. Napojit na stávající oprávnění`,
+'VERDICT: PASS\nBlokujících nálezů: 0. Pojmenované soubory i pořadí kroků sedí s kódem.',
+'Plán a skladba kroků schváleny.',
+acs(t).map(a=>`${a.id} ${a.before||(t.id==='BL-31'?'RED':'MISSING')}`).join('\n')+'\nKontrolní běh stávajících testů prošel.',
+n?'Opraven nález z předchozího kola. Změněno jen to, čeho se týkal.':'Implementováno podle plánu, dotčené scénáře průběžně procházejí.',
+'VERDICT: PASS\n1 nový průchod, 14 stávajících prošlo.',
+'VERDICT: CLEAN\nFormátovač upravil 2 soubory, typy bez chyb.',
+'VERDICT: PASS\nChyby 0, zjednodušení 1 (drobné), rozsah odpovídá plánu.',
+'VERDICT: WRITTEN\nDoplněna stránka o exportu a záznam v CHANGELOG.',
+'VERDICT: PASS\nVstupy, přístupy i dokumentace bez nálezu.',
+acs(t).map(a=>`${a.id} GREEN`).join('\n')+'\nRegresní sada 212 z 212.',
+'Commit a push schváleny.','Commit a3f9c21, větev pushnutá, odkaz na PR připravený.'][i];
 const ac=(id,t,how,before,now,exp,got)=>({id,t,how,before,now,exp,got});
-const start=()=>({view:'work',sel:'FA-121',tab:'req',step:null,ret:false,setup:false,open:['FA-121/AC-02'],n:32,
+const hist=(...a)=>Object.fromEntries(a.map(i=>[i,[{v:1}]]));
+const start=()=>({view:'work',sel:'ORCH',tab:'req',mid:'chat',part:'all',step:null,ret:false,to:null,setup:false,open:['FA-121/AC-02'],n:32,
 T:[
-{id:'FA-121',story:1,wave:0,title:'Export faktur do CSV za období',branch:'feature/FA-121-csv-export',step:5,st:'run',loop:[11,5],skip:[6],deps:[],
+{id:'FA-121',story:1,wave:0,title:'Export faktur do CSV za období',branch:'feature/FA-121-csv-export',step:5,st:'run',loop:[11,5],why:'AC-02 vrátil navíc fakturu 117 z 1. listopadu.',rounds:1,h:{...hist(0,1,2,3,4,5,7,8,9,10),11:[{v:0,o:'AC-01 GREEN\nAC-02 RED: očekáváno 101, 102, 103, naměřeno 101, 102, 103, 117\nAC-03 GREEN\nAC-04 GREEN',to:5}]},q:[7,10,11,12,13],skip:[6],deps:[],
  fr:[{id:'FR-01',t:'Období',ac:[ac('AC-01','První i poslední den jsou zahrnuty','API test','RED','GREEN','faktury 1. a 31. 10.','faktury 1. a 31. 10.'),ac('AC-02','Faktury mimo rozsah chybí','API test','RED','RED','ID 101, 102, 103','ID 101, 102, 103, 117')]},
  {id:'FR-02',t:'Oprávnění',ac:[ac('AC-03','Bez oprávnění přijde 403 a žádná data','Integrační test','PASS','GREEN','403, prázdné tělo','403, prázdné tělo')]},
  {id:'FR-03',t:'Formát',ac:[ac('AC-04','CSV zachová diakritiku i čárku v názvu','Test parserem','RED','GREEN','„Dvořák, s.r.o.“','„Dvořák, s.r.o.“')]}],
@@ -124,9 +152,9 @@ T:[
  fr:[{id:'FR-01',t:'Spuštění exportu',ac:[ac('AC-01','Tlačítko stáhne soubor za zvolené období','E2E test','','','','')]}],log:[{t:'Spustím se, až budou hotové FA-121 a FA-122.'}]},
 {id:'FA-124',story:1,wave:2,title:'Společné ověření story',branch:'',step:-1,st:'dep',skip:[9],deps:['FA-123'],
  fr:[{id:'FR-01',t:'Celý průchod',ac:[ac('AC-01','Účetní projde od přehledu ke správnému souboru','E2E test','','','','')]}],log:[{t:'Po sloučení větví spustím scénáře celé story nad společnou verzí.'}]},
-{id:'BL-31',title:'Enter odesílá formulář dvakrát',branch:'feature/BL-31-double-submit',step:3,st:'ask',skip:[6,9],deps:[],
- fr:[{id:'FR-01',t:'Jedno odeslání',ac:[ac('AC-01','Jeden Enter vytvoří právě jednu objednávku','Test komponenty','','','1 objednávka','')]}],log:[{t:'Plán prošel review bez blokujících nálezů.'},{card:'gate'}]},
-{id:'BL-29',title:'Překlep v patičce faktury',branch:'feature/BL-29-preklep',step:14,st:'done',skip:[2,4,6,8,9,10,11],deps:[],fr:[],log:[{t:'Změna textu, schválená bez scénářů. Ručně potvrzeno při konzultaci.'}]}],
+{id:'BL-31',title:'Enter odesílá formulář dvakrát',branch:'feature/BL-31-double-submit',step:3,st:'ask',rounds:0,h:{0:[{v:1}],1:[{v:1},{v:1}],2:[{v:0,o:'VERDICT: CHANGES\nPlán zakazuje tlačítko až po odpovědi serveru, druhý Enter tedy stihne projít.',to:1},{v:1}]},skip:[6,9],deps:[],
+ fr:[{id:'FR-01',t:'Jedno odeslání',ac:[ac('AC-01','Jeden Enter vytvoří právě jednu objednávku','Test komponenty','','','1 objednávka','')]}],log:[{t:'Review plánu ho jednou vrátil, protože nepokrýval rychlé druhé stisknutí. Opravená verze prošla.'},{card:'gate'}]},
+{id:'BL-29',title:'Překlep v patičce faktury',branch:'feature/BL-29-preklep',step:14,st:'done',h:hist(0,1,3,5,7,12,13),q:[],skip:[2,4,6,8,9,10,11],deps:[],fr:[],log:[{t:'Změna textu, schválená bez scénářů. Ručně potvrzeno při konzultaci.'}]}],
 O:[{t:'Story FA-12 Export faktur pro účetní jsem rozdělil na čtyři tickety. První dva běží souběžně, každý ve vlastním worktree.'},{card:'queue'}],
 R:[['Repozitáře','fakturace-api, fakturace-web, fakturace-qa',1],['Pravidla projektu','CLAUDE.md a 6 pravidel v .sdlc/context',1],['Testovací prostředí','pytest a Playwright, výstup JUnit XML',1],['Přípravný příkaz','Bez něj skončí výchozí běh jako BLOCKED',0],['Dokumentace','Wiki má 14 stránek, poslední změna včera',1],['Postup nasazení','Popsaný v docs/deploy.md',1],['Přístupy','Agenti nevidí produkční tajemství',1],['Brány člověka','Plán, konzultace, commit, změny oprávnění',1]]});
 let S=start();const wait={};
@@ -134,40 +162,71 @@ const tk=id=>S.T.find(t=>t.id===id),cur=()=>tk(S.sel);
 const okFr=f=>f.ac.every(a=>a.now==='GREEN'),acs=t=>t.fr.flatMap(f=>f.ac);
 const say=(t,x)=>t.log.push(typeof x==='string'?{t:x}:x);
 
-function go(t){ // jeden krok ticketu
+S.T.forEach(prep);
+function prep(t){t.h??={};t.rounds??=0;t.q??=STEPS.map((_,i)=>i).filter(i=>i>t.step&&!t.skip.includes(i))}
+const size=t=>.7+(t.id.charCodeAt(4)*7+t.id.charCodeAt(t.id.length-1)*5)%9/10;
+const price=(t,i,n)=>COST[i]&&COST[i].map((v,k)=>v*(k===2?1:size(t))*(n?.45:1));
+const sum=(t,f=()=>1)=>Object.entries(t.h).reduce((a,[i,l])=>(l.forEach((_,n)=>{const c=f(+i,n)&&price(t,+i,n);if(c)c.forEach((v,k)=>a[k]+=v)}),a),[0,0,0]);
+const usd=v=>v.toLocaleString('cs',{minimumFractionDigits:2,maximumFractionDigits:2})+' $',tok=v=>Math.round(v)+' tis. tokenů',mins=v=>Math.max(1,Math.round(v))+' min';
+const state=(t,i)=>t.skip.includes(i)?'skip':i===t.step?'cur':t.q.includes(i)?(t.h[i]?'stale':''):t.h[i]?'ok':'';
+const names=l=>l.map(i=>STEPS[i][0]).join(', ');
+function back(t,from,to,why,by){ // vrácení: co poběží znovu
+  const all=i=>!t.skip.includes(i);
+  t.q=(to<5?STEPS.map((_,i)=>i).filter(i=>i>=to):to===9?[9,10,11,12,13]:[5,6,7,...(from===8?[8]:[]),...(t.h[10]?[10]:[]),...STEPS.map((_,i)=>i).filter(i=>i>from&&i!==10||i===10&&!t.h[10]&&i>=from),...(from>=11?[11,12,13]:[])]).filter(all);
+  t.q=[...new Set(t.q)].sort((a,b)=>a-b);
+  t.loop=[from,to];t.why=why;t.st='run';t.step=t.q.shift();
+  say(t,`${by} vrací ticket ke kroku ${STEPS[to][0]}: ${why}`);
+}
+function go(t){ // dokončí aktuální krok a přejde na další
   if(t.st!=='run')return;
-  do t.step++;while(t.skip.includes(t.step));
-  if(t.step>5)t.loop=null;
-  if(SAY[t.step])say(t,SAY[t.step]);
-  if(t.step===5)acs(t).forEach(a=>{if(!a.before)a.before=t.id==='BL-31'?'RED':'MISSING'});
-  if(t.step>11)acs(t).forEach(a=>{a.now='GREEN';a.got=a.got&&a.id!=='AC-02'?a.got:a.exp||'podle očekávání'});
+  const i=t.step,l=t.h[i]??=[],why=FAIL[t.id]?.[i]?.[l.length];
+  if(why){l.push({v:0,o:'VERDICT: CHANGES\n'+why,to:5});
+    if(t.rounds>=MAX){t.st='ask';t.why=why;return say(t,{card:'lim'})}
+    t.rounds++;return back(t,i,5,why,STEPS[i][0])}
+  l.push({v:1});
+  if(i===4)acs(t).forEach(a=>{if(!a.before)a.before=t.id==='BL-31'?'RED':'MISSING'});
+  if(i===11)acs(t).forEach(a=>{a.now='GREEN';a.got=a.exp||'podle očekávání'});
+  if(t.loop&&i===t.loop[0])t.loop=null;
+  next(t);
+}
+function next(t){
+  if(!t.q.length){t.step=14;t.st='done';say(t,'Commit je na větvi a důkazy jsou uložené. PR otevřete z připraveného odkazu.');
+    S.T.forEach(d=>{if(d.st==='dep'&&d.deps.every(i=>tk(i).st==='done')){d.st='run';d.step=0;d.q=STEPS.map((_,i)=>i).filter(i=>i>0&&!d.skip.includes(i));d.branch='feature/'+d.id+(d.wave===1?'-export-button':'-story-check');say(d,'Závislosti jsou hotové, začínám rozpadem.');S.O.push({t:d.id+' má splněné závislosti, spustil jsem ho.',go:d.id});auto(d)}});return}
+  t.step=t.q.shift();
+  if(t.loop&&t.step===t.loop[0]&&STEPS[t.step][1]==='vy')t.loop=null;
+  if(SAY[t.step]&&!t.h[t.step])say(t,SAY[t.step]);
   if(t.step===3){t.st='ask';say(t,{card:'gate'})}
   if(t.step===12){t.st='ask';say(t,{card:'fin'})}
-  if(t.step>=14){t.st='done';say(t,'Commit je na větvi a důkazy jsou uložené. PR otevřete z připraveného odkazu.');
-    S.T.forEach(d=>{if(d.st==='dep'&&d.deps.every(i=>tk(i).st==='done')){d.st='run';d.step=0;d.branch='feature/'+d.id+(d.wave===1?'-export-button':'-story-check');say(d,'Závislosti jsou hotové, začínám rozpadem.');S.O.push({t:d.id+' má splněné závislosti, spustil jsem ho.'});auto(d)}})}
 }
-function auto(t){clearTimeout(wait[t.id]);t.auto=t.st==='run';if(t.auto)wait[t.id]=setTimeout(()=>{go(t);auto(t);draw()},1500)}
+function auto(t){clearTimeout(wait[t.id]);t.auto=t.st==='run';if(t.auto)wait[t.id]=setTimeout(()=>{go(t);auto(t);draw()},1200)}
 function act(a,v){
   const t=cur();
   if(a==='view'){S.view=v;S.setup=false}
-  if(a==='sel'){S.sel=v;S.view='work';S.ret=S.setup=false;S.step=null;S.tab='req'}
+  if(a==='sel'){S.sel=v;S.view='work';S.ret=S.setup=false;S.step=null;S.tab='req';S.mid='chat';S.part='all'}
+  if(a==='mid')S.mid=v;
+  if(a==='part')S.part=v;
+  if(a==='to')S.to=+v;
+  if(a==='steps')S.step=null;
+  if(a==='line'){$('msg').value=v+' ';$('msg').focus()}
   if(a==='tab')S.tab=v;
   if(a==='step'){S.tab='log';S.step=+v}
   if(a==='opt')answer(t,v);
-  if(a==='ok'){t.log.at(-1).off=1;t.log.push({me:1,t:t.step===3?'Schvaluji plán.':'Schvaluji commit a push.'});t.st='run';go(t);auto(t)}
-  if(a==='back'){S.ret=true;setTimeout(()=>$('msg').focus())}
+  if(a==='ok'){t.log.at(-1).off=1;t.log.push({me:1,t:t.step===3?'Schvaluji plán.':'Schvaluji commit a push.'});t.st='run';t.h[t.step]=[...(t.h[t.step]||[]),{v:1}];next(t);auto(t)}
+  if(a==='more'){t.log.at(-1).off=1;t.log.push({me:1,t:'Ještě jedno kolo.'});t.rounds++;back(t,t.step,5,t.why,STEPS[t.step][0]);auto(t)}
+  if(a==='later'){t.log.at(-1).off=1;t.log.push({me:1,t:'Odložit nález do backlogu.'});say(t,'Nález je v backlogu a v závěrečném shrnutí zůstane jako otevřený.');t.loop=null;t.st='run';next(t);auto(t)}
+  if(a==='back'){S.ret=true;S.mid='chat';S.to=t.step===3?1:5;setTimeout(()=>$('msg').focus())}
   if(a==='unret')S.ret=false;
-  if(a==='again'){const x=acs(t).find(q=>q.id===v);x.now='běží';setTimeout(()=>{x.now='GREEN';x.got=x.exp;t.loop=null;say(t,v+' po opravě prošel. Změna kódu zneplatnila starší výsledky, proto projde review, security a na konci celá sada.');auto(t);draw()},1300)}
+  if(a==='again'){const x=acs(t).find(q=>q.id===v);x.now='běží';setTimeout(()=>{x.now='GREEN';x.got=x.exp;say(t,v+' po opravě prošel. Kód se změnil, proto znovu poběží '+names(t.q.filter(i=>i<12))+'.');auto(t);draw()},1300)}
   if(a==='setup'){S.view='work';S.sel='ORCH';S.setup=true;S.O.push({t:'Jaký příkaz připraví čistý worktree ke spuštění testů? V repozitáři jsem našel cíl „make bootstrap“.'});$('msg').value='Použij make bootstrap';setTimeout(()=>$('msg').focus())}
-  draw(a==='sel'||a==='ok'||a==='opt'||a==='setup');
+  draw(['sel','ok','opt','setup','more','later','mid'].includes(a));
 }
 function answer(t,v){t.log.at(-1).off=1;t.log.push({me:1,t:v});say(t,'Zapsal jsem to do rozhodnutí ticketu. Ostatní agenti se na to už ptát nebudou.');t.st='run';auto(t)}
 function send(v){
   const t=cur();
   if(S.sel==='ORCH'){S.O.push({me:1,t:v});
     if(S.setup){S.R[3]=['Přípravný příkaz',v,1];S.setup=false;S.O.push({t:'Uloženo do pravidel projektu. Všechny náležitosti jsou hotové.'})}
-    else{const n={id:'BL-'+S.n++,title:v.length>70?v.slice(0,67)+'…':v,step:0,st:'run',skip:[9],deps:[],fr:[{id:'FR-01',t:'Požadavek ze zadání',ac:[ac('AC-01',v.length>120?v.slice(0,117)+'…':v,'Navrhne agent','','','','')]}],log:[{me:1,t:v},{t:'Založil jsem ticket a worktree, rozpadám zadání na požadavky.'}]};n.branch='feature/'+n.id;S.T.push(n);S.O.push({t:'Zadal jsem to jako '+n.id+'. Ozvu se s plánem ke schválení.',go:n.id});auto(n)}}
-  else if(S.ret){t.log.at(-1).off=1;t.log.push({me:1,t:v});S.ret=false;const plan=t.step===3;t.step=plan?1:5;t.st='run';say(t,plan?'Přepracuji plán a pošlu ho znovu přes review.':'Vracím se ke kódu. Dosavadní výsledky přestávají platit.');if(!plan)acs(t).forEach(a=>a.now='');auto(t)}
+    else{const n={id:'BL-'+S.n++,title:v.length>70?v.slice(0,67)+'…':v,step:0,st:'run',skip:[9],deps:[],fr:[{id:'FR-01',t:'Požadavek ze zadání',ac:[ac('AC-01',v.length>120?v.slice(0,117)+'…':v,'Navrhne agent','','','','')]}],log:[{me:1,t:v},{t:'Založil jsem ticket a worktree, rozpadám zadání na požadavky.'}]};n.branch='feature/'+n.id;prep(n);S.T.push(n);S.O.push({t:'Zadal jsem to jako '+n.id+'. Ozvu se s plánem ke schválení.',go:n.id});auto(n)}}
+  else if(S.ret){t.log.at(-1).off=1;t.log.push({me:1,t:v});S.ret=false;const f=t.step;t.h[f]=[...(t.h[f]||[]),{v:0,o:v,to:S.to}];t.rounds=0;back(t,f,S.to,v,'Člověk');if(S.to<6)acs(t).forEach(a=>{a.now='';if(S.to<4)a.before=''});auto(t)}
   else if(t.st==='ask'&&t.step===0)answer(t,v);
   else{t.log.push({me:1,t:v});say(t,'Připsal jsem to k ticketu jako upřesnění. Pokud to mění schválený rozsah, vrátím se s novou verzí plánu.')}
 }
@@ -180,6 +239,7 @@ function card(m,t){
   if(m.card==='q')return`<div class="ask-card"><h3>${esc(m.q)}</h3><p>${esc(m.t)}</p><div class="row">${m.o.map((o,i)=>btn('opt',o,o,i?'':'pri')).join('')}</div></div>`;
   if(m.card==='gate')return`<div class="ask-card"><h3>Schválit plán ${t.id}?</h3><dl class="sum"><dt>Požadavky</dt><dd>${t.fr.length}, scénářů ${acs(t).length}</dd><dt>Poběží</dt><dd>${STEPS.filter((s,i)=>i>3&&i<12&&!t.skip.includes(i)).map(s=>s[0]).join(', ')}</dd>${t.skip.length?`<dt>Vynechá se</dt><dd>${t.skip.map(i=>STEPS[i][0]).join(', ')}</dd>`:''}</dl><div class="row">${btn('ok','plan','Schválit plán','pri')}${btn('back','plan','Vrátit s komentářem')}</div></div>`;
   if(m.card==='fin')return`<div class="ask-card"><h3>Schválit commit a push ${t.id}?</h3><p>${t.fr.length} z ${t.fr.length} požadavků splněno. Review ani security nemají otevřený nález.</p><div class="row">${btn('ok','fin','Schválit commit a push','pri')}${btn('back','fin','Vrátit s komentářem')}</div></div>`;
+  if(m.card==='lim')return`<div class="ask-card"><h3>${STEPS[t.step][0]} vrací ${t.id} už potřetí</h3><p>${esc(t.why)}</p><p>Po ${MAX} automatických kolech rozhodujete vy. Vracení zatím stálo ${usd(sum(t,(i,n)=>n)[1])}.</p><div class="row">${btn('more','r','Ještě jedno kolo','pri')}${btn('later','r','Odložit nález do backlogu')}</div></div>`;
   const q=S.T.filter(x=>x.st==='ask');
   return q.length?`<div class="ask-card"><h3>Na vaše rozhodnutí čeká ${q.length}</h3>${q.map(x=>`<div class="row"><button type="button" class="btn" id="q-${x.id}" data-a="sel" data-v="${x.id}">${x.id} ${esc(x.title)}</button></div>`).join('')}</div>`:'<p>Teď od vás nic nepotřebuji.</p>';
 }
@@ -187,34 +247,44 @@ const put=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h;return true}};
 function draw(jump){
   const f=document.activeElement?.id,t=cur(),orch=S.sel==='ORCH',work=S.view==='work',ready=S.R.filter(r=>r[2]).length;
   put($('nav'),[['work','Práce'],['board','Board'],['ready',`Připravenost ${ready}/${S.R.length}`]].map(([k,x])=>`<button id="v-${k}" data-a="view" data-v="${k}" ${S.view===k?'aria-current="page"':''}>${x}</button>`).join(''));
-  $('work').hidden=!work;$('page').hidden=work;
+  $('work').hidden=!work;$('work').className=orch?'solo':'';$('list').hidden=orch;$('page').hidden=work;
   const G=[['Čeká na vás','ask','you'],['Agenti pracují','run',''],['Čeká na jiné tickety','dep',''],['Hotovo','done','']];
   if(!work)return page(G,ready),f&&$(f)?.focus();
   put($('list'),`<button class="item" id="item-ORCH" data-a="sel" data-v="ORCH" aria-current="${orch}"><b>Orchestrátor</b><small>Celý projekt a story FA-12</small></button>`+G.map(([n,k,c])=>{const l=S.T.filter(x=>x.st===k);return l.length?`<h2 class="${c}">${n}<span>${l.length}</span></h2>`+l.map(x=>sel(x,'item')+` aria-current="${x.id===S.sel}"><b>${esc(x.title)}</b><small><span>${x.id}</span><span>${where(x)}</span></small></button>`).join(''):''}).join(''));
   if(orch){put($('hero'),`<h1>Export faktur pro účetní</h1><small>Story FA-12, ${S.T.filter(x=>x.story&&x.st==='done').length} ze 4 ticketů hotové</small><div class="waves" id="waves"><svg aria-hidden="true"></svg>${[0,1,2].map(w=>`<div>${S.T.filter(x=>x.story&&x.wave===w).map(x=>sel(x,'tk')+`><b>${esc(x.title)}</b><small>${x.id}, ${where(x)}</small></button>`).join('')}</div>`).join('')}</div>`);links()}
-  else{put($('hero'),`<div class="top"><h1>${esc(t.title)}</h1><span class="st ${t.st}">${LAB[t.st]}</span></div><small>${t.id}${t.branch?` <code>${esc(t.branch)}</code> ve vlastním worktree`:', worktree vznikne při spuštění'}</small><svg id="flow" role="group" aria-label="Průběh změny"></svg>`);flow(t)}
+  else{put($('hero'),`<div class="top"><h1>${esc(t.title)}</h1><span class="st ${t.st}">${LAB[t.st]}</span></div><small>${t.id}${t.branch?` <code>${esc(t.branch)}</code> ve vlastním worktree`:', worktree vznikne při spuštění'}</small><svg id="flow" role="group" aria-label="Průběh změny"></svg>${t.loop?`<p class="back"><b>${STEPS[t.loop[0]][0]} → ${STEPS[t.loop[1]][0]}</b>, kolo ${t.rounds||1}: ${esc(t.why)}${t.st==='run'?` Znovu poběží ${names([t.step,...t.q.filter(i=>i<=t.loop[0]&&t.h[i])])}.`:''}</p>`:''}<div id="sw" role="tablist">${[['chat','Chat'],['diff','Diff']].map(([k,x])=>`<button role="tab" id="m-${k}" data-a="mid" data-v="${k}" aria-selected="${S.mid===k}">${x}</button>`).join('')}</div>`);flow(t)}
   const log=orch?S.O:t.log,c=$('chat');
-  if(put(c,log.map(m=>m.me?`<div class="m me"><p>${esc(m.t)}</p></div>`:m.off&&m.card!=='q'?'':`<div class="m"><small>${orch?'Orchestrátor':'Agent '+t.id}</small>${m.card?(m.off?`<p>${esc(m.q)}</p>`:card(m,t)):`<p>${esc(m.t)}</p>`}${m.go?`<div class="row">${btn('sel',m.go,'Otevřít '+m.go)}</div>`:''}</div>`).join(''))||jump)c.scrollTop=c.scrollHeight;
+  if(!orch&&S.mid==='diff'){if(put(c,diff(t)))c.scrollTop=0}
+  else if(put(c,log.map(m=>m.me?`<div class="m me"><p>${esc(m.t)}</p></div>`:m.off&&m.card!=='q'?'':`<div class="m"><small>${orch?'Orchestrátor':'Agent '+t.id}</small>${m.card?(m.off?`<p>${esc(m.q)}</p>`:card(m,t)):`<p>${esc(m.t)}</p>`}${m.go?`<div class="row">${btn('sel',m.go,'Otevřít '+m.go)}</div>`:''}</div>`).join(''))||jump)c.scrollTop=c.scrollHeight;
   $('comp').className=S.ret?'ret':'';
-  put($('hint'),S.ret?'Napište, co se má změnit. Bez komentáře vrátit nejde. <button type="button" data-a="unret" id="unret" style="text-decoration:underline;min-height:44px">Zrušit</button>':'');
+  put($('hint'),S.ret?`<div class="pick" role="group" aria-label="Komu vrátit">Vrátit ke kroku ${(t.step===3?[0,1]:[1,5,9].filter(i=>!t.skip.includes(i))).map(i=>`<button type="button" id="to-${i}" data-a="to" data-v="${i}" aria-pressed="${S.to===i}">${STEPS[i][0]}</button>`).join('')}</div>`+'Bez komentáře vrátit nejde. <button type="button" data-a="unret" id="unret" style="text-decoration:underline;min-height:44px">Zrušit</button>':'');
   $('msg').placeholder=S.ret?'Co má agent změnit?':orch?'Zadejte práci nebo upravte náležitosti projektu':t.st==='ask'&&t.step===0?'Odpovězte vlastními slovy':'Napište agentovi '+t.id;
   side(t,orch,ready);if(f&&f!=='msg'&&$(f)!==document.activeElement)$(f)?.focus({preventScroll:true});
 }
 function side(t,orch,ready){
-  if(orch)return put($('side'),`<h2>Projekt fakturace</h2><div class="meter"><i style="width:${ready/S.R.length*100}%"></i></div><p>${ready} z ${S.R.length} náležitostí hotových</p>${ready<S.R.length?`<div class="row">${btn('setup','side','Doplnit přípravný příkaz')}</div>`:''}<div class="fr" style="margin-top:16px"><div>Tickety</div>${S.T.map(x=>`<p style="margin-top:6px"><b>${x.id}</b> <span class="dim">${where(x)}, ${cnt(x)}</span></p>`).join('')}</div>`);
+  if(orch)return put($('side'),`<h2>Projekt fakturace</h2><div class="meter"><i style="width:${ready/S.R.length*100}%"></i></div><p>${ready} z ${S.R.length} náležitostí hotových</p>${ready<S.R.length?`<div class="row">${btn('setup','side','Doplnit přípravný příkaz')}</div>`:''}<div class="fr" style="margin-top:16px"><div><span>Tickety</span><span>${usd(S.T.reduce((a,x)=>a+sum(x)[1],0))}</span></div>${S.T.map(x=>`<p style="margin-top:6px"><b>${x.id}</b> <span class="dim">${where(x)}, ${cnt(x)}${sum(x)[1]?', '+usd(sum(x)[1]):''}</span></p>`).join('')}</div>`);
   const tabs=`<div class="tabs" role="tablist">${[['req','Požadavky'],['log','Průběh']].map(([k,x])=>`<button role="tab" id="t-${k}" data-a="tab" data-v="${k}" aria-selected="${S.tab===k}">${x}</button>`).join('')}</div>`;
-  if(S.tab==='log')return put($('side'),tabs+`<ol class="tl">${STEPS.map((s,i)=>{const sk=t.skip.includes(i),d=i<t.step&&!sk,c=i===t.step;return`<li class="${d?'ok':c?'cur':''} ${S.step===i?'sel':''}"><i></i><b>${s[0]}</b><span class="dim">${sk?'vynecháno':d?(i*7%9+1)+' min':c?LAB[t.st]:''}</span><small>${s[1]}${d&&s[1]!=='vy'&&s[1]!=='nástroj'?`, ${i*13%40+8} tis. tokenů`:''}${sk?', schváleno ve skladbě kroků':''}</small></li>`}).join('')}</ol>`);
+  if(S.tab==='log'&&S.step!=null){const i=S.step,l=t.h[i]||[],x=STEPS[i];return put($('side'),tabs+`<button class="btn" id="steps" data-a="steps">Všechny kroky</button><h2 style="margin-top:14px">${x[0]}</h2><p class="dim">${x[1]}${l.length?`, pokusů ${l.length}`:''}</p>`+(i===t.step&&t.st!=='done'?`<p style="margin:8px 0">${LAB[t.st]}. Výstup přibude po dokončení.</p>`:!l.length?`<p style="margin:8px 0">${t.skip.includes(i)?'Krok byl vynechán, schváleno ve skladbě kroků.':'Krok ještě neběžel.'}</p>`:'')+l.map((a,n)=>{const c=price(t,i,n);return`<div class="try-box"><div><b>Pokus ${n+1}</b><span class="c ${a.v?'GREEN':'RED'}">${a.v?'prošel':'vrátil ke kroku '+STEPS[a.to][0]}</span></div>${c?`<small>${c[0]?`${tok(c[0])}, ${usd(c[1])}, `:'bez tokenů, '}${mins(c[2])}</small>`:''}<pre>${esc(a.o||OUT(t,i,n))}</pre>${i===5?btn('mid','diff','Otevřít diff'):''}</div>`}).reverse().join(''))}
+  if(S.tab==='log'){const a=sum(t),b=sum(t,(i,n)=>n);return put($('side'),tabs+`<div class="big"><div><b>${usd(a[1])}</b><small>${tok(a[0])}, ${mins(a[2])}</small></div>${b[1]?`<div><b>${usd(b[1])}</b><small>z toho vracení</small></div>`:''}</div><ol class="tl">${STEPS.map((s,i)=>{const k=state(t,i),l=t.h[i]||[],c=l.reduce((q,_,n)=>q+(price(t,i,n)?.[1]||0),0);return`<li class="${k}"><i></i><button id="o-${i}" data-a="step" data-v="${i}"><b>${s[0]}</b></button><span class="dim">${k==='skip'?'vynecháno':c?usd(c):k==='cur'?LAB[t.st]:''}</span><small>${s[1]}${l.length>1?`, ${l.length} pokusy`:''}${k==='stale'?', poběží znovu':''}</small></li>`}).join('')}</ol><p class="dim" style="margin-top:10px">Cena je odhad z tokenů podle ceníku API. Kliknutím na krok otevřete jeho výstup.</p>`)}
   if(!t.fr.length)return put($('side'),tabs+'<h2>Bez scénářů</h2><p class="dim">Změna nemění chování. Stačilo ruční potvrzení při konzultaci.</p>');
   const A=acs(t),bad=A.filter(a=>a.now==='RED');
   put($('side'),tabs+`<div class="big"><div><b>${t.fr.filter(okFr).length}/${t.fr.length}</b><small>požadavků splněno</small></div><div><b>${A.filter(a=>a.now==='GREEN').length}/${A.length}</b><small>scénářů prošlo</small></div></div>${bad.length?`<p style="margin-bottom:12px">Uzavření blokuje ${bad.map(a=>a.id).join(', ')}.</p>`:''}`+t.fr.map(f=>`<div class="fr"><div><span>${f.id} ${esc(f.t)}</span>${okFr(f)?'<span class="c GREEN">splněno</span>':''}</div>${f.ac.map(a=>`<details data-ac="${t.id}/${a.id}" ${S.open.includes(t.id+'/'+a.id)?'open':''}><summary id="s-${a.id}"><span>${esc(a.t)}</span><span class="ba"><span class="c ${a.before}">${a.before||'nezměřeno'}</span>→<span class="c ${a.now}">${a.now||'čeká'}</span></span></summary><dl class="ev"><dt>Kontrola</dt><dd>${a.id}, ${esc(a.how)}</dd>${a.exp?`<dt>Očekáváno</dt><dd>${esc(a.exp)}</dd>`:''}${a.got?`<dt>Naměřeno</dt><dd>${esc(a.got)}</dd>`:''}${a.now?`<dt>Příkaz</dt><dd><code>pytest -k ${a.id.replace('-','_')} --junitxml</code></dd>`:'<dd>Výsledek zatím není.</dd>'}${a.now==='RED'?btn('again',a.id,'Opakovat kontrolu'):''}</dl></details>`).join('')}</div>`).join(''));
 }
+const DF={'FA-121':[['api/export.py',[[' ',38,'def export_rows(start, end):'],['-',39,'    end_at = datetime.combine(end, time.max)'],['+',39,'    end_at = local_day_end(end, TZ)',1],['+',40,'    start_at = local_day_start(start, TZ)',1],[' ',41,'    return ('],[' ',42,'        Invoice.query'],['-',43,'        .filter(Invoice.issued <= end_at)'],['+',43,'        .filter(Invoice.issued.between(start_at, end_at))'],[' ',44,'    )']]],['api/csv_writer.py',[['+',1,'def write(rows, out):'],['+',2,'    w = csv.writer(out, quoting=csv.QUOTE_MINIMAL)'],['+',3,'    w.writerows(rows)']]],['tests/test_export.py',[['+',12,'def test_AC_02_outside_range(client):'],['+',13,'    ids = export_ids(client, "2026-10-01", "2026-10-31")'],['+',14,'    assert ids == {101, 102, 103}']]]]};
+const gen=t=>[['app/'+t.id.toLowerCase().replace('-','_')+'.py',[[' ',30,'def handle(request):'],['+',31,'    require_role(request.user, ALLOWED)',1],['+',32,'    return service.run(request.data)']]],['tests/test_'+t.id.toLowerCase().replace('-','_')+'.py',[['+',8,'def test_AC_01(client):'],['+',9,'    assert run(client).ok']]]];
+function diff(t){
+  if(!t.h[5])return'<p>Kód zatím nevznikl. Diff se ukáže po kroku Kód.</p>';
+  const redo=t.loop||t.h[5].length>1,last=redo&&S.part==='last',F=(DF[t.id]||gen(t)).map(([n,l])=>[n,last?l.filter(x=>x[3]):l]).filter(f=>f[1].length),k=c=>F.flatMap(f=>f[1]).filter(x=>x[0]===c).length;
+  return`<div class="pick" style="margin:0"><span>${F.length} ${F.length===1?'soubor':'soubory'}, <span class="c GREEN">+${k('+')}</span> <span class="c RED">−${k('-')}</span> proti main</span>${redo?[['all','Celá změna'],['last','Jen poslední oprava']].map(([a,b])=>`<button type="button" id="p-${a}" data-a="part" data-v="${a}" aria-pressed="${S.part===a}">${b}</button>`).join(''):''}</div>`+F.map(([n,l])=>`<div class="df"><div><code>${n}</code></div><div class="scroll"><div>${l.map(x=>`<button type="button" class="ln ${x[0]==='+'?'add':x[0]==='-'?'del':''}" data-a="line" data-v="${n}:${x[1]}" aria-label="Okomentovat ${n}:${x[1]}"><i>${x[1]}</i><span>${x[0]} ${esc(x[2])}</span></button>`).join('')}</div></div></div>`).join('')+'<small>Kliknutím na řádek ho okomentujete agentovi.</small>';
+}
 function flow(t){
-  const s=$('flow'),w=s.clientWidth||600,n=Math.min(7,Math.max(4,Math.floor(w/84))),cw=w/n,rh=76,P=STEPS.map((_,i)=>{const r=Math.floor(i/n),c=i%n;return[(r%2?n-1-c:c)*cw+cw/2,r*rh+20]});
-  const line=(a,b)=>'M'+P.slice(a,b+1).map(p=>p.join(' ')).join('L');
+  const s=$('flow'),w=s.clientWidth||600,n=Math.min(7,Math.max(4,Math.floor(w/84))),cw=w/n,rh=92,P=STEPS.map((_,i)=>{const r=Math.floor(i/n),c=i%n;return[(r%2?n-1-c:c)*cw+cw/2,r*rh+20]});
+  const K=STEPS.map((_,i)=>state(t,i)),far=Math.max(-1,...K.map((k,i)=>k==='ok'||k==='cur'?i:-1));
+  const lit=i=>K[i]==='ok'||K[i]==='cur'||K[i]==='skip'&&i<far;
   s.setAttribute('height',Math.ceil(STEPS.length/n)*rh-14);
-  const L=t.loop&&(()=>{const[a,b]=t.loop.map(i=>P[i]);return`<path class="loop" d="M${a[0]} ${a[1]-12}Q${(a[0]+b[0])/2} ${(a[1]+b[1])/2+(a[1]===b[1]?-40:6)} ${b[0]-10} ${b[1]+10}"><title>Finální běh vrátil ticket ke kódu</title></path>`})();
-  put(s,`<path class="rail" d="${line(0,13)}"/>${t.step>0?`<path class="rail on" d="${line(0,Math.min(13,t.step))}"/>`:''}${L||''}`+STEPS.map((x,i)=>{const sk=t.skip.includes(i),d=i<t.step&&!sk,c=i===t.step,[a,b]=P[i],you=x[1]==='vy';
-  return`<g role="button" tabindex="0" id="f-${i}" class="${sk?'skip':d?'ok':c?'cur '+t.st:''}" data-a="step" data-v="${i}" aria-label="${x[0]}, ${sk?'vynecháno':d?'hotovo':c?LAB[t.st]:'zatím ne'}"><rect x="${a-cw/2}" y="${b-20}" width="${cw}" height="62" fill="transparent"/>${c?`<circle class="halo" cx="${a}" cy="${b}" r="15"/>`:''}${you?`<rect class="n" x="${a-9}" y="${b-9}" width="18" height="18" rx="3" transform="rotate(45 ${a} ${b})"/>`:`<circle class="n" cx="${a}" cy="${b}" r="10"/>`}${d?`<path class="tick" d="M${a-4} ${b}l3 3 5-6"/>`:''}<text x="${a}" y="${b+32}">${x[0]}</text></g>`}).join(''));
+  const L=t.loop&&(()=>{const[a,b]=t.loop.map(i=>P[i]),same=a[1]===b[1];return`<path class="loop" d="M${a[0]} ${a[1]-12}Q${(a[0]+b[0])/2} ${(a[1]+b[1])/2+(same?-46:6)} ${b[0]+(same?0:Math.sign(a[0]-b[0])*10)} ${b[1]+(same?-12:10)}"/>`})();
+  put(s,`<path class="rail" d="M${P.map(p=>p.join(' ')).join('L')}"/>`+P.slice(1).map((q,i)=>lit(i)&&lit(i+1)?`<path class="rail on" d="M${P[i].join(' ')}L${q.join(' ')}"/>`:'').join('')+(L||'')+STEPS.map((x,i)=>{const k=K[i],[a,b]=P[i],l=t.h[i]||[],c=l.reduce((q,_,m)=>q+(price(t,i,m)?.[1]||0),0);
+  return`<g role="button" tabindex="0" id="f-${i}" class="${k} ${k==='cur'?t.st:''}" data-a="step" data-v="${i}" aria-label="${x[0]}, ${{skip:'vynecháno',ok:'hotovo',cur:LAB[t.st],stale:'poběží znovu'}[k]||'zatím ne'}${c?', '+usd(c):''}"><rect x="${a-cw/2}" y="${b-20}" width="${cw}" height="76" fill="transparent"/><rect x="${a-Math.min(cw/2-3,42)}" y="${b+19}" width="${Math.min(cw-6,84)}" height="${c||l.length>1?36:18}" style="fill:var(--card)"/>${k==='cur'?`<circle class="halo" cx="${a}" cy="${b}" r="15"/>`:''}${x[1]==='vy'?`<rect class="n" x="${a-9}" y="${b-9}" width="18" height="18" rx="3" transform="rotate(45 ${a} ${b})"/>`:`<circle class="n" cx="${a}" cy="${b}" r="10"/>`}${k==='ok'?`<path class="tick" d="M${a-4} ${b}l3 3 5-6"/>`:''}<text x="${a}" y="${b+32}">${x[0]}</text>${c||l.length>1?`<text class="price" x="${a}" y="${b+49}">${c?usd(c):''}${l.length>1?`<tspan class="try"> ${l.length}×</tspan>`:''}</text>`:''}</g>`}).join(''));
 }
 function links(){
   const w=$('waves');if(!w)return;const s=w.querySelector('svg'),o=w.getBoundingClientRect(),r=id=>$('tk-'+id).getBoundingClientRect();
@@ -231,7 +301,7 @@ document.addEventListener('toggle',e=>{const i=e.target.dataset?.ac;if(i&&e.targ
 $('comp').onsubmit=e=>{e.preventDefault();const v=$('msg').value.trim();if(!v)return $('msg').focus();$('msg').value='';send(v);draw(true)};
 $('msg').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('comp').requestSubmit()}};
 $('new').onclick=()=>{act('sel','ORCH');$('msg').focus()};
-$('tick').onclick=()=>{S.T.filter(t=>t.st==='run'&&!t.auto).forEach(t=>{if(t.loop){const a=acs(t).find(x=>x.now==='RED');if(a){a.now='GREEN';a.got=a.exp}}auto(t)});S.T.filter(t=>t.st==='run').forEach(t=>{go(t);auto(t)});draw()};
+$('tick').onclick=()=>{S.T.filter(t=>t.st==='run'&&!t.auto).forEach(t=>{if(t.loop){const a=acs(t).find(x=>x.now==='RED');if(a){a.now='GREEN';a.got=a.exp}}});S.T.filter(t=>t.st==='run').forEach(t=>{go(t);auto(t)});draw()};
 const boot=d=>{if(d?.S){S=d.S;$('msg').value=d.m||''}draw(true);S.T.filter(t=>t.auto).forEach(auto)};
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,m:$('msg').value}));
 hot?.ready?hot.ready(boot):boot(hot?.data);
