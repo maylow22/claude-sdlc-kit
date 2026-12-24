@@ -123,11 +123,10 @@ artefakt zvlášť a každý si repo četl od začátku. Nový návrh se k tomu 
 Víc ticketů naráz dnes řídí člověk ručně mezi terminály. Orchestrátor je rozdá do samostatných
 sessions, sleduje je a sám nepíše kód. Co na nic nečeká, spustí souběžně, ostatní až po
 dokončení ticketu, na kterém závisí. Závisí na BL-16.
+Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P07.
 
 **Pozor:** závislý ticket vychází z nesloučené větve předchůdce; nástroj si pamatuje výchozí
 commit, při změně nebo sloučení předchůdce ticket přeskládá a PR míří na větev předchůdce
-Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P07.
-
 **Hotovo když:** z pěti ticketů s jednou závislostí běží čtyři souběžně, každý ve vlastní session
 a worktree, pátý se spustí sám po dokončení svého předchůdce, kruhová závislost se odmítne, za
 běhu jde ticket přidat i pozastavit, stejný ticket nejde spustit dvakrát, po změně větve
