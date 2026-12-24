@@ -46,12 +46,14 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P01.
 
 Stav běhu žije jen v konverzaci. Po pádu session se nedá navázat a orchestrátor ani GUI nemají
 co číst. Patří sem SQLite mimo git, revize, výsledky a CLI jako jediný zapisovatel. Závisí na
-BL-13.
+BL-13. Před návrhem schématu krátký pokus: jak orchestrátor v terminálu spustí ticket v jiném
+worktree, dozví se o jeho dotazu a předá mu odpověď.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P02.
 
 **Pozor:** stav zapisuje nástroj, ne agent; claude-monitor databázi jen čte
 **Hotovo když:** dva worktrees stejného projektu se nepletou, po restartu lze běh obnovit a každý
-pokus kroku má uložený výstup, důvod návratu, tokeny a otisk diffu
+pokus kroku má uložený výstup a důvod návratu; schéma počítá s tokeny a otiskem diffu, jejich
+sběr přijde až s BL-20
 
 ### BL-15 — Výchozí běh testů nad původní verzí
 **Oblast:** testy · plugins/feature
@@ -70,11 +72,15 @@ funkční kontrola PASS a výsledek je stejný před implementací i po ní
 
 Ticket jde dnes uzavřít i s přeskočeným nebo zastaralým testem. Celá sada poběží jednou až po
 security a uzavření odmítne cokoli neprokázaného. Patří sem i pravidla vracení mezi kroky, dnes
-neomezená a popsaná jen v próze. Závisí na BL-15.
+neomezená a popsaná jen v próze: levné kontroly po každé změně vždy, review a security nad
+rozdílem, druhé kolo vrací jen blokující nálezy. Závisí na BL-15.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P04.
 
+**Pozor:** zákaz uzavření stavět na výchozím běhu až poté, co BL-15 na skutečném projektu nekončí
+většinou jako BLOCKED
 **Hotovo když:** jediný neúspěšný, přeskočený nebo zastaralý scénář zabrání uzavření i s
-`--yolo`, návrat spustí jen předepsaný okruh a po dvou kolech se zastaví u člověka a proběhl pilot z části 7 plánu s porovnáním tokenů a času
+`--yolo`, návrat spustí jen předepsaný okruh, po dvou kolech téhož kroku nebo při překročení
+cenového stropu se zastaví u člověka a proběhl pilot z části 7 plánu s porovnáním tokenů a času
 
 ## Střední priorita
 
@@ -117,11 +123,16 @@ artefakt zvlášť a každý si repo četl od začátku. Nový návrh se k tomu 
 Víc ticketů naráz dnes řídí člověk ručně mezi terminály. Orchestrátor je rozdá do samostatných
 sessions, sleduje je a sám nepíše kód. Co na nic nečeká, spustí souběžně, ostatní až po
 dokončení ticketu, na kterém závisí. Závisí na BL-16.
+
+**Pozor:** závislý ticket vychází z nesloučené větve předchůdce; nástroj si pamatuje výchozí
+commit, při změně nebo sloučení předchůdce ticket přeskládá a PR míří na větev předchůdce
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P07.
 
 **Hotovo když:** z pěti ticketů s jednou závislostí běží čtyři souběžně, každý ve vlastní session
 a worktree, pátý se spustí sám po dokončení svého předchůdce, kruhová závislost se odmítne, za
-běhu jde ticket přidat i pozastavit, stejný ticket nejde spustit dvakrát a orchestrátor po restartu naváže z uloženého stavu
+běhu jde ticket přidat i pozastavit, stejný ticket nejde spustit dvakrát, po změně větve
+předchůdce se závislý ticket přeskládá a jeho kontroly se zopakují a orchestrátor po restartu
+naváže z uloženého stavu
 
 ### BL-23 — Claudemon: diagram běhu a náhled orchestrátoru
 **Oblast:** UX · plugins/claude-monitor
