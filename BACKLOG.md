@@ -19,6 +19,8 @@ Třetí kolo: volba „kolik najednou“ zrušená, pořadí plyne ze závislost
 úzké sloupce chat, diagram běhu a detail ticketu. Čtvrté kolo: práci jde přidat a zadání
 změnit i za běhu. Páté kolo: projekt má jedinou obrazovku se stálým chatem, diagram
 a board jsou dva pohledy, náležitosti jsou v nastavení a projekt se zakládá nad složkou.
+Šesté kolo: návraty kroků jsou vidět
+na bloku, backlog a hotové tickety mají seznam s hledáním, zdrojem může být Jira.
 Prototyp zatím není schválený.
 
 **Hotovo když:** je zapsané, které obrazovky a akce zůstávají, co se mění a jaké údaje musí
@@ -123,14 +125,15 @@ běhu jde ticket přidat i pozastavit, stejný ticket nejde spustit dvakrát a o
 Práce se zadává v chatu, takže bez něj by se orchestrátor ovládal z terminálu a prohlížeč by se
 jen díval. Stránka Práce z prototypu: stálý chat vlevo, uprostřed živý stav
 jako diagram závislostí nebo board. Orchestrátor běží ve složce projektu, takže sem patří i založení
-projektu nad existující, naklonovanou nebo novou složkou.
+projektu nad existující, naklonovanou nebo novou složkou a výběr ticketů z backlogu nebo z Jiry.
 Závisí na BL-12 a BL-17.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
 
 **Pozor:** nejdřív ověřit, jak běžící session poslat zprávu a číst její výstup; zápis přes lokální
 HTTP server musí kontrolovat původ
 **Hotovo když:** v prohlížeči jde založit projekt nad složkou, zadat tickety se závislostmi, zahájit práci a sledovat stav,
-konverzace přežije restart serveru a cizí stránka zprávu poslat nemůže
+konverzace přežije restart serveru, při stovkách ticketů zůstane board čitelný a cizí stránka
+zprávu poslat nemůže
 
 ### BL-18 — Fronta dotazů z běžících ticketů
 **Oblast:** workflow · plugins/feature

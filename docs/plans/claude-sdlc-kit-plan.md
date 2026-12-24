@@ -126,7 +126,7 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 | 1 | P03 | Výchozí běh v dočasném worktree a adaptér JUnit XML | P02 | Pilotní chyba je RED, chybějící nová funkce MISSING, nedostupný runner BLOCKED a již funkční kontrola PASS. Výsledek je stejný před implementací i po ní. |
 | 1 | P04 | Finální běh po security a podmínka uzavření v krocích 11 a 12 | P03 | Jediný neúspěšný, přeskočený nebo zastaralý scénář zabrání uzavření i s --yolo. Návrat spustí jen předepsaný okruh a po dvou kolech se zastaví u člověka. |
 | 2 | P07 | Orchestrátor a worktree pro každý ticket | P04 | Z pěti ticketů, kde BL-4 závisí na BL-3, se čtyři spustí souběžně, každý ve vlastní session a worktree, a BL-4 až po dokončení BL-3. Kruhovou závislost odmítne. Za běhu jde ticket přidat i pozastavit a ostatní se nezdrží. Stejný ticket nejde spustit dvakrát. Krok 2 umí převzít připravenou větev. Orchestrátor nepíše kód a po restartu naváže z uloženého stavu. |
-| 2 | P11 | Stránka Práce v Claudemonu: chat s orchestrátorem a diagram běhu | P07 | V prohlížeči uživatel založí projekt nad složkou, zadá tickety i závislosti, uvidí diagram i board, zahájí práci a sleduje živý stav. Zpráva z chatu dojde běžícímu orchestrátorovi a konverzace přežije restart serveru. Cizí stránka zprávu poslat nemůže. |
+| 2 | P11 | Stránka Práce v Claudemonu: chat s orchestrátorem a diagram běhu | P07 | V prohlížeči uživatel založí projekt nad složkou, zadá tickety i závislosti, uvidí diagram i board, zahájí práci a sleduje živý stav. Zpráva z chatu dojde běžícímu orchestrátorovi a konverzace přežije restart serveru. Se 100 tickety v backlogu a stovkami hotových zůstane board čitelný a ticket jde najít hledáním. Cizí stránka zprávu poslat nemůže. |
 | 2 | P10 | Fronta dotazů | P07, P11 | Dotazy a schválení ze dvou běžících ticketů jsou na jednom místě v chatu i v terminálu. Odpověď dojde správnému ticketu a zapíše se do jeho rozhodnutí. |
 | 2 | P08 | Rozpad story na podtickety, závislosti a společné ověření | P07, P10 | Podticket se spustí až po splnění závislostí. Dvě zelené větve s nefunkční integrací nechají rodiče otevřeného. Závislý podticket začíná z větve story s kódem předchozích. |
 | 3 | P05 | Detail požadavků v Claudemonu | P04 | GUI vždy zobrazí požadavky i u jediného FR, počty za FR i AC, původní a poslední výsledek a konkrétní důvod blokace. Mezi projekty jde přepínat. Detail se otevře kliknutím na ticket v diagramu běhu. Kliknutí na krok ukáže jeho pokusy, výstup a cenu, diff lze zúžit na poslední opravu. |
@@ -149,7 +149,15 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 - **Změna zadání běžícího ticketu má dvě cesty a volí člověk.** Buď se ticket vrátí k rozpadu na požadavky a novou revizi člověk schválí, nebo vznikne nový ticket, který na něj naváže. U hotového ticketu vzniká vždy nový.
 - **Běžící ticket jde pozastavit a znovu spustit.** Rozdělaná práce zůstane ve worktree, závislé tickety čekají a ostatní pokračují.
 - **Strop souběžných procesů je pojistka stroje a limitů účtu, ne volba v GUI.** Hodnota vzejde z pilotu. Když se uplatní, ticket ukáže důvod „čeká na volné místo“.
-- **Diagram běhu je hlavní přehled:** start, souběžné bloky, navazující tickety a u každého stav. Board je jiný pohled na totéž se stejnými akcemi, navíc ukazuje backlog.
+- **Diagram běhu je hlavní přehled:** start, souběžné bloky, navazující tickety a u každého stav. Board je jiný pohled na totéž se stejnými akcemi.
+
+**Zdroj ticketů má každý projekt jeden:** BACKLOG.md v řídicím repozitáři, nebo Jira. Určí se v nastavení projektu.
+
+- **Zdrojem pravdy zůstává tracker.** U Jiry nevzniká druhý backlog, kit používá její klíče, pořadí a zadání. Seznam načítá orchestrátor přes Atlassian MCP a nástroj ho uloží jako dočasnou kopii s časem načtení. Zadání se znovu načte, až ticket opravdu začíná.
+- **Do Jiry se zatím nic nezapisuje.** Změna stavu po dokončení čeká na rozhodnutí.
+- **Board není seznam všeho.** Backlog ukáže prvních pět podle priority a Hotovo posledních pět, vždy s celkovým počtem. Zbytek je v seznamu s hledáním, odkud se vybrané tickety přidají do plánu.
+- **Diagram ukazuje jen aktuální práci.** Posledních pět hotových a k tomu ty, na kterých ještě něco závisí. Starší se skryjí a nový běh začíná s čistým diagramem.
+- **Historie nemizí.** Požadavky, plán a shrnutí jsou v Gitu ve složce ticketu, výsledky a cena v SQLite. Lokální ticket se přesune do BACKLOG.done.md, u Jiry zůstává v Jiře.
 
 **Z čeho ticket vychází.** Podticket ze story začíná z větve story, do které se slévají hotové podtickety. Závislý samostatný ticket začíná z větve ticketu, na kterém závisí, dokud není sloučená. Při více závislostech se jejich větve nejdřív spojí a konflikt řeší člověk. Ostatní začínají ze základní větve.
 

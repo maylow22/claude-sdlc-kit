@@ -24,7 +24,7 @@ header{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:8px 1
 select{font-size:16px;background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px;max-width:200px;font-weight:600}
 #crumb{display:flex;align-items:center;gap:8px}#v-proj{padding:9px 10px;border-radius:8px;min-height:44px;color:var(--dim)}#v-proj:hover{background:var(--soft);color:var(--fg)}#v-proj[aria-current]{color:var(--fg);font-weight:600}
 #gear{margin-inline-start:auto;position:relative;width:44px;height:44px;display:grid;place-content:center;border-radius:8px;color:var(--dim)}#gear:hover{background:var(--soft);color:var(--fg)}#gear svg{width:22px;height:22px}#gear i{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:9px;background:var(--att);box-shadow:0 0 0 2px var(--bg)}
-#set{width:min(980px,calc(100vw - 32px));max-height:calc(100dvh - 48px);border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--fg);padding:20px 24px 24px;overflow-y:auto}#set::backdrop{background:#0009}
+#set,#list{width:min(980px,calc(100vw - 32px));max-height:calc(100dvh - 48px);border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--fg);padding:20px 24px 24px;overflow-y:auto}#set::backdrop,#list::backdrop{background:#0009}
 #who{padding:12px 16px;border-bottom:1px solid var(--line);font-weight:600}#who small{display:block;font-weight:400}
 .seg{display:flex;flex-wrap:wrap;background:var(--soft);border-radius:9px;padding:3px}.seg button{padding:6px 14px;border-radius:7px;min-height:44px;color:var(--dim)}.seg [aria-pressed=true]{background:var(--card);color:var(--fg);font-weight:600;box-shadow:0 1px 3px #0003}
 .btn{border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-height:44px;font-weight:570;background:var(--card)}
@@ -74,6 +74,7 @@ details{margin-top:5px}summary{cursor:pointer;list-style:none;padding:6px 0;disp
 .page{overflow-y:auto;padding:22px}.tk{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;align-content:start}.tk:hover{border-color:var(--dim)}.tk.ask{border-color:var(--att)}.tk b{font-weight:570;line-height:1.35;margin-bottom:3px}
 .kan{display:grid;gap:10px}.kan h2{display:flex;justify-content:space-between;padding-bottom:7px;border-bottom:3px solid var(--line);margin-bottom:10px;font-size:14px}.kan .run h2{border-color:var(--hot)}.kan .ask h2{border-color:var(--att)}.kan .done h2{border-color:var(--ok)}.kan .nd{position:relative;width:100%;min-height:112px;margin-bottom:10px}
 .proj{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin:18px 0}.proj .tk{padding:16px 18px}.proj .tk>b{font-size:18px;margin-bottom:8px}.proj dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;font-size:14px}.proj dt{color:var(--dim)}.proj dd{margin:0}
+#list{width:min(720px,calc(100vw - 32px));overflow:hidden}#list[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:min(720px,calc(100dvh - 48px))}#list .seg{margin-top:10px;width:max-content}#lq{font:inherit;font-size:16px;color:inherit;width:100%;min-height:44px;margin:12px 0;padding:0 12px;background:var(--card);border:1px solid var(--line);border-radius:8px}#lrows{overflow-y:auto}.lr{display:flex;align-items:center;border-top:1px solid var(--line)}.lr input{width:20px;height:20px;margin:12px;flex:none;accent-color:var(--hot)}.lr button{flex:1;display:grid;grid-template-columns:70px 1fr auto;gap:10px;min-height:44px;align-items:center;padding:6px}.lr button:hover{background:var(--soft)}#lfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:56px;border-top:1px solid var(--line);padding-top:10px}.kan section>.btn{width:100%;text-align:center}
 .new{max-width:640px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:18px 20px;margin-top:8px}.new label{display:block;font-weight:600;margin-top:14px}.new input{display:block;width:100%;font:16px ui-monospace,Menlo,monospace;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px;margin-top:5px}.new .seg{margin-top:12px}.err{color:var(--bad);margin-top:8px}
 .fs{border:1px solid var(--line);border-radius:9px;margin-top:6px;overflow:hidden}.fs button{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:9px 13px;align-items:center;border-top:1px solid var(--line)}.fs button:first-child{border:0}.fs button:hover{background:var(--soft)}.fs [aria-pressed=true]{background:var(--soft);font-weight:600}.fs button:disabled{opacity:.5;cursor:default}
 .rdy{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:34px;margin-top:18px;max-width:1180px}
@@ -95,6 +96,7 @@ footer{border-top:1px solid var(--line);padding:4px 18px;display:flex;gap:14px;a
 </main>
 <main id="page" class="page" hidden><div id="plist"></div><div id="pnew"></div></main>
 <dialog id="set" aria-label="Nastavení projektu"></dialog>
+<dialog id="list" aria-label="Seznam ticketů"><div id="lhead"></div><input id="lq" type="search" aria-label="Hledat"><div id="lrows"></div><div id="lfoot"></div></dialog>
 <footer><small>Prototyp s ukázkovými daty. Žádný agent neběží.</small><button class="btn" id="reset">Začít ukázku znovu</button></footer>
 <script>
 {
@@ -105,7 +107,7 @@ const COST=[[18,.24,2],[41,.58,4],[63,.71,3],0,[0,0,1],[128,1.92,14],[54,.49,6],
 const FAIL={'BL-1':{11:['AC-02 vrátil navíc fakturu 117 z 1. listopadu.']},'BL-3':{8:['API bez dodavatele spadne na 500.','Neznámý dodavatel vrací všechny faktury.','Filtr obchází stránkování.']},'BL-5':{2:['Plán nepokrývá rychlé druhé stisknutí.']}};
 const ASK={'BL-2':['Kdo smí export stáhnout?','Zadání říká „pro účetní“, dnešní pravidla pouštějí k fakturám jen správce.',['Správce i účetní','Jen správce']]};
 const ac=(id,t,how,exp,got,before)=>({id,t,how,before:'',now:'',exp,got:'',bad:got,base:before||'MISSING'});
-const NEED=[['Repozitáře','Které repozitáře k projektu patří?'],['Pravidla projektu','Kde jsou pravidla, podle kterých se má kód psát?'],['Testovací prostředí','Čím se projekt testuje?'],['Přípravný příkaz','Jaký příkaz připraví čistý worktree ke spuštění testů? Našel jsem cíl „make bootstrap“.'],['Dokumentace','Kde je dokumentace?'],['Postup nasazení','Jak se projekt nasazuje?'],['Přístupy','K čemu agenti nesmějí?'],['Brány člověka','Co musíte vždy schválit vy?']];
+const NEED=[['Repozitáře','Které repozitáře k projektu patří?'],['Zdroj ticketů','Kde vedete tickety? V Jiře (napište klíč projektu), nebo v BACKLOG.md v repozitáři?'],['Pravidla projektu','Kde jsou pravidla, podle kterých se má kód psát?'],['Testovací prostředí','Čím se projekt testuje?'],['Přípravný příkaz','Jaký příkaz připraví čistý worktree ke spuštění testů? Našel jsem cíl „make bootstrap“.'],['Dokumentace','Kde je dokumentace?'],['Postup nasazení','Jak se projekt nasazuje?'],['Přístupy','K čemu agenti nesmějí?'],['Brány člověka','Co musíte vždy schválit vy?']];
 
 const OUT=(t,i,n)=>[
 `${t.fr.length} požadavků, ${acs(t).length} scénářů. Každá část zadání má svůj scénář.`,
@@ -121,6 +123,8 @@ n?'Opraven nález z předchozího kola. Změněno jen to, čeho se týkal.':'Imp
 const mk=(id,title,o={})=>({id,title,st:'bl',in:false,deps:[],skip:[],step:-1,h:{},q:[],rounds:0,fr:[{id:'FR-01',t:'Splnění zadání',ac:[ac('AC-01',title,'E2E test','podle zadání')]}],...o});
 const ran=(...a)=>Object.fromEntries(a.map(i=>[i,[{v:1}]])),all=[...Array(14).keys()];
 const FS=[['fakturace','3 repozitáře'],['eshop','2 repozitáře'],['sklad','Git, větev main'],['portal','2 repozitáře'],['napady','bez Gitu']],home='~/projekty/',base=x=>x.replace(/\/+$/,'').split('/').pop();
+const AREA=['košíku','vyhledávání','detailu produktu','pokladně','účtu zákazníka','skladu','reklamacích','newsletteru','kategoriích','dopravě','platbách'],WORK=['Zrychlit načítání v','Opravit řazení v','Doplnit validaci v','Přidat export v','Sjednotit texty v','Opravit zobrazení na mobilu v','Přidat filtr v'];
+const many=(c,from,st)=>Array.from({length:c},(_,i)=>mk('ES-'+(from+i),WORK[i%7]+' '+AREA[i%11],st==='done'?{st,step:14,at:i+1,h:ran(...all)}:{}));
 const start=()=>({view:'work',mid:'dia',nw:null,pr:'fakturace',sel:null,tab:'log',step:null,part:'all',mode:null,open:[],P:{
 fakturace:{dir:home+'fakturace',pre:'BL',n:8,T:[
  mk('BL-1','Export faktur do CSV za období',{in:true,st:'plan',skip:[6],fr:[{id:'FR-01',t:'Období',ac:[ac('AC-01','První i poslední den jsou zahrnuty','API test','faktury 1. a 31. 10.','','RED'),ac('AC-02','Faktury mimo rozsah chybí','API test','ID 101, 102, 103','ID 101, 102, 103, 117','RED')]},{id:'FR-02',t:'Oprávnění',ac:[ac('AC-03','Bez oprávnění přijde 403 a žádná data','Integrační test','403, prázdné tělo','','PASS')]},{id:'FR-03',t:'Formát',ac:[ac('AC-04','CSV zachová diakritiku i čárku v názvu','Test parserem','„Dvořák, s.r.o.“','','RED')]}]}),
@@ -130,15 +134,17 @@ fakturace:{dir:home+'fakturace',pre:'BL',n:8,T:[
  mk('BL-5','Enter odesílá formulář dvakrát',{in:true,st:'plan',skip:[6,9],fr:[{id:'FR-01',t:'Jedno odeslání',ac:[ac('AC-01','Jeden Enter vytvoří právě jednu objednávku','Test komponenty','1 objednávka','','RED')]}]}),
  mk('BL-6','Upomínky po splatnosti'),mk('BL-7','Tisk faktury na A4')],
  O:[{me:1,t:'Udělej BL-1, BL-2, BL-3, BL-4 a BL-5. BL-4 závisí na BL-3.'},{card:'plan'}],
- R:[['Repozitáře','fakturace-api, fakturace-web, fakturace-qa',1],['Pravidla projektu','CLAUDE.md a 6 pravidel v .sdlc/context',1],['Testovací prostředí','pytest a Playwright, výstup JUnit XML',1],['Přípravný příkaz','Bez něj skončí výchozí běh jako BLOCKED',0],['Dokumentace','Wiki má 14 stránek',1],['Postup nasazení','Popsaný v docs/deploy.md',1],['Přístupy','Agenti nevidí produkční tajemství',1],['Brány člověka','Plán, konzultace, commit',1]]},
-eshop:{dir:home+'eshop',pre:'ES',n:46,T:[
- mk('ES-41','Našeptávač ve vyhledávání',{in:true,st:'done',step:14,h:ran(...all)}),
- mk('ES-42','Filtr podle značky',{in:true,st:'run',step:5,h:ran(0,1,2,3,4),q:all.slice(6)}),
- mk('ES-43','Uložený košík po přihlášení',{in:true,st:'run',step:8,h:ran(0,1,2,3,4,5,6,7),q:all.slice(9),deps:['ES-41']}),
- mk('ES-44','Řazení výsledků podle ceny',{in:true,st:'dep',deps:['ES-42']}),
- mk('ES-45','Uložené filtry v účtu',{in:true,st:'dep',deps:['ES-44','ES-43']})],
- O:[{me:1,t:'Zahajuji práci.'},{t:'Běží ES-42 a ES-43. ES-44 naváže na ES-42 a ES-45 počká na ES-43 i ES-44.'}],
- R:NEED.map(([a],i)=>[a,['eshop-web, eshop-api','CLAUDE.md','Vitest a Playwright','npm ci','Wiki má 9 stránek','docs/release.md','Bez produkčních tajemství','Plán, konzultace, commit'][i],1])}}});
+ R:[['Repozitáře','fakturace-api, fakturace-web, fakturace-qa',1],['Zdroj ticketů','BACKLOG.md v řídicím repozitáři',1],['Pravidla projektu','CLAUDE.md a 6 pravidel v .sdlc/context',1],['Testovací prostředí','pytest a Playwright, výstup JUnit XML',1],['Přípravný příkaz','Bez něj skončí výchozí běh jako BLOCKED',0],['Dokumentace','Wiki má 14 stránek',1],['Postup nasazení','Popsaný v docs/deploy.md',1],['Přístupy','Agenti nevidí produkční tajemství',1],['Brány člověka','Plán, konzultace, commit',1]]},
+eshop:{dir:home+'eshop',pre:'ES',n:374,T:[
+ ...many(240,1,'done'),
+ mk('ES-241','Našeptávač ve vyhledávání',{in:true,at:999,st:'done',step:14,h:ran(...all)}),
+ mk('ES-242','Filtr podle značky',{in:true,st:'run',step:5,h:ran(0,1,2,3,4),q:all.slice(6)}),
+ mk('ES-243','Uložený košík po přihlášení',{in:true,st:'run',step:8,h:ran(0,1,2,3,4,5,6,7),q:all.slice(9),deps:['ES-241']}),
+ mk('ES-244','Řazení výsledků podle ceny',{in:true,st:'dep',deps:['ES-242']}),
+ mk('ES-245','Uložené filtry v účtu',{in:true,st:'dep',deps:['ES-244','ES-243']}),
+ ...many(128,246,'bl')],
+ O:[{me:1,t:'Zahajuji práci.'},{t:'Běží ES-242 a ES-243. ES-244 naváže na ES-242 a ES-245 počká na ES-243 i ES-244.'}],
+ R:NEED.map(([a],i)=>[a,['eshop-web, eshop-api','Jira, projekt ES','CLAUDE.md','Vitest a Playwright','npm ci','Wiki má 9 stránek','docs/release.md','Bez produkčních tajemství','Plán, konzultace, commit'][i],1])}}});
 let S=start();const timer={};let held=false,late=false; // překreslení mezi stiskem a puštěním by klik zahodilo
 const pj=()=>S.P[S.pr],own=t=>Object.values(S.P).find(p=>p.T.includes(t)),tk=id=>pj().T.find(t=>t.id===id);
 const acs=t=>t.fr.flatMap(f=>f.ac),okFr=f=>f.ac.every(a=>a.now==='GREEN'),say=(p,x)=>p.O.push(typeof x==='string'?{t:x}:x);
@@ -172,7 +178,7 @@ function go(t){
 }
 function next(t){
   const p=own(t);
-  if(!t.q.length){t.step=14;t.st='done';const g=launch(p),r=p.T.filter(x=>x.in);
+  if(!t.q.length){t.step=14;t.st='done';t.at=Date.now();const g=launch(p),r=p.T.filter(x=>x.in);
     return say(p,r.every(x=>x.st==='done')?`${t.id} je hotový a tím celá práce. Stála ${usd(r.reduce((a,x)=>a+sum(x)[1],0))}.`:`${t.id} je hotový.${g.length?` Uvolnil ${list(g)}, už běží.`:''}`)}
   t.step=t.q.shift();
   if(t.loop&&t.step===t.loop[0]&&STEPS[t.step][1]==='vy')t.loop=null;
@@ -241,7 +247,9 @@ function act(a,v){
   if(a==='kind'){S.nw={k:v,path:v==='open'?'':home,url:''}}
   if(a==='dir'){S.nw.path=home+v;S.nw.err=''}
   if(a==='nonew')S.nw=null;
-  if(a==='sel'){S.sel=S.sel===v&&S.view==='work'?null:v;S.view='work';S.step=null;S.part='all'}
+  if(a==='list')S.list=v?{k:v,q:S.list?.q||'',pick:S.list?.pick||[]}:null;
+  if(a==='take'){const g=S.list.pick;S.list=null;say(p,{me:1,t:`Přidej do plánu ${list(g)}.`});take(p,g);plan(p)}
+  if(a==='sel'){S.list=null;S.sel=S.sel===v&&S.view==='work'?null:v;S.view='work';S.step=null;S.part='all'}
   if(a==='shut')S.sel=null;
   if(a==='tab'){S.tab=v;S.step=null}
   if(a==='step')S.step=v===''?null:+v;
@@ -298,15 +306,15 @@ function draw(){
   const m=S.mode;$('comp').className=m?'spec':'';
   put($('hint'),!m||m.k==='setup'?'':`<div class="pick">${m.k==='ans'?`Vlastní odpověď pro ${m.id}`:`${m.id} vrátit ke kroku ${(tk(m.id).step===3?[0,1]:[1,5,9].filter(i=>!tk(m.id).skip.includes(i))).map(i=>`<button type="button" id="to-${i}" data-a="to" data-v="${i}" aria-pressed="${m.to===i}">${STEPS[i][0]}</button>`).join('')}`}<button type="button" id="nomode" data-a="nomode">Zrušit</button></div>`);
   $('msg').placeholder=m?.k==='ret'?'Co se má změnit?':m?'Vaše odpověď':p.T.some(x=>x.in&&!['plan','done'].includes(x.st))?'Přidejte práci nebo změňte zadání':(b=>b.length>1?`Udělej ${b[0].id} a ${b[1].id}. ${b[1].id} závisí na ${b[0].id}.`:'Co se má udělat?')(p.T.filter(x=>x.st==='bl'));
-  mid(p);if(t)side(t,p);
+  mid(p);lists(p);if(t)side(t,p);
   if(f&&f!=='msg'&&$(f)&&$(f)!==document.activeElement)$(f).focus({preventScroll:true});
 }
 const node=(t,css)=>{const d=t.st==='done'?14:t.step<0?0:all.filter(i=>['ok','skip'].includes(state(t,i))).length;return`<button class="nd ${t.st} ${S.sel===t.id?'sel':''}" id="n-${t.id}" data-a="sel" data-v="${t.id}" aria-label="${t.id} ${esc(t.title)}, ${LAB[t.st]}, ${where(t)}${t.loop&&t.st==='run'?', vrací '+STEPS[t.loop[0]][0]+': '+esc(t.why):''}" style="${css}"><span class="id"><span>${t.id}</span>${t.loop&&t.st==='run'?`<span class="ret" title="${esc(t.why)}">↩ ${t.rounds?t.rounds+'. kolo':'vráceno'}</span>`:t.st==='run'?'<span class="dot"></span>':t.st==='done'?'<span class="s-done">✓</span>':''}</span><b>${esc(t.title)}</b><small class="s-${t.st}">${t.st==='ask'?'Čeká na vás':t.loop&&t.st==='run'?t.step===t.loop[1]?`${STEPS[t.loop[0]][0]} → ${where(t)}`:where(t)+' znovu':where(t)}</small><span class="bar"><i style="width:${d/14*100}%"></i></span></button>`};
 function mid(p){
-  const T=p.T.filter(t=>t.in),n=k=>T.filter(t=>t.st===k).length,sw=`<div class="seg" role="group" aria-label="Zobrazení">${[['dia','Diagram'],['board','Board']].map(([k,x])=>`<button id="m-${k}" data-a="mid" data-v="${k}" aria-pressed="${S.mid===k}">${x}</button>`).join('')}</div>`,planned=n('plan'),began=T.some(t=>!['plan'].includes(t.st));
-  put($('top'),`<div><h1>${!T.length?'Zatím není co dělat</h1></div>':`${began?n('done')===T.length?'Vše hotovo':'Práce běží':'Plán práce'}</h1><small>${began?[['run','běží'],['ask','čeká na vás'],['dep','čeká na jiný ticket'],['pause','pozastaveno'],['plan','k zahájení'],['done','hotovo']].filter(([k])=>n(k)).map(([k,x])=>n(k)+' '+(n(k)>1&&n(k)<5?x.replace('čeká','čekají'):x)).join(', ')+'. Zatím '+usd(T.reduce((a,t)=>a+sum(t)[1],0)):'Co na nic nečeká, poběží souběžně'}</small></div>`}<div class="row" style="margin:0">${sw}</div>`);
+  const run=p.T.filter(t=>t.in),old=run.filter(t=>t.st==='done'&&!run.some(x=>x.st!=='done'&&x.deps.includes(t.id))).sort((a,b)=>b.at-a.at).slice(5),T=run.filter(t=>!old.includes(t)),back=p.T.filter(t=>t.st==='bl').length,n=k=>run.filter(t=>t.st===k).length,sw=`<div class="seg" role="group" aria-label="Zobrazení">${[['dia','Diagram'],['board','Board']].map(([k,x])=>`<button id="m-${k}" data-a="mid" data-v="${k}" aria-pressed="${S.mid===k}">${x}</button>`).join('')}</div>${btn('list','bl','Backlog '+back)}`,planned=n('plan'),began=run.some(t=>!['plan'].includes(t.st));
+  put($('top'),`<div><h1>${!T.length?'Zatím není co dělat</h1></div>':`${began?n('done')===run.length?'Vše hotovo':'Práce běží':'Plán práce'}</h1><small>${began?[['run','běží'],['ask','čeká na vás'],['dep','čeká na jiný ticket'],['pause','pozastaveno'],['plan','k zahájení'],['done','hotovo']].filter(([k])=>n(k)).map(([k,x])=>n(k)+' '+(n(k)>1&&n(k)<5?x.replace('čeká','čekají'):x)).join(', ')+'. Zatím '+usd(run.reduce((a,t)=>a+sum(t)[1],0))+(old.length&&S.mid==='dia'?`. Starších hotových skryto ${old.length}`:''):'Co na nic nečeká, poběží souběžně'}</small></div>`}<div class="row" style="margin:0">${sw}</div>`);
   const D=$('dia');
-  if(S.mid==='board')return put(D,(C=>`<div class="kan" style="grid-template-columns:${C.map(c=>c[2].length?'minmax(122px,1fr)':'minmax(74px,.5fr)').join(' ')}">${C.map(([x,k,l])=>`<section class="${k}"><h2>${x}<span>${l.length}</span></h2>${l.map(t=>node(t,'')).join('')||'<small>Nic</small>'}</section>`).join('')}</div>`)([['Backlog','bl'],['Čeká','dep'],['Běží','run'],['Čeká na vás','ask'],['Hotovo','done']].map(([x,k])=>[x,k,p.T.filter(t=>t.st===k||k==='dep'&&(t.st==='plan'||t.st==='pause'))])));
+  if(S.mid==='board')return put(D,(C=>`<div class="kan" style="grid-template-columns:${C.map(c=>c[2].length?'minmax(122px,1fr)':'minmax(74px,.5fr)').join(' ')}">${C.map(([x,k,l])=>`<section class="${k}"><h2>${x}<span>${l.length}</span></h2>${(k==='bl'||k==='done'?l.slice(0,5):l).map(t=>node(t,'')).join('')||'<small>Nic</small>'}${(k==='bl'||k==='done')&&l.length>5?btn('list',k,'Všech '+l.length):''}</section>`).join('')}</div>`)([['Backlog','bl'],['Čeká','dep'],['Běží','run'],['Čeká na vás','ask'],['Hotovo','done']].map(([x,k])=>[x,k,p.T.filter(t=>t.st===k||k==='dep'&&(t.st==='plan'||t.st==='pause')).sort((a,b)=>k==='done'?b.at-a.at:0)])));
   if(!T.length)return put(D,`<div style="max-width:420px;padding-top:8vh"><p>Napište v chatu, které tickety se mají udělat a co na čem závisí. Nebo zadejte práci vlastními slovy.</p></div>`);
   const by=Object.fromEntries(T.map(t=>[t.id,t])),lv={},deps=t=>t.deps.filter(d=>by[d]),L=t=>lv[t.id]??=deps(t).length?1+Math.max(...deps(t).map(d=>L(by[d]))):0;T.forEach(L);
   const max=Math.max(...Object.values(lv)),X={};let cols=0;
@@ -317,10 +325,19 @@ function mid(p){
   roots.forEach(t=>E.push([t.st!=='plan'&&t.st!=='dep',wire(mid,58,cx(t),y(0),t.st!=='plan'&&t.st!=='dep',t.st==='plan')]));
   T.forEach(t=>deps(t).forEach(d=>E.push([by[d].st==='done',wire(cx(by[d]),y(lv[d])+nh,cx(t),y(lv[t.id]),by[d].st==='done',t.st==='plan')])));
   leaf.forEach(t=>E.push([t.st==='done',wire(cx(t),y(lv[t.id])+nh,mid,ey,t.st==='done',t.st==='plan')]));
-  const fin=n('done')===T.length,act=n('run')+n('ask');
+  const fin=n('done')===run.length,act=n('run')+n('ask');
   put(D,`<div style="width:${w}px;height:${ey+52}px"><svg aria-hidden="true">${E.sort((a,b)=>a[0]-b[0]).map(e=>e[1]).join('')}</svg><div class="cap ${began?'on':''}" style="left:${mid-95}px;top:4px;width:190px;height:54px">Start<span style="font-size:13px;font-weight:450">${!began?'orchestrátor':fin?'orchestrátor skončil':'orchestrátor, procesů '+act}</span></div>`+
   T.map(t=>node(t,`left:${cx(t)-nw/2}px;top:${y(lv[t.id])}px;width:${nw}px;height:${nh}px`)).join('')+
   `<div class="cap ${fin?'on':''}" style="left:${mid-60}px;top:${ey}px;width:120px;height:44px">Hotovo</div></div>`);
+}
+function lists(p){ // stovky ticketů se nekreslí na board, hledá se v nich
+  const L=S.list,d=$('list');if(!L){if(d.open)d.close();return}
+  const bl=L.k==='bl',A=p.T.filter(t=>t.st===L.k).sort((a,b)=>bl?0:b.at-a.at),N=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),w=N(L.q).split(/\s+/),F=A.filter(t=>w.every(x=>N(t.id+' '+t.title).includes(x))),src=p.R.find(x=>x[0]==='Zdroj ticketů');
+  put($('lhead'),`<div class="hd"><div><h1>${bl?'Backlog':'Hotové tickety'}</h1><small>${bl?src[2]?'Zdroj: '+esc(src[1]):'Zdroj ticketů ještě není určený':'Od nejnovějšího, i s cenou a důkazy'}</small></div><button class="x" data-a="list" data-v="" aria-label="Zavřít seznam">×</button></div><div class="seg" role="group" aria-label="Seznam">${[['bl','Backlog'],['done','Hotové']].map(([k,x])=>`<button id="ls-${k}" data-a="list" data-v="${k}" aria-pressed="${L.k===k}">${x}</button>`).join('')}</div>`);
+  $('lq').placeholder=bl?'Hledat v backlogu':'Hledat v hotových';
+  put($('lrows'),(F.slice(0,40).map(t=>`<div class="lr">${bl?`<input type="checkbox" id="c-${t.id}" data-pick="${t.id}" aria-label="Vybrat ${t.id}" ${L.pick.includes(t.id)?'checked':''}>`:''}<button data-a="sel" data-v="${t.id}"><span class="dim">${t.id}</span><span>${esc(t.title)}</span>${bl?'':`<small>${usd(sum(t)[1])}</small>`}</button></div>`).join('')||'<p class="dim" style="padding:14px 0">Nic neodpovídá.</p>'));
+  put($('lfoot'),`<small>${F.length>40?`Zobrazeno 40 z ${F.length}. Zbytek najdete hledáním.`:`Zobrazeno ${F.length} z ${A.length}`}</small>${bl&&L.pick.length?btn('take','',`Přidat do plánu (${L.pick.length})`,'pri'):''}`);
+  if(!d.open){d.showModal();$('lq').value=L.q;$('lq').focus()}
 }
 function side(t,p){
   const tabs=[['log','Průběh'],['req','Požadavky'],['diff','Diff']],edit=t.st==='plan'||t.st==='dep';
@@ -350,7 +367,7 @@ function diff(t){
 }
 const ico=k=>k?'<svg viewBox="0 0 18 18" role="img" aria-label="Hotovo"><circle cx="9" cy="9" r="9" fill="var(--ok)"/><path d="m5 9 3 3 5-6" fill="none" stroke="var(--card)" stroke-width="2"/></svg>':'<svg viewBox="0 0 18 18" role="img" aria-label="Chybí"><circle cx="9" cy="9" r="7.500" fill="none" stroke="var(--att)" stroke-width="3"/></svg>';
 function projects(){
-  put($('plist'),`<h1>Projekty</h1><small>Každý projekt má vlastní složku, tickety a orchestrátora.</small><div class="proj">${Object.entries(S.P).map(([k,p])=>{const w=p.T.filter(t=>t.st==='ask'),n=x=>p.T.filter(t=>t.st===x).length;return`<button class="tk ${w.length?'ask':''}" id="pr-${esc(k)}" data-a="proj" data-v="${esc(k)}"><b>${esc(k)}</b><dl><dt>Složka</dt><dd>${esc(p.dir)}</dd><dt>Repozitáře</dt><dd>${p.R[0][2]?esc(p.R[0][1]):'zatím žádný'}</dd><dt>Běží</dt><dd>${n('run')}</dd><dt>Čeká na vás</dt><dd>${w.length?list(w.map(t=>t.id)):'nic'}</dd><dt>Čeká na jiný ticket</dt><dd>${n('dep')}</dd><dt>Hotovo</dt><dd>${n('done')} z ${p.T.length}</dd><dt>Připravenost</dt><dd>${p.R.filter(x=>x[2]).length} z ${p.R.length}</dd><dt>Cena</dt><dd>${usd(p.T.reduce((a,t)=>a+sum(t)[1],0))}</dd></dl></button>`}).join('')}</div>${S.nw?'':btn('proj','+','Přidat projekt','pri')}`);
+  put($('plist'),`<h1>Projekty</h1><small>Každý projekt má vlastní složku, tickety a orchestrátora.</small><div class="proj">${Object.entries(S.P).map(([k,p])=>{const w=p.T.filter(t=>t.st==='ask'),n=x=>p.T.filter(t=>t.st===x).length;return`<button class="tk ${w.length?'ask':''}" id="pr-${esc(k)}" data-a="proj" data-v="${esc(k)}"><b>${esc(k)}</b><dl><dt>Složka</dt><dd>${esc(p.dir)}</dd><dt>Repozitáře</dt><dd>${p.R[0][2]?esc(p.R[0][1]):'zatím žádný'}</dd><dt>Běží</dt><dd>${n('run')}</dd><dt>Čeká na vás</dt><dd>${w.length?list(w.map(t=>t.id)):'nic'}</dd><dt>Čeká na jiný ticket</dt><dd>${n('dep')}</dd><dt>Hotovo</dt><dd>${n('done')}</dd><dt>Backlog</dt><dd>${n('bl')}</dd><dt>Připravenost</dt><dd>${p.R.filter(x=>x[2]).length} z ${p.R.length}</dd><dt>Cena</dt><dd>${usd(p.T.reduce((a,t)=>a+sum(t)[1],0))}</dd></dl></button>`}).join('')}</div>${S.nw?'':btn('proj','+','Přidat projekt','pri')}`);
   const n=S.nw,inp=(id,l,v)=>`<label for="n-${id}">${l}</label><input id="n-${id}" data-f="${id}" autocomplete="off" spellcheck="false">`;
   const ch=put($('pnew'),!n?'':`<form class="new" id="nform"><h2>Nový projekt</h2><p class="dim">Nejdřív určete složku. V ní orchestrátor poběží a v ní budou repozitáře projektu.</p><div class="seg" role="group" aria-label="Odkud projekt vzít">${[['open','Existující složka'],['clone','Naklonovat z Gitu'],['new','Nová složka']].map(([k,x])=>`<button type="button" id="k-${k}" data-a="kind" data-v="${k}" aria-pressed="${n.k===k}">${x}</button>`).join('')}</div>${n.k==='open'?`<p style="margin-top:14px;font-weight:600">Složky v ${home}</p><div class="fs">${FS.map(([d,x])=>{const u=Object.values(S.P).some(p=>p.dir===home+d);return`<button type="button" id="f-${d}" data-a="dir" data-v="${d}" aria-pressed="${n.path===home+d}" ${u?'disabled':''}><span>${d}</span><small>${u?'už je projekt':x}</small></button>`}).join('')}</div>`:''}${n.k==='clone'?inp('url','Adresa repozitáře'):''}${inp('path',n.k==='open'?'Nebo cesta ke složce':n.k==='clone'?'Kam naklonovat':'Kde složku vytvořit')}${n.k==='clone'?'<small>Další repozitáře přidáte v chatu.</small>':''}${n.err?`<p class="err" role="alert">${esc(n.err)}</p>`:''}<div class="row"><button class="btn pri" id="n-go">${{open:'Otevřít projekt',clone:'Naklonovat a otevřít',new:'Vytvořit a otevřít'}[n.k]}</button>${btn('nonew','','Zrušit')}</div></form>`);
   if(ch&&n)for(const k of['url','path'])if($('n-'+k))$('n-'+k).value=n[k];
@@ -359,8 +376,12 @@ function settings(p,ready){
   put($('set'),`<div class="hd"><div><h1>Nastavení projektu ${esc(S.pr)}</h1><small>${ready===p.R.length?'Všechny náležitosti jsou hotové.':`Hotovo ${ready} z ${p.R.length} náležitostí.`} Tenhle kontext dostane každý agent.</small></div><button class="x" data-a="gear" aria-label="Zavřít nastavení">×</button></div><div class="meter"><i style="width:${ready/p.R.length*100}%"></i></div><div class="rdy"><section><h2 style="padding-bottom:10px">Náležitosti</h2>${p.R.map(r=>`<div class="li">${ico(r[2])}<b>${r[0]}</b><p>${esc(r[1])}</p>${r[2]||r!==p.R.find(x=>!x[2])?'':btn('setup','page','Doplnit v chatu','pri')}</div>`).join('')}</section><section><h2 style="padding-bottom:10px">Agenti</h2>${[['plan-reviewer','Hledá díry v plánu dřív, než vznikne kód'],['e2e-tester','Prochází aplikaci jako uživatel'],['linter','Formát, lint a typy'],['reviewer','Chyby, jednoduchost a rozsah'],['doc-writer','Dokumentace a wiki'],['security-reviewer','Poslední kontrola diffu, nezná zadání']].map(a=>`<div class="li">${ico(1)}<b>${a[0]}</b><p>${a[1]}</p></div>`).join('')}</section></div>`);
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)act(b.dataset.a,b.dataset.v||'')});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!S.set&&S.sel&&S.view==='work'){const i=S.sel;act('shut');$('n-'+i)?.focus()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!S.set&&!S.list&&S.sel&&S.view==='work'){const i=S.sel;act('shut');$('n-'+i)?.focus()}});
 document.addEventListener('toggle',e=>{const i=e.target.dataset?.ac;if(i&&e.target.isConnected)S.open=e.target.open?[...new Set([...S.open,i])]:S.open.filter(x=>x!==i)},true);
+$('list').addEventListener('close',()=>{if(S.list){S.list=null;draw()}});
+$('list').addEventListener('click',e=>{if(e.target===$('list')){const b=$('list').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('list').close()}});
+$('list').addEventListener('change',e=>{const i=e.target.dataset.pick;if(i){S.list.pick=e.target.checked?[...S.list.pick,i]:S.list.pick.filter(x=>x!==i);lists(pj())}});
+$('lq').oninput=()=>{S.list.q=$('lq').value.trim();lists(pj());$('lrows').scrollTop=0};
 $('set').addEventListener('close',()=>{if(S.set){S.set=false;draw()}});
 $('set').addEventListener('click',e=>{if(e.target===$('set')){const b=$('set').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('set').close()}});
 $('pnew').addEventListener('input',e=>{const n=S.nw,k=e.target.dataset.f;if(!k)return;n[k]=e.target.value.trim();if(k==='url'){const b=base(n.url).replace(/\.git$/,'').replace(/.*:/,'');$('n-path').value=n.path=home+b}});
@@ -372,8 +393,8 @@ $('comp').onsubmit=e=>{e.preventDefault();const v=$('msg').value.trim();if(!v)re
 $('msg').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('comp').requestSubmit()}};
 const wake=()=>Object.values(S.P).forEach(p=>p.T.forEach(auto));
 $('reset').onclick=()=>{Object.values(timer).forEach(clearTimeout);S=start();$('msg').value='';wake();draw()};
-const boot=d=>{if(d?.v===5&&d.S){S=d.S;$('msg').value=d.m||''}wake();draw()};
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({v:5,S,m:$('msg').value}));
+const boot=d=>{if(d?.v===6&&d.S){S=d.S;$('msg').value=d.m||''}wake();draw()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({v:6,S,m:$('msg').value}));
 hot?.ready?hot.ready(boot):boot(hot?.data);
 const ro=new ResizeObserver(()=>{if(S.view==='work')mid(pj())});ro.observe($('run'));
 }
