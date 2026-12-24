@@ -92,7 +92,7 @@ GREEN vyžaduje úspěch všech povinných automatických kontrol scénáře nad
 
 ## 6. Backlog v pořadí realizace
 
-Pracovní ID nejsou přidělená čísla BL ani pořadí. To určuje sloupec Vydání. Každý řádek lze založit jako samostatný ticket.
+Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim odpovídají tickety P01 = BL-13, P02 = BL-14, P03 = BL-15, P04 = BL-16, P07 = BL-17, P10 = BL-18, P08 = BL-19, P05 = BL-20, P06 = BL-21, P09 = BL-22. Před nimi se v BL-12 vyhodnotí [klikatelný prototyp UI](../prototypes/claudemon-ui.html), aby formát stavu počítal s tím, co má GUI zobrazit.
 
 | Vydání | ID | Dodávka | Závisí na | Hotovo, když |
 |---|---|---|---|---|

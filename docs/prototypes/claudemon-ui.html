@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Claudemon prototyp</title>
+<meta name="claude:search" content="Klikatelný prototyp ovládání agentního vývoje: seznam ticketů podle toho, kdo je na řadě, průběh jedné změny jako trať s kroky, chat s orchestrátorem a panel požadavků s důkazy před a po. Uživatel schvaluje plány, odpovídá na dotazy a zadává práci. Teplá tmavá i světlá podoba. Software factory, kanban, agent dashboard.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f5f1,#191817);--card:light-dark(#fff,#232120);--fg:light-dark(#1f1d1b,#f0eee9);
+--dim:light-dark(#6b635a,#a8a197);--line:light-dark(#e2ddd5,#35322f);--soft:light-dark(#efebe4,#2b2826);
+--hot:light-dark(#c2410c,#f0906a);--ok:light-dark(#2f7d54,#7cc292);--bad:light-dark(#c4331a,#f2776b);
+--att:light-dark(#e08600,#ffb02e);--attink:light-dark(#8a5200,#ffb02e);--attbg:light-dark(#fdf1dc,#3a2c12);--onhot:light-dark(#fff,#191817)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 ui-sans-serif,-apple-system,system-ui,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto 1fr auto;overflow-x:clip}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;text-align:start}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+h1,h2,h3,p{margin:0}h1{font-size:22px;line-height:1.2;font-weight:650;text-wrap:balance}h2{font-size:15px;font-weight:650}
+small,.dim{color:var(--dim);font-size:13px}
+header{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:8px 18px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:680}.brand svg{width:26px;height:26px}
+nav{display:flex;gap:2px}nav button{padding:9px 13px;border-radius:8px;color:var(--dim);min-height:44px}
+nav button[aria-current=page]{background:var(--soft);color:var(--fg);font-weight:600}
+.sp{flex:1}
+.btn{border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-height:44px;font-weight:570;background:var(--card)}
+.btn:hover{border-color:var(--dim)}.btn.pri{background:var(--hot);border-color:var(--hot);color:var(--onhot)}
+#work{display:grid;grid-template-columns:272px minmax(0,1fr) 344px;min-height:0}
+aside,#mid{min-height:0;overflow-y:auto}
+#list{border-inline-end:1px solid var(--line);padding:14px 10px}
+#list h2{font-size:13px;color:var(--dim);padding:14px 10px 5px;display:flex;justify-content:space-between}
+#list h2.you{color:var(--attink)}
+.item{display:block;width:100%;padding:9px 10px;border-radius:9px}.item:hover{background:var(--soft)}
+.item[aria-current=true]{background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.item b{display:block;font-weight:570;line-height:1.35}.item small{display:flex;gap:8px;justify-content:space-between}
+#mid{display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
+#hero{padding:16px 22px 10px;border-bottom:1px solid var(--line);background:var(--card);max-height:58vh;overflow-y:auto}
+#hero .top{display:flex;gap:12px;align-items:start;justify-content:space-between;margin-bottom:4px}
+code{font:13px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.st{flex:none;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;border:1px solid;color:var(--dim)}
+.st.ask{background:var(--att);border-color:var(--att);color:#191817}.st.run{color:var(--hot)}.st.done{color:var(--ok)}
+#flow{display:block;width:100%;margin-top:10px}
+#flow text{fill:var(--dim);font-size:13px;text-anchor:middle;stroke:var(--card);stroke-width:5;paint-order:stroke;stroke-linejoin:round}#flow .cur text{fill:var(--fg);font-weight:650}
+#flow .rail{stroke:var(--line);stroke-width:6;fill:none;stroke-linejoin:round;stroke-linecap:round}#flow .rail.on{stroke:var(--hot)}
+#flow g{cursor:pointer}#flow .n{fill:var(--card);stroke:var(--line);stroke-width:3}
+#flow .ok .n{fill:var(--hot);stroke:var(--hot)}#flow .cur .n{stroke:var(--hot);stroke-width:4}#flow .cur.ask .n{stroke:var(--att);fill:var(--att)}
+#flow .skip .n{stroke-dasharray:3 4}#flow .skip text{text-decoration:line-through}
+#flow .halo{fill:var(--hot);opacity:.22;transform-box:fill-box;transform-origin:center;animation:h 1.8s ease-in-out infinite}#flow .ask .halo{fill:var(--att)}
+#flow .tick{stroke:var(--onhot);stroke-width:2.5;fill:none}#flow .loop{stroke:var(--bad);stroke-width:2.5;stroke-dasharray:5 5;fill:none}
+@keyframes h{50%{transform:scale(1.35);opacity:.08}}
+.waves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;position:relative;margin-top:12px}
+.waves>div{display:grid;gap:10px;align-content:center}.waves svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.waves path{fill:none;stroke:var(--line);stroke-width:3}.waves path.on{stroke:var(--hot)}
+.tk{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;position:relative}.tk:hover{border-color:var(--dim)}
+.tk.ask{border-color:var(--att)}.tk b{display:block;font-weight:570;line-height:1.35;margin-bottom:4px}.tk small{display:block}
+#chat{overflow-y:auto;padding:18px 22px;display:flex;flex-direction:column;gap:14px}
+.m{max-width:620px}.m>small{display:block;margin-bottom:2px}.m.me{align-self:flex-end;background:var(--soft);padding:9px 14px;border-radius:14px 14px 3px 14px}
+.m p{overflow-wrap:anywhere}
+.ask-card{border:1.5px solid var(--att);background:var(--attbg);border-radius:12px;padding:13px 15px;margin-top:8px}
+.ask-card h3{font-size:15px;margin-bottom:5px}.ask-card ul{margin:4px 0 0;padding-inline-start:19px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.sum{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:6px 0 0}.sum dt{color:var(--dim)}.sum dd{margin:0}
+#comp{padding:10px 22px 14px;border-top:1px solid var(--line)}
+#comp .box{display:flex;gap:8px;align-items:end;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px}
+#comp .box:focus-within{border-color:var(--hot)}#comp.ret .box{border-color:var(--att)}
+#msg{flex:1;border:0;background:none;resize:none;padding:9px 10px;font-size:16px;line-height:1.4;height:44px;outline:0}
+#side{border-inline-start:1px solid var(--line);padding:14px 16px}
+.tabs{display:flex;gap:4px;margin-bottom:12px}.tabs button{padding:8px 12px;border-radius:8px;color:var(--dim);min-height:44px}.tabs [aria-selected=true]{background:var(--soft);color:var(--fg);font-weight:600}
+.big{display:flex;gap:22px;margin-bottom:14px}.big b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.fr{border-top:1px solid var(--line);padding:11px 0}.fr>div:first-child{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+details{margin-top:7px}summary{cursor:pointer;list-style:none;padding:6px 0;display:grid;grid-template-columns:1fr auto;gap:4px 10px}summary::-webkit-details-marker{display:none}summary:hover{color:var(--hot)}
+.ba{display:flex;gap:5px;align-items:center;font-size:13px}.c{font-weight:650;color:var(--dim)}.c.RED,.c.BLOCKED{color:var(--bad)}.c.GREEN{color:var(--ok)}.c.MISSING{color:var(--attink)}
+.ev{background:var(--soft);border-radius:9px;padding:10px 12px;margin:3px 0 6px;font-size:14px}.ev dt{color:var(--dim);font-size:13px}.ev dd{margin:0 0 7px}
+.tl{list-style:none;margin:0;padding:0}.tl li{display:grid;grid-template-columns:18px 1fr auto;gap:2px 9px;padding:9px 6px;border-radius:8px}.tl li.sel{background:var(--soft)}
+.tl i{width:10px;height:10px;border-radius:9px;border:2px solid var(--line);margin-top:6px}.tl .ok i{background:var(--hot);border-color:var(--hot)}.tl .cur i{border-color:var(--att)}.tl small{grid-column:2/4}
+.page{overflow-y:auto;padding:22px}.page>h1{margin-bottom:4px}
+.kan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:18px}.kan h2{display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:3px solid var(--line);margin-bottom:10px}.kan .you h2{border-color:var(--att)}.kan .on h2{border-color:var(--hot)}.kan .fin h2{border-color:var(--ok)}.kan .tk{background:var(--card);margin-bottom:9px}
+.rdy{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:34px;margin-top:18px;max-width:1180px}
+.li{display:grid;grid-template-columns:22px 1fr auto;gap:0 10px;padding:12px 0;border-top:1px solid var(--line);align-items:center}.li p{grid-column:2;color:var(--dim);font-size:14px}.li svg{width:18px;height:18px}.li .btn{grid-row:1/3;grid-column:3}
+.meter{height:8px;border-radius:9px;background:var(--soft);overflow:hidden;margin:12px 0;max-width:560px}.meter i{display:block;height:100%;background:var(--ok)}
+footer{border-top:1px solid var(--line);padding:4px 18px;display:flex;gap:14px;align-items:center;justify-content:space-between}
+footer .btn{min-height:44px;padding:6px 12px;flex:none}
+@media(max-width:1080px){html,body{height:auto}body{min-height:100%}#work{grid-template-columns:minmax(0,1fr)}
+#list{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;border:0;border-bottom:1px solid var(--line)}#list h2{display:none}.item{flex:0 0 210px;border:1px solid var(--line)}.item.ask{border-color:var(--att)}
+#mid{overflow:visible}#hero{max-height:none;padding-inline:16px}#chat{padding-inline:16px;overflow:visible}#comp{position:sticky;bottom:0;background:var(--bg);padding-inline:16px}
+#side{border:0;border-top:1px solid var(--line)}}
+@media(max-width:700px){.kan,.rdy{grid-template-columns:minmax(0,1fr)}.waves{grid-template-columns:minmax(0,1fr);gap:12px}.waves svg{display:none}header{padding-inline:10px}.page{padding:16px}h1{font-size:20px}}
+@media(prefers-reduced-motion:reduce){#flow .halo{animation:none}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 26 26" aria-hidden="true"><g stroke="var(--hot)" stroke-width="2.4" stroke-linecap="round"><path d="M13 8V2M10 9 6 4M8 11 2 9M8 14l-6 3M16 9l4-5M18 11l6-2M18 14l6 3"/></g><path d="M3 21h7l2 2 2-7 2 8 1.500-3H23" fill="none" stroke="var(--att)" stroke-width="1.800" stroke-linejoin="round"/></svg>Claudemon <span class="dim">fakturace</span></div>
+<nav id="nav" aria-label="Pohledy"></nav><span class="sp"></span>
+<button class="btn pri" id="new">Zadat práci</button>
+</header>
+<main id="work">
+<aside id="list" aria-label="Tickety"></aside>
+<section id="mid"><div id="hero"></div><div id="chat" aria-live="polite"></div>
+<form id="comp"><small id="hint"></small><div class="box"><textarea id="msg" rows="1" aria-label="Zpráva"></textarea><button class="btn pri" id="send">Odeslat</button></div></form></section>
+<aside id="side" aria-label="Detail"></aside>
+</main>
+<main id="page" class="page" hidden></main>
+<footer><small>Prototyp s ukázkovými daty. Žádný agent neběží.</small><button class="btn" id="tick">Posunout simulaci</button></footer>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const STEPS=[['Rozpad','hlavní agent'],['Plán','hlavní agent'],['Review plánu','plan-reviewer'],['Schválení','vy'],['Výchozí běh','nástroj'],['Kód','hlavní agent'],['E2E','e2e-tester'],['Lint','linter'],['Review','reviewer'],['Dokumentace','doc-writer'],['Security','security-reviewer'],['Finální běh','nástroj'],['Konzultace','vy'],['Commit a PR','vy']];
+const SAY={1:'Rozpad je hotový, píšu plán.',2:'Plán kontroluje nezávislý reviewer.',4:'Nástroj pouští testy nad původní verzí v dočasném worktree.',5:'Výchozí stav je zaznamenaný, píšu kód.',8:'Kód prochází review ve třech pohledech.',10:'Security kontroluje výsledný diff i dokumentaci.',11:'Pouštím celou schválenou sadu nad finální verzí.'};
+const LAB={run:'Agent pracuje',ask:'Čeká na vás',dep:'Čeká na jiné',done:'Hotovo'};
+const ac=(id,t,how,before,now,exp,got)=>({id,t,how,before,now,exp,got});
+const start=()=>({view:'work',sel:'FA-121',tab:'req',step:null,ret:false,setup:false,open:['FA-121/AC-02'],n:32,
+T:[
+{id:'FA-121',story:1,wave:0,title:'Export faktur do CSV za období',branch:'feature/FA-121-csv-export',step:5,st:'run',loop:[11,5],skip:[6],deps:[],
+ fr:[{id:'FR-01',t:'Období',ac:[ac('AC-01','První i poslední den jsou zahrnuty','API test','RED','GREEN','faktury 1. a 31. 10.','faktury 1. a 31. 10.'),ac('AC-02','Faktury mimo rozsah chybí','API test','RED','RED','ID 101, 102, 103','ID 101, 102, 103, 117')]},
+ {id:'FR-02',t:'Oprávnění',ac:[ac('AC-03','Bez oprávnění přijde 403 a žádná data','Integrační test','PASS','GREEN','403, prázdné tělo','403, prázdné tělo')]},
+ {id:'FR-03',t:'Formát',ac:[ac('AC-04','CSV zachová diakritiku i čárku v názvu','Test parserem','RED','GREEN','„Dvořák, s.r.o.“','„Dvořák, s.r.o.“')]}],
+ log:[{t:'Finální běh skončil 3 ze 4. AC-02 vrátil navíc fakturu 117 z 1. listopadu, protože filtr porovnává čas v UTC.'},{t:'Vracím se ke kódu a opravuji hranici období. Uzavření blokuje AC-02, dokud neprojde celá sada znovu.'}]},
+{id:'FA-122',story:1,wave:0,title:'Oprávnění k exportu',branch:'feature/FA-122-export-role',step:0,st:'ask',skip:[],deps:[],
+ fr:[{id:'FR-01',t:'Kdo smí exportovat',ac:[ac('AC-01','Oprávněná role export stáhne','Integrační test','','','',''),ac('AC-02','Ostatní role dostanou 403','Integrační test','','','','')]}],
+ log:[{t:'Zadání říká „export pro účetní“, ale dnešní pravidla pouštějí k fakturám jen správce.'},{card:'q',q:'Kdo smí export stáhnout?',o:['Správce i účetní','Jen správce'],t:'Bez odpovědi nedokončím rozpad.'}]},
+{id:'FA-123',story:1,wave:1,title:'Tlačítko exportu v přehledu',branch:'',step:-1,st:'dep',skip:[],deps:['FA-121','FA-122'],
+ fr:[{id:'FR-01',t:'Spuštění exportu',ac:[ac('AC-01','Tlačítko stáhne soubor za zvolené období','E2E test','','','','')]}],log:[{t:'Spustím se, až budou hotové FA-121 a FA-122.'}]},
+{id:'FA-124',story:1,wave:2,title:'Společné ověření story',branch:'',step:-1,st:'dep',skip:[9],deps:['FA-123'],
+ fr:[{id:'FR-01',t:'Celý průchod',ac:[ac('AC-01','Účetní projde od přehledu ke správnému souboru','E2E test','','','','')]}],log:[{t:'Po sloučení větví spustím scénáře celé story nad společnou verzí.'}]},
+{id:'BL-31',title:'Enter odesílá formulář dvakrát',branch:'feature/BL-31-double-submit',step:3,st:'ask',skip:[6,9],deps:[],
+ fr:[{id:'FR-01',t:'Jedno odeslání',ac:[ac('AC-01','Jeden Enter vytvoří právě jednu objednávku','Test komponenty','','','1 objednávka','')]}],log:[{t:'Plán prošel review bez blokujících nálezů.'},{card:'gate'}]},
+{id:'BL-29',title:'Překlep v patičce faktury',branch:'feature/BL-29-preklep',step:14,st:'done',skip:[2,4,6,8,9,10,11],deps:[],fr:[],log:[{t:'Změna textu, schválená bez scénářů. Ručně potvrzeno při konzultaci.'}]}],
+O:[{t:'Story FA-12 Export faktur pro účetní jsem rozdělil na čtyři tickety. První dva běží souběžně, každý ve vlastním worktree.'},{card:'queue'}],
+R:[['Repozitáře','fakturace-api, fakturace-web, fakturace-qa',1],['Pravidla projektu','CLAUDE.md a 6 pravidel v .sdlc/context',1],['Testovací prostředí','pytest a Playwright, výstup JUnit XML',1],['Přípravný příkaz','Bez něj skončí výchozí běh jako BLOCKED',0],['Dokumentace','Wiki má 14 stránek, poslední změna včera',1],['Postup nasazení','Popsaný v docs/deploy.md',1],['Přístupy','Agenti nevidí produkční tajemství',1],['Brány člověka','Plán, konzultace, commit, změny oprávnění',1]]});
+let S=start();const wait={};
+const tk=id=>S.T.find(t=>t.id===id),cur=()=>tk(S.sel);
+const okFr=f=>f.ac.every(a=>a.now==='GREEN'),acs=t=>t.fr.flatMap(f=>f.ac);
+const say=(t,x)=>t.log.push(typeof x==='string'?{t:x}:x);
+
+function go(t){ // jeden krok ticketu
+  if(t.st!=='run')return;
+  do t.step++;while(t.skip.includes(t.step));
+  if(t.step>5)t.loop=null;
+  if(SAY[t.step])say(t,SAY[t.step]);
+  if(t.step===5)acs(t).forEach(a=>{if(!a.before)a.before=t.id==='BL-31'?'RED':'MISSING'});
+  if(t.step>11)acs(t).forEach(a=>{a.now='GREEN';a.got=a.got&&a.id!=='AC-02'?a.got:a.exp||'podle očekávání'});
+  if(t.step===3){t.st='ask';say(t,{card:'gate'})}
+  if(t.step===12){t.st='ask';say(t,{card:'fin'})}
+  if(t.step>=14){t.st='done';say(t,'Commit je na větvi a důkazy jsou uložené. PR otevřete z připraveného odkazu.');
+    S.T.forEach(d=>{if(d.st==='dep'&&d.deps.every(i=>tk(i).st==='done')){d.st='run';d.step=0;d.branch='feature/'+d.id+(d.wave===1?'-export-button':'-story-check');say(d,'Závislosti jsou hotové, začínám rozpadem.');S.O.push({t:d.id+' má splněné závislosti, spustil jsem ho.'});auto(d)}})}
+}
+function auto(t){clearTimeout(wait[t.id]);t.auto=t.st==='run';if(t.auto)wait[t.id]=setTimeout(()=>{go(t);auto(t);draw()},1500)}
+function act(a,v){
+  const t=cur();
+  if(a==='view'){S.view=v;S.setup=false}
+  if(a==='sel'){S.sel=v;S.view='work';S.ret=S.setup=false;S.step=null;S.tab='req'}
+  if(a==='tab')S.tab=v;
+  if(a==='step'){S.tab='log';S.step=+v}
+  if(a==='opt')answer(t,v);
+  if(a==='ok'){t.log.at(-1).off=1;t.log.push({me:1,t:t.step===3?'Schvaluji plán.':'Schvaluji commit a push.'});t.st='run';go(t);auto(t)}
+  if(a==='back'){S.ret=true;setTimeout(()=>$('msg').focus())}
+  if(a==='unret')S.ret=false;
+  if(a==='again'){const x=acs(t).find(q=>q.id===v);x.now='běží';setTimeout(()=>{x.now='GREEN';x.got=x.exp;t.loop=null;say(t,v+' po opravě prošel. Změna kódu zneplatnila starší výsledky, proto projde review, security a na konci celá sada.');auto(t);draw()},1300)}
+  if(a==='setup'){S.view='work';S.sel='ORCH';S.setup=true;S.O.push({t:'Jaký příkaz připraví čistý worktree ke spuštění testů? V repozitáři jsem našel cíl „make bootstrap“.'});$('msg').value='Použij make bootstrap';setTimeout(()=>$('msg').focus())}
+  draw(a==='sel'||a==='ok'||a==='opt'||a==='setup');
+}
+function answer(t,v){t.log.at(-1).off=1;t.log.push({me:1,t:v});say(t,'Zapsal jsem to do rozhodnutí ticketu. Ostatní agenti se na to už ptát nebudou.');t.st='run';auto(t)}
+function send(v){
+  const t=cur();
+  if(S.sel==='ORCH'){S.O.push({me:1,t:v});
+    if(S.setup){S.R[3]=['Přípravný příkaz',v,1];S.setup=false;S.O.push({t:'Uloženo do pravidel projektu. Všechny náležitosti jsou hotové.'})}
+    else{const n={id:'BL-'+S.n++,title:v.length>70?v.slice(0,67)+'…':v,step:0,st:'run',skip:[9],deps:[],fr:[{id:'FR-01',t:'Požadavek ze zadání',ac:[ac('AC-01',v.length>120?v.slice(0,117)+'…':v,'Navrhne agent','','','','')]}],log:[{me:1,t:v},{t:'Založil jsem ticket a worktree, rozpadám zadání na požadavky.'}]};n.branch='feature/'+n.id;S.T.push(n);S.O.push({t:'Zadal jsem to jako '+n.id+'. Ozvu se s plánem ke schválení.',go:n.id});auto(n)}}
+  else if(S.ret){t.log.at(-1).off=1;t.log.push({me:1,t:v});S.ret=false;const plan=t.step===3;t.step=plan?1:5;t.st='run';say(t,plan?'Přepracuji plán a pošlu ho znovu přes review.':'Vracím se ke kódu. Dosavadní výsledky přestávají platit.');if(!plan)acs(t).forEach(a=>a.now='');auto(t)}
+  else if(t.st==='ask'&&t.step===0)answer(t,v);
+  else{t.log.push({me:1,t:v});say(t,'Připsal jsem to k ticketu jako upřesnění. Pokud to mění schválený rozsah, vrátím se s novou verzí plánu.')}
+}
+const btn=(a,v,x,c='')=>`<button type="button" class="btn ${c}" id="b-${a}-${esc(v)}" data-a="${a}" data-v="${esc(v)}">${esc(x)}</button>`;
+const sel=(t,cls)=>`<button class="${cls} ${t.st}" id="${cls}-${t.id}" data-a="sel" data-v="${t.id}"`;
+const where=t=>t.st==='done'?'Hotovo':t.st==='dep'?'Čeká na '+t.deps.join(', '):STEPS[t.step][0];
+const cnt=t=>t.fr.length?`${t.fr.filter(okFr).length}/${t.fr.length} splněno`:'Bez scénářů';
+function card(m,t){
+  if(m.off)return'';
+  if(m.card==='q')return`<div class="ask-card"><h3>${esc(m.q)}</h3><p>${esc(m.t)}</p><div class="row">${m.o.map((o,i)=>btn('opt',o,o,i?'':'pri')).join('')}</div></div>`;
+  if(m.card==='gate')return`<div class="ask-card"><h3>Schválit plán ${t.id}?</h3><dl class="sum"><dt>Požadavky</dt><dd>${t.fr.length}, scénářů ${acs(t).length}</dd><dt>Poběží</dt><dd>${STEPS.filter((s,i)=>i>3&&i<12&&!t.skip.includes(i)).map(s=>s[0]).join(', ')}</dd>${t.skip.length?`<dt>Vynechá se</dt><dd>${t.skip.map(i=>STEPS[i][0]).join(', ')}</dd>`:''}</dl><div class="row">${btn('ok','plan','Schválit plán','pri')}${btn('back','plan','Vrátit s komentářem')}</div></div>`;
+  if(m.card==='fin')return`<div class="ask-card"><h3>Schválit commit a push ${t.id}?</h3><p>${t.fr.length} z ${t.fr.length} požadavků splněno. Review ani security nemají otevřený nález.</p><div class="row">${btn('ok','fin','Schválit commit a push','pri')}${btn('back','fin','Vrátit s komentářem')}</div></div>`;
+  const q=S.T.filter(x=>x.st==='ask');
+  return q.length?`<div class="ask-card"><h3>Na vaše rozhodnutí čeká ${q.length}</h3>${q.map(x=>`<div class="row"><button type="button" class="btn" id="q-${x.id}" data-a="sel" data-v="${x.id}">${x.id} ${esc(x.title)}</button></div>`).join('')}</div>`:'<p>Teď od vás nic nepotřebuji.</p>';
+}
+const put=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h;return true}};
+function draw(jump){
+  const f=document.activeElement?.id,t=cur(),orch=S.sel==='ORCH',work=S.view==='work',ready=S.R.filter(r=>r[2]).length;
+  put($('nav'),[['work','Práce'],['board','Board'],['ready',`Připravenost ${ready}/${S.R.length}`]].map(([k,x])=>`<button id="v-${k}" data-a="view" data-v="${k}" ${S.view===k?'aria-current="page"':''}>${x}</button>`).join(''));
+  $('work').hidden=!work;$('page').hidden=work;
+  const G=[['Čeká na vás','ask','you'],['Agenti pracují','run',''],['Čeká na jiné tickety','dep',''],['Hotovo','done','']];
+  if(!work)return page(G,ready),f&&$(f)?.focus();
+  put($('list'),`<button class="item" id="item-ORCH" data-a="sel" data-v="ORCH" aria-current="${orch}"><b>Orchestrátor</b><small>Celý projekt a story FA-12</small></button>`+G.map(([n,k,c])=>{const l=S.T.filter(x=>x.st===k);return l.length?`<h2 class="${c}">${n}<span>${l.length}</span></h2>`+l.map(x=>sel(x,'item')+` aria-current="${x.id===S.sel}"><b>${esc(x.title)}</b><small><span>${x.id}</span><span>${where(x)}</span></small></button>`).join(''):''}).join(''));
+  if(orch){put($('hero'),`<h1>Export faktur pro účetní</h1><small>Story FA-12, ${S.T.filter(x=>x.story&&x.st==='done').length} ze 4 ticketů hotové</small><div class="waves" id="waves"><svg aria-hidden="true"></svg>${[0,1,2].map(w=>`<div>${S.T.filter(x=>x.story&&x.wave===w).map(x=>sel(x,'tk')+`><b>${esc(x.title)}</b><small>${x.id}, ${where(x)}</small></button>`).join('')}</div>`).join('')}</div>`);links()}
+  else{put($('hero'),`<div class="top"><h1>${esc(t.title)}</h1><span class="st ${t.st}">${LAB[t.st]}</span></div><small>${t.id}${t.branch?` <code>${esc(t.branch)}</code> ve vlastním worktree`:', worktree vznikne při spuštění'}</small><svg id="flow" role="group" aria-label="Průběh změny"></svg>`);flow(t)}
+  const log=orch?S.O:t.log,c=$('chat');
+  if(put(c,log.map(m=>m.me?`<div class="m me"><p>${esc(m.t)}</p></div>`:m.off&&m.card!=='q'?'':`<div class="m"><small>${orch?'Orchestrátor':'Agent '+t.id}</small>${m.card?(m.off?`<p>${esc(m.q)}</p>`:card(m,t)):`<p>${esc(m.t)}</p>`}${m.go?`<div class="row">${btn('sel',m.go,'Otevřít '+m.go)}</div>`:''}</div>`).join(''))||jump)c.scrollTop=c.scrollHeight;
+  $('comp').className=S.ret?'ret':'';
+  put($('hint'),S.ret?'Napište, co se má změnit. Bez komentáře vrátit nejde. <button type="button" data-a="unret" id="unret" style="text-decoration:underline;min-height:44px">Zrušit</button>':'');
+  $('msg').placeholder=S.ret?'Co má agent změnit?':orch?'Zadejte práci nebo upravte náležitosti projektu':t.st==='ask'&&t.step===0?'Odpovězte vlastními slovy':'Napište agentovi '+t.id;
+  side(t,orch,ready);if(f&&f!=='msg'&&$(f)!==document.activeElement)$(f)?.focus({preventScroll:true});
+}
+function side(t,orch,ready){
+  if(orch)return put($('side'),`<h2>Projekt fakturace</h2><div class="meter"><i style="width:${ready/S.R.length*100}%"></i></div><p>${ready} z ${S.R.length} náležitostí hotových</p>${ready<S.R.length?`<div class="row">${btn('setup','side','Doplnit přípravný příkaz')}</div>`:''}<div class="fr" style="margin-top:16px"><div>Tickety</div>${S.T.map(x=>`<p style="margin-top:6px"><b>${x.id}</b> <span class="dim">${where(x)}, ${cnt(x)}</span></p>`).join('')}</div>`);
+  const tabs=`<div class="tabs" role="tablist">${[['req','Požadavky'],['log','Průběh']].map(([k,x])=>`<button role="tab" id="t-${k}" data-a="tab" data-v="${k}" aria-selected="${S.tab===k}">${x}</button>`).join('')}</div>`;
+  if(S.tab==='log')return put($('side'),tabs+`<ol class="tl">${STEPS.map((s,i)=>{const sk=t.skip.includes(i),d=i<t.step&&!sk,c=i===t.step;return`<li class="${d?'ok':c?'cur':''} ${S.step===i?'sel':''}"><i></i><b>${s[0]}</b><span class="dim">${sk?'vynecháno':d?(i*7%9+1)+' min':c?LAB[t.st]:''}</span><small>${s[1]}${d&&s[1]!=='vy'&&s[1]!=='nástroj'?`, ${i*13%40+8} tis. tokenů`:''}${sk?', schváleno ve skladbě kroků':''}</small></li>`}).join('')}</ol>`);
+  if(!t.fr.length)return put($('side'),tabs+'<h2>Bez scénářů</h2><p class="dim">Změna nemění chování. Stačilo ruční potvrzení při konzultaci.</p>');
+  const A=acs(t),bad=A.filter(a=>a.now==='RED');
+  put($('side'),tabs+`<div class="big"><div><b>${t.fr.filter(okFr).length}/${t.fr.length}</b><small>požadavků splněno</small></div><div><b>${A.filter(a=>a.now==='GREEN').length}/${A.length}</b><small>scénářů prošlo</small></div></div>${bad.length?`<p style="margin-bottom:12px">Uzavření blokuje ${bad.map(a=>a.id).join(', ')}.</p>`:''}`+t.fr.map(f=>`<div class="fr"><div><span>${f.id} ${esc(f.t)}</span>${okFr(f)?'<span class="c GREEN">splněno</span>':''}</div>${f.ac.map(a=>`<details data-ac="${t.id}/${a.id}" ${S.open.includes(t.id+'/'+a.id)?'open':''}><summary id="s-${a.id}"><span>${esc(a.t)}</span><span class="ba"><span class="c ${a.before}">${a.before||'nezměřeno'}</span>→<span class="c ${a.now}">${a.now||'čeká'}</span></span></summary><dl class="ev"><dt>Kontrola</dt><dd>${a.id}, ${esc(a.how)}</dd>${a.exp?`<dt>Očekáváno</dt><dd>${esc(a.exp)}</dd>`:''}${a.got?`<dt>Naměřeno</dt><dd>${esc(a.got)}</dd>`:''}${a.now?`<dt>Příkaz</dt><dd><code>pytest -k ${a.id.replace('-','_')} --junitxml</code></dd>`:'<dd>Výsledek zatím není.</dd>'}${a.now==='RED'?btn('again',a.id,'Opakovat kontrolu'):''}</dl></details>`).join('')}</div>`).join(''));
+}
+function flow(t){
+  const s=$('flow'),w=s.clientWidth||600,n=Math.min(7,Math.max(4,Math.floor(w/84))),cw=w/n,rh=76,P=STEPS.map((_,i)=>{const r=Math.floor(i/n),c=i%n;return[(r%2?n-1-c:c)*cw+cw/2,r*rh+20]});
+  const line=(a,b)=>'M'+P.slice(a,b+1).map(p=>p.join(' ')).join('L');
+  s.setAttribute('height',Math.ceil(STEPS.length/n)*rh-14);
+  const L=t.loop&&(()=>{const[a,b]=t.loop.map(i=>P[i]);return`<path class="loop" d="M${a[0]} ${a[1]-12}Q${(a[0]+b[0])/2} ${(a[1]+b[1])/2+(a[1]===b[1]?-40:6)} ${b[0]-10} ${b[1]+10}"><title>Finální běh vrátil ticket ke kódu</title></path>`})();
+  put(s,`<path class="rail" d="${line(0,13)}"/>${t.step>0?`<path class="rail on" d="${line(0,Math.min(13,t.step))}"/>`:''}${L||''}`+STEPS.map((x,i)=>{const sk=t.skip.includes(i),d=i<t.step&&!sk,c=i===t.step,[a,b]=P[i],you=x[1]==='vy';
+  return`<g role="button" tabindex="0" id="f-${i}" class="${sk?'skip':d?'ok':c?'cur '+t.st:''}" data-a="step" data-v="${i}" aria-label="${x[0]}, ${sk?'vynecháno':d?'hotovo':c?LAB[t.st]:'zatím ne'}"><rect x="${a-cw/2}" y="${b-20}" width="${cw}" height="62" fill="transparent"/>${c?`<circle class="halo" cx="${a}" cy="${b}" r="15"/>`:''}${you?`<rect class="n" x="${a-9}" y="${b-9}" width="18" height="18" rx="3" transform="rotate(45 ${a} ${b})"/>`:`<circle class="n" cx="${a}" cy="${b}" r="10"/>`}${d?`<path class="tick" d="M${a-4} ${b}l3 3 5-6"/>`:''}<text x="${a}" y="${b+32}">${x[0]}</text></g>`}).join(''));
+}
+function links(){
+  const w=$('waves');if(!w)return;const s=w.querySelector('svg'),o=w.getBoundingClientRect(),r=id=>$('tk-'+id).getBoundingClientRect();
+  s.innerHTML=S.T.filter(t=>t.story).flatMap(t=>t.deps.map(d=>{const a=r(d),b=r(t.id),x=a.right-o.left,y=a.top+a.height/2-o.top,X=b.left-o.left,Y=b.top+b.height/2-o.top,m=(x+X)/2;return`<path class="${tk(d).st==='done'?'on':''}" d="M${x} ${y}C${m} ${y} ${m} ${Y} ${X} ${Y}"/>`})).join('');
+}
+const ico=k=>k?'<svg viewBox="0 0 18 18" role="img" aria-label="Hotovo"><circle cx="9" cy="9" r="9" fill="var(--ok)"/><path d="m5 9 3 3 5-6" fill="none" stroke="var(--card)" stroke-width="2"/></svg>':'<svg viewBox="0 0 18 18" role="img" aria-label="Chybí"><circle cx="9" cy="9" r="7.500" fill="none" stroke="var(--att)" stroke-width="3"/></svg>';
+function page(G,ready){
+  if(S.view==='board')return put($('page'),`<h1>Board</h1><small>Každý ticket má vlastní větev a worktree.</small><div class="kan">${[G[2],G[1],G[0],G[3]].map(([n,k],i)=>{const l=S.T.filter(t=>t.st===k);return`<section class="${['','on','you','fin'][i]}"><h2>${n}<span>${l.length}</span></h2>${l.map(t=>sel(t,'tk')+`><b>${esc(t.title)}</b><small>${t.id}, ${where(t)}</small><small>${cnt(t)}</small></button>`).join('')||'<small>Nic</small>'}</section>`}).join('')}</div>`);
+  put($('page'),`<h1>${ready===S.R.length?'Projekt je připravený':'Projektu chybí jedna náležitost'}</h1><small>Tenhle kontext dostane každý agent. Doplňuje se jednou, ne u každé změny.</small><div class="meter"><i style="width:${ready/S.R.length*100}%"></i></div><div class="rdy"><section><h2 style="padding-bottom:10px">Náležitosti</h2>${S.R.map(r=>`<div class="li">${ico(r[2])}<b>${r[0]}</b><p>${esc(r[1])}</p>${r[2]?'':btn('setup','page','Doplnit v chatu','pri')}</div>`).join('')}</section><section><h2 style="padding-bottom:10px">Agenti</h2>${[['plan-reviewer','Hledá díry v plánu dřív, než vznikne kód'],['e2e-tester','Prochází aplikaci jako uživatel'],['linter','Formát, lint a typy'],['reviewer','Chyby, jednoduchost a rozsah'],['doc-writer','Dokumentace a wiki'],['security-reviewer','Poslední kontrola diffu, nezná zadání']].map(a=>`<div class="li">${ico(1)}<b>${a[0]}</b><p>${a[1]}</p></div>`).join('')}</section></div>`);
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a,b.dataset.v)});
+document.addEventListener('keydown',e=>{const g=e.target.closest?.('g[data-a]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();act('step',g.dataset.v)}});
+document.addEventListener('toggle',e=>{const i=e.target.dataset?.ac;if(i&&e.target.isConnected)S.open=e.target.open?[...new Set([...S.open,i])]:S.open.filter(x=>x!==i)},true);
+$('comp').onsubmit=e=>{e.preventDefault();const v=$('msg').value.trim();if(!v)return $('msg').focus();$('msg').value='';send(v);draw(true)};
+$('msg').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('comp').requestSubmit()}};
+$('new').onclick=()=>{act('sel','ORCH');$('msg').focus()};
+$('tick').onclick=()=>{S.T.filter(t=>t.st==='run'&&!t.auto).forEach(t=>{if(t.loop){const a=acs(t).find(x=>x.now==='RED');if(a){a.now='GREEN';a.got=a.exp}}auto(t)});S.T.filter(t=>t.st==='run').forEach(t=>{go(t);auto(t)});draw()};
+const boot=d=>{if(d?.S){S=d.S;$('msg').value=d.m||''}draw(true);S.T.filter(t=>t.auto).forEach(auto)};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,m:$('msg').value}));
+hot?.ready?hot.ready(boot):boot(hot?.data);
+const ro=new ResizeObserver(()=>{if(S.view==='work')S.sel==='ORCH'?links():flow(cur())});ro.observe($('hero'));
+}
+</script>
+</body>
+</html>
