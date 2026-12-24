@@ -87,8 +87,8 @@ Rozhodnuto:
   cskwork/oh-my-symphony a cbeeswax/karkhana; celý záměr nepokrýval žádný z nich.
 - **Stav.** Požadavky, plán, rozhodnutí a shrnutí verzovaně v `.sdlc/<ticket>/` ve feature
   větvi. Běhový stav v SQLite mimo git, zapisuje ho nástroj z pluginu `feature`, ne agent.
-- **Pořadí.** Vydání 1 důkazy (P01–P04), vydání 2 orchestrace (P07, P10, P08), vydání 3 GUI
-  (P05, P06).
+- **Pořadí.** Vydání 1 důkazy (P01–P04), vydání 2 orchestrace s chatem a diagramem (P07, P11,
+  P10, P08), vydání 3 detail ticketu v GUI (P05, P06).
 
 Zbývá rozhodnout:
 
@@ -96,7 +96,7 @@ Zbývá rozhodnout:
 2. **Subtasky v Jiře.** Předběžně až po schválení rozpadu, zdrojem zůstává soubor v gitu.
 3. **Více repozitářů.** Předběžně složka ticketu v jednom řídicím repu.
 
-Položky plánu jsou založené jako BL-12 až BL-22.
+Položky plánu jsou založené jako BL-12 až BL-23.
 
 **Pozor:** dřívější řetěz samostatných agentů byl drahý dvěma věcmi — každý commitoval svůj
 artefakt zvlášť a každý si repo četl od začátku. Nový návrh se k tomu nesmí vrátit
@@ -114,15 +114,28 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P07.
 a worktree, pátý se spustí sám po dokončení svého předchůdce, kruhová závislost se odmítne, stejný
 ticket nejde spustit dvakrát a orchestrátor po restartu naváže z uloženého stavu
 
+### BL-23 — Claudemon: chat s orchestrátorem a diagram běhu
+**Oblast:** UX · plugins/claude-monitor, plugins/feature
+
+Práce se zadává v chatu, takže bez něj by se orchestrátor ovládal z terminálu a prohlížeč by se
+jen díval. Stránka Práce z prototypu: chat vlevo, diagram závislostí s živým stavem uprostřed.
+Závisí na BL-12 a BL-17.
+Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
+
+**Pozor:** nejdřív ověřit, jak běžící session poslat zprávu a číst její výstup; zápis přes lokální
+HTTP server musí kontrolovat původ
+**Hotovo když:** v prohlížeči jde zadat tickety se závislostmi, zahájit práci a sledovat stav,
+konverzace přežije restart serveru a cizí stránka zprávu poslat nemůže
+
 ### BL-18 — Fronta dotazů z běžících ticketů
 **Oblast:** workflow · plugins/feature
 
 Při souběžném běhu čeká každý agent na odpověď ve svém okně a zapomenutý dotaz ticket zastaví.
-Závisí na BL-17.
+Závisí na BL-17 a BL-23.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P10.
 
-**Hotovo když:** dotazy ze dvou běžících ticketů jsou na jednom místě v terminálu, odpověď dojde
-správnému ticketu a zapíše se do jeho rozhodnutí
+**Hotovo když:** dotazy a schválení ze dvou běžících ticketů jsou na jednom místě v chatu
+i v terminálu, odpověď dojde správnému ticketu a zapíše se do jeho rozhodnutí
 
 ### BL-19 — Rozpad story, závislosti a společné ověření
 **Oblast:** workflow · plugins/feature
@@ -145,16 +158,16 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P05.
 **Hotovo když:** GUI zobrazí požadavky i u jediného FR, počty za FR i AC, původní a poslední
 výsledek, konkrétní důvod blokace, diff a u každého kroku pokusy, výstup a cenu
 
-### BL-21 — Claudemon: schvalování, spouštění a odpovědi
+### BL-21 — Claudemon: akce z detailu ticketu
 **Oblast:** UX · plugins/claude-monitor
 
-Bez akcí z webu se kvůli každému schválení musí zpět do terminálu. Závisí na BL-17, BL-18 a
-BL-20.
+Schválit a odpovědět půjde už v chatu, ale u detailu s požadavky a diffem by akce chyběly.
+Závisí na BL-18, BL-20 a BL-23.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P06.
 
 **Pozor:** jde o zápis přes lokální HTTP server, takže kontrola původu a revize je povinná
-**Hotovo když:** uživatel vrátí návrh, schválí revizi, zopakuje kontrolu, spustí ticket nebo
-odpoví na dotaz a staré okno nemůže schválit novou revizi
+**Hotovo když:** uživatel vrátí návrh, schválí revizi, zopakuje kontrolu nebo spustí ticket
+přímo z detailu a staré okno nemůže schválit novou revizi
 
 ### BL-22 — Další testovací a agentní adaptéry
 **Oblast:** workflow · plugins/feature
@@ -166,4 +179,4 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P09.
 **Hotovo když:** druhý runner a druhý agent prokážou společný formát výsledků bez změny pravidel
 uzavření
 
-<!-- last-id: BL-22 -->
+<!-- last-id: BL-23 -->
