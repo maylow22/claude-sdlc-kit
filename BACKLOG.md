@@ -25,7 +25,10 @@ Otevřené otázky:
 2. **Kde žije složka ticketu.** Návrh: feature větev u jednoho repa, řídicí repo u více rep.
 3. **Zachovávat analýzy zrušených ticketů?** Ve feature větvi zmizí s jejím smazáním.
 4. **Výstup analytika.** Návrh: nejdřív soubor v gitu, subtasky v Jiře až po schválení.
-5. **Vlastní vývoj, nebo existující nástroj.** Nejdřív vyzkoušet hotové software factory.
+5. **Vlastní vývoj, nebo existující nástroj.** Rešerše z 2026-12-24 (jen
+   z dokumentace, nic nevyzkoušeno): nejblíž jsou ClipboardHealth/groundcrew (rozdávání
+   ticketů do worktrees), cskwork/oh-my-symphony (totéž s webovým boardem) a
+   cbeeswax/karkhana (celá factory s rozpadem; bez Bitbucketu, Jira neověřená naostro).
 6. **Další krok:** návrhový dokument, nebo prototyp (nástroj na stav, 2–3 tickety paralelně,
    fronta dotazů). GUI až nakonec.
 
