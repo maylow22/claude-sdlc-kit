@@ -156,6 +156,7 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 - **Zdrojem pravdy zůstává tracker.** U Jiry nevzniká druhý backlog, kit používá její klíče, pořadí a zadání. Seznam načítá orchestrátor přes Atlassian MCP a nástroj ho uloží jako dočasnou kopii s časem načtení. Zadání se znovu načte, až ticket opravdu začíná.
 - **Do Jiry se zatím nic nezapisuje.** Změna stavu po dokončení čeká na rozhodnutí.
 - **Board není seznam všeho.** Backlog ukáže prvních pět podle priority a Hotovo posledních pět, vždy s celkovým počtem. Zbytek je v seznamu s hledáním, odkud se vybrané tickety přidají do plánu.
+- **Diagram začíná backlogem.** Čárkovaný blok s počtem ticketů vede do startu a otevře stejný výběr jako board.
 - **Diagram ukazuje jen aktuální práci.** Posledních pět hotových a k tomu ty, na kterých ještě něco závisí. Starší se skryjí a nový běh začíná s čistým diagramem.
 - **Historie nemizí.** Požadavky, plán a shrnutí jsou v Gitu ve složce ticketu, výsledky a cena v SQLite. Lokální ticket se přesune do BACKLOG.done.md, u Jiry zůstává v Jiře.
 
