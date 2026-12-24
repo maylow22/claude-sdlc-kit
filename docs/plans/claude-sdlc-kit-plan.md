@@ -125,7 +125,7 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 | 1 | P03 | Výchozí běh v dočasném worktree a adaptér JUnit XML | P02 | Pilotní chyba je RED, chybějící nová funkce MISSING, nedostupný runner BLOCKED a již funkční kontrola PASS. Výsledek je stejný před implementací i po ní. |
 | 1 | P04 | Finální běh po security a podmínka uzavření v krocích 11 a 12 | P03 | Jediný neúspěšný, přeskočený nebo zastaralý scénář zabrání uzavření i s --yolo. Návrat spustí jen předepsaný okruh a po dvou kolech se zastaví u člověka. |
 | 2 | P07 | Orchestrátor a worktree pro každý ticket | P04 | Z pěti ticketů, kde BL-4 závisí na BL-3, se čtyři spustí souběžně, každý ve vlastní session a worktree, a BL-4 až po dokončení BL-3. Kruhovou závislost odmítne. Za běhu jde ticket přidat i pozastavit a ostatní se nezdrží. Stejný ticket nejde spustit dvakrát. Krok 2 umí převzít připravenou větev. Orchestrátor nepíše kód a po restartu naváže z uloženého stavu. |
-| 2 | P11 | Stránka Práce v Claudemonu: chat s orchestrátorem a diagram běhu | P07 | V prohlížeči uživatel zadá tickety i závislosti, uvidí diagram, zahájí práci a sleduje živý stav. Zpráva z chatu dojde běžícímu orchestrátorovi a konverzace přežije restart serveru. Cizí stránka zprávu poslat nemůže. |
+| 2 | P11 | Stránka Práce v Claudemonu: chat s orchestrátorem a diagram běhu | P07 | V prohlížeči uživatel založí projekt nad složkou, zadá tickety i závislosti, uvidí diagram i board, zahájí práci a sleduje živý stav. Zpráva z chatu dojde běžícímu orchestrátorovi a konverzace přežije restart serveru. Cizí stránka zprávu poslat nemůže. |
 | 2 | P10 | Fronta dotazů | P07, P11 | Dotazy a schválení ze dvou běžících ticketů jsou na jednom místě v chatu i v terminálu. Odpověď dojde správnému ticketu a zapíše se do jeho rozhodnutí. |
 | 2 | P08 | Rozpad story na podtickety, závislosti a společné ověření | P07, P10 | Podticket se spustí až po splnění závislostí. Dvě zelené větve s nefunkční integrací nechají rodiče otevřeného. Závislý podticket začíná z větve story s kódem předchozích. |
 | 3 | P05 | Detail požadavků v Claudemonu | P04 | GUI vždy zobrazí požadavky i u jediného FR, počty za FR i AC, původní a poslední výsledek a konkrétní důvod blokace. Mezi projekty jde přepínat. Detail se otevře kliknutím na ticket v diagramu běhu. Kliknutí na krok ukáže jeho pokusy, výstup a cenu, diff lze zúžit na poslední opravu. |
@@ -134,7 +134,10 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 
 **Orchestrace ve druhém vydání.** Jednotkou je ticket ve vlastním worktree, který projde celým /feature:start v jednom vlákně. Orchestrátor nad ním tickety pouze rozdává, sleduje a slévá. Seznam ticketů dodá uživatel nebo rozpad story, dál je postup stejný. Analýza proběhne jednou za story, ne znovu u každého podticketu. Nevracíme se k řetězu samostatných agentů, kde každý četl repo od začátku a commitoval vlastní artefakt.
 
-**Projekt.** Jeden produkt s vlastními tickety, pravidly, náležitostmi a orchestrátorem. Může mít víc repozitářů. Projekty běží nezávisle na sobě. GUI mezi nimi přepíná a přehled projektů ukazuje, kde se čeká na člověka.
+**Projekt.** Jeden produkt s vlastními tickety, pravidly, náležitostmi a orchestrátorem. Projekty běží nezávisle na sobě. GUI mezi nimi přepíná a přehled projektů ukazuje, kde se čeká na člověka.
+
+- **Projekt začíná složkou.** V ní běží orchestrátor a v ní leží jeden nebo víc repozitářů. Složka se vybere existující, naklonuje z Gitu, nebo vytvoří nová. Bez ní projekt nevznikne a jedna složka patří nejvýš jednomu projektu. Složce bez Gitu se repozitář založí před prvním ticketem, protože bez něj nejde vytvořit worktree.
+- **Projekt má jednu obrazovku.** Vlevo je stále chat s jeho orchestrátorem, uprostřed diagram nebo board, vpravo detail ticketu. Náležitosti jsou v nastavení projektu a chat zůstává i tam. Na přehledu projektů chat není, protože orchestrátor patří vždy jednomu projektu.
 
 **Pořadí určují závislosti, ne nastavení.** Člověk vyjmenuje tickety a řekne, co na čem závisí, například „udělej BL-1 až BL-5, BL-4 závisí na BL-3“. Závislost je náležitost ticketu. Co na nic nečeká, běží souběžně. Pět ticketů po sobě vznikne tak, že každý závisí na předchozím.
 
@@ -145,7 +148,7 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 - **Změna zadání běžícího ticketu má dvě cesty a volí člověk.** Buď se ticket vrátí k rozpadu na požadavky a novou revizi člověk schválí, nebo vznikne nový ticket, který na něj naváže. U hotového ticketu vzniká vždy nový.
 - **Běžící ticket jde pozastavit a znovu spustit.** Rozdělaná práce zůstane ve worktree, závislé tickety čekají a ostatní pokračují.
 - **Strop souběžných procesů je pojistka stroje a limitů účtu, ne volba v GUI.** Hodnota vzejde z pilotu. Když se uplatní, ticket ukáže důvod „čeká na volné místo“.
-- **Diagram běhu je hlavní přehled:** start, souběžné bloky, navazující tickety a u každého stav. Board ukazuje stejné tickety podle stavu a k tomu backlog.
+- **Diagram běhu je hlavní přehled:** start, souběžné bloky, navazující tickety a u každého stav. Board je jiný pohled na totéž se stejnými akcemi, navíc ukazuje backlog.
 
 **Z čeho ticket vychází.** Podticket ze story začíná z větve story, do které se slévají hotové podtickety. Závislý samostatný ticket začíná z větve ticketu, na kterém závisí, dokud není sloučená. Při více závislostech se jejich větve nejdřív spojí a konflikt řeší člověk. Ostatní začínají ze základní větve.
 
