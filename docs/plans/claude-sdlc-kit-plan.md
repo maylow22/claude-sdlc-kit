@@ -137,11 +137,11 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 **Projekt.** Jeden produkt s vlastními tickety, pravidly, náležitostmi a orchestrátorem. Projekty běží nezávisle na sobě. GUI mezi nimi přepíná a přehled projektů ukazuje, kde se čeká na člověka.
 
 - **Projekt začíná složkou.** V ní běží orchestrátor a v ní leží jeden nebo víc repozitářů. Složka se vybere existující, naklonuje z Gitu, nebo vytvoří nová. Bez ní projekt nevznikne a jedna složka patří nejvýš jednomu projektu. Složce bez Gitu se repozitář založí před prvním ticketem, protože bez něj nejde vytvořit worktree.
-- **Projekt má jednu obrazovku.** Vlevo je stále chat s jeho orchestrátorem, uprostřed diagram nebo board, vpravo detail ticketu. Náležitosti jsou v nastavení projektu a chat zůstává i tam. Na přehledu projektů chat není, protože orchestrátor patří vždy jednomu projektu.
+- **Projekt má jednu obrazovku.** Vlevo je stále chat s jeho orchestrátorem, uprostřed diagram nebo board, vpravo detail ticketu. Náležitosti jsou v dialogu nastavení projektu. Na přehledu projektů chat není, protože orchestrátor patří vždy jednomu projektu.
 
 **Pořadí určují závislosti, ne nastavení.** Člověk vyjmenuje tickety a řekne, co na čem závisí, například „udělej BL-1 až BL-5, BL-4 závisí na BL-3“. Závislost je náležitost ticketu. Co na nic nečeká, běží souběžně. Pět ticketů po sobě vznikne tak, že každý závisí na předchozím.
 
-- **Nejdřív plán, potom pokyn.** Orchestrátor ukáže diagram a nic nespustí, dokud člověk práci nezahájí. Kruhovou závislost odmítne.
+- **Nejdřív plán, potom pokyn.** Pokyn je zpráva orchestrátorovi. Tlačítko u plánu v chatu jen pošle totéž, co jde napsat, a nemá vlastní cestu ke spuštění. Orchestrátor ukáže diagram a nic nespustí, dokud člověk práci nezahájí. Kruhovou závislost odmítne.
 - **Zahájení spustí všechny tickety bez nesplněné závislosti**, každý jako samostatný proces ve vlastním worktree. Další se spustí sám, jakmile skončí poslední ticket, na který čeká.
 - **Hotový je ticket po schválení commitu a pushe.** Závislý ticket se spustí hned, na sloučení do základní větve nečeká. Ticket čekající na člověka zdrží jen ty, které na něm závisí.
 - **Plán se mění i za běhu.** Přidaný ticket se objeví v diagramu a běžící práci nezdrží. Spustí ho jedno potvrzení, nebo rovnou slovo „hned“ v zadání. Závislost na běžícím i hotovém ticketu je v pořádku, rozběhnutému ticketu se závislost už nemění.
