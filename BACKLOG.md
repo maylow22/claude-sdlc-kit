@@ -22,7 +22,10 @@ a board jsou dva pohledy, náležitosti jsou v nastavení a projekt se zakládá
 Šesté kolo: návraty kroků jsou vidět
 na bloku, hotové tickety mají seznam s hledáním. Sedmé kolo: backlog
 z GUI zmizel, tickety přicházejí jen chatem, aby se GUI nevázalo na konkrétní tracker.
-Prototyp zatím není schválený.
+Prototyp schválen 2026-12-24. Po
+nezávislé revizi z něj zmizel volný chat: zůstal náhled jen pro čtení, fronta dotazů s tlačítky a přechod
+do terminálu. Tato
+úprava čeká na potvrzení.
 
 **Hotovo když:** je zapsané, které obrazovky a akce zůstávají, co se mění a jaké údaje musí
 BL-13 a BL-14 ukládat, aby je GUI mohlo zobrazit
@@ -93,7 +96,7 @@ Rozhodnuto:
   cskwork/oh-my-symphony a cbeeswax/karkhana; celý záměr nepokrýval žádný z nich.
 - **Stav.** Požadavky, plán, rozhodnutí a shrnutí verzovaně v `.sdlc/<ticket>/` ve feature
   větvi. Běhový stav v SQLite mimo git, zapisuje ho nástroj z pluginu `feature`, ne agent.
-- **Pořadí.** Vydání 1 důkazy (P01–P04), vydání 2 orchestrace s chatem a diagramem (P07, P11,
+- **Pořadí.** Vydání 1 důkazy (P01–P04), vydání 2 orchestrace s diagramem běhu (P07, P11,
   P10, P08), vydání 3 detail ticketu v GUI (P05, P06).
 
 Zbývá rozhodnout:
@@ -120,31 +123,29 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P07.
 a worktree, pátý se spustí sám po dokončení svého předchůdce, kruhová závislost se odmítne, za
 běhu jde ticket přidat i pozastavit, stejný ticket nejde spustit dvakrát a orchestrátor po restartu naváže z uloženého stavu
 
-### BL-23 — Claudemon: chat s orchestrátorem a diagram běhu
-**Oblast:** UX · plugins/claude-monitor, plugins/feature
+### BL-23 — Claudemon: diagram běhu a náhled orchestrátoru
+**Oblast:** UX · plugins/claude-monitor
 
-Práce se zadává v chatu, takže bez něj by se orchestrátor ovládal z terminálu a prohlížeč by se
-jen díval. Stránka Práce z prototypu: stálý chat vlevo, uprostřed živý stav
-jako diagram závislostí nebo board. Orchestrátor běží ve složce projektu, takže sem patří i založení
-projektu nad existující, naklonovanou nebo novou složkou. Backlog se v GUI neukazuje, tickety přicházejí chatem.
-Závisí na BL-12 a BL-17.
+Při více ticketech naráz není z terminálu vidět, co běží, co čeká a na čem. Stránka Práce
+z prototypu: uprostřed živý stav jako diagram závislostí nebo board, vlevo náhled konverzace
+s orchestrátorem jen pro čtení a seznam toho, co čeká na člověka. Píše se v terminálu, kam stránka
+umí přepnout. Závisí na BL-12 a BL-17.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
 
-**Pozor:** nejdřív ověřit, jak běžící session poslat zprávu a číst její výstup; zápis přes lokální
-HTTP server musí kontrolovat původ
-**Hotovo když:** v prohlížeči jde založit projekt nad složkou, zadat tickety se závislostmi, zahájit práci a sledovat stav,
-konverzace přežije restart serveru, při stovkách ticketů zůstane board čitelný a cizí stránka
-zprávu poslat nemůže
+**Pozor:** volný text stránka do session neposílá; odpověď na čekající dotaz jde nástroji
+pluginu feature, ne do živé session
+**Hotovo když:** stránka ukazuje živý stav dvou běžících ticketů, náhled konverzace a čekající
+dotazy, tlačítko přepne na okno terminálu a při stovkách hotových ticketů zůstane board čitelný
 
 ### BL-18 — Fronta dotazů z běžících ticketů
 **Oblast:** workflow · plugins/feature
 
 Při souběžném běhu čeká každý agent na odpověď ve svém okně a zapomenutý dotaz ticket zastaví.
-Závisí na BL-17 a BL-23.
+Závisí na BL-17.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P10.
 
-**Hotovo když:** dotazy a schválení ze dvou běžících ticketů jsou na jednom místě v chatu
-i v terminálu, odpověď dojde správnému ticketu a zapíše se do jeho rozhodnutí
+**Hotovo když:** dotazy a schválení ze dvou běžících ticketů jsou na jednom místě v terminálu
+orchestrátoru i ve frontě na stránce, odpověď dojde správnému ticketu a zapíše se do jeho rozhodnutí
 
 ### BL-19 — Rozpad story, závislosti a společné ověření
 **Oblast:** workflow · plugins/feature
@@ -170,7 +171,8 @@ výsledek, konkrétní důvod blokace, diff a u každého kroku pokusy, výstup 
 ### BL-21 — Claudemon: akce z detailu ticketu
 **Oblast:** UX · plugins/claude-monitor
 
-Schválit a odpovědět půjde už v chatu, ale u detailu s požadavky a diffem by akce chyběly.
+Schvaluje se a odpovídá v terminálu. Akce přímo u detailu s požadavky a diffem by ušetřily
+přepínání.
 Závisí na BL-18, BL-20 a BL-23.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P06.
 

@@ -98,7 +98,7 @@ Kontrolní agent kód neopravuje. Vydá verdikt CHANGES s nálezem a ticket se v
 - **Security a finální běh se po změně kódu opakují vždy**, pokud už proběhly. Jsou to poslední kontroly výsledku.
 - **Druhý pokus kontroly je nový agent s čistým kontextem.** Dostane totéž co poprvé, nikoli historii sporu.
 - **Po dvou automatických kolech rozhoduje člověk:** ještě jedno kolo, nebo odložit nález. Odložený nález se zapíše do shrnutí ticketu. Odložit nejde nesplněný scénář ani security nález critical a high. Limit platí pro ticket, návrat člověkem ho vynuluje.
-- **V GUI je návrat vidět na třech místech.** Blok v diagramu i na boardu ukáže kolo a směr, například „Review → Kód“. Detail přidá důvod, co poběží znovu, a oblouk mezi kroky. Do chatu jde až rozhodnutí člověka, automatická kola ho neruší.
+- **V GUI je návrat vidět na třech místech.** Blok v diagramu i na boardu ukáže kolo a směr, například „Review → Kód“. Detail přidá důvod, co poběží znovu, a oblouk mezi kroky. Mezi čekající věci se dostane až rozhodnutí člověka, automatická kola ho neruší.
 - **Každé kolo zůstává v historii** s důvodem, výstupem a cenou. Nic se nepřepisuje.
 
 ## 5. Technický návrh
@@ -111,7 +111,7 @@ Kontrolní agent kód neopravuje. Vydá verdikt CHANGES s nálezem a ticket se v
 - **Cena kroku.** U každého pokusu uložit model, čas a tokeny rozdělené na vstup, výstup a cache. Subagent má vlastní součet. Kroky hlavního agenta se oddělí podle začátku a konce kroku v transcriptu, takže jde o přibližnou hodnotu. Částka v dolarech je odhad podle ceníku API, u předplatného se neúčtuje. Neznámý model ukáže jen tokeny. Neměřený krok má „neměřeno“, nikdy nulu.
 - **Prostředí výchozího běhu.** Dočasný worktree nemá nainstalované závislosti ani lokální konfiguraci. Projekt proto určí přípravný příkaz. Když chybí nebo selže, výsledek je BLOCKED, nikdy RED.
 - **Obnova.** Po pádu označit nedokončený pokus jako přerušený. Před pokračováním porovnat worktree, revizi a otisky. Znovu spustit neplatné kontroly. flow-status může zobrazovat stav i nadále, rozhoduje uložený výsledek.
-- **Chat (druhé vydání).** Claudemon zprávu jen předá nástroji pluginu feature, který řídí session orchestrátora. Sám do databáze nezapisuje a chat nesmí obejít schválení ani oprávnění platná v terminálu. Prvním krokem P11 je ověřit, jak session spolehlivě poslat zprávu, číst její výstup a po restartu ji obnovit.
+- **Náhled orchestrátoru (druhé vydání).** Claudemon čte transcript session orchestrátoru a stav z SQLite, obojí jen pro čtení. Volný text do session z prohlížeče neposílá, zadání práce a rozhovor patří do terminálu. Odpadá tím nejméně ověřená část návrhu. Odpověď na dotaz, který položil systém, není zpráva do session: jde nástroji pluginu feature jako zápis do stavu ticketu (návrh, čeká na potvrzení). Na okno terminálu přepne stávající funkcí monitoru tam, kde to systém dovolí. Jinde nabídne příkaz ke zkopírování.
 - **Detail v GUI (třetí vydání).** Začít čtením přes existující lokální HTTP server. Později přidat povolené akce s kontrolou původu, oprávnění a očekávané revize. Nespouštět libovolný shellový příkaz z ticketu nebo browseru. Logy filtrovat a omezit jejich životnost.
 - **Vymahatelnost.** První verze blokuje dokončení uvnitř kitu. Pokud bude třeba vynucení mimo něj, doplnit stejnou kontrolu do CI. Ruční Git operace mimo kit lokální dashboard nezastaví.
 
@@ -126,8 +126,8 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 | 1 | P03 | Výchozí běh v dočasném worktree a adaptér JUnit XML | P02 | Pilotní chyba je RED, chybějící nová funkce MISSING, nedostupný runner BLOCKED a již funkční kontrola PASS. Výsledek je stejný před implementací i po ní. |
 | 1 | P04 | Finální běh po security a podmínka uzavření v krocích 11 a 12 | P03 | Jediný neúspěšný, přeskočený nebo zastaralý scénář zabrání uzavření i s --yolo. Návrat spustí jen předepsaný okruh a po dvou kolech se zastaví u člověka. |
 | 2 | P07 | Orchestrátor a worktree pro každý ticket | P04 | Z pěti ticketů, kde BL-4 závisí na BL-3, se čtyři spustí souběžně, každý ve vlastní session a worktree, a BL-4 až po dokončení BL-3. Kruhovou závislost odmítne. Za běhu jde ticket přidat i pozastavit a ostatní se nezdrží. Stejný ticket nejde spustit dvakrát. Krok 2 umí převzít připravenou větev. Orchestrátor nepíše kód a po restartu naváže z uloženého stavu. |
-| 2 | P11 | Stránka Práce v Claudemonu: chat s orchestrátorem a diagram běhu | P07 | V prohlížeči uživatel založí projekt nad složkou, zadá tickety i závislosti, uvidí diagram i board, zahájí práci a sleduje živý stav. Zpráva z chatu dojde běžícímu orchestrátorovi a konverzace přežije restart serveru. Se stovkami hotových ticketů zůstane board čitelný a starší jde najít hledáním. Cizí stránka zprávu poslat nemůže. |
-| 2 | P10 | Fronta dotazů | P07, P11 | Dotazy a schválení ze dvou běžících ticketů jsou na jednom místě v chatu i v terminálu. Odpověď dojde správnému ticketu a zapíše se do jeho rozhodnutí. |
+| 2 | P11 | Stránka Práce v Claudemonu: diagram běhu a náhled orchestrátoru | P07 | V prohlížeči je vidět diagram i board s živým stavem, náhled konverzace s orchestrátorem jen pro čtení a fronta toho, co čeká na člověka. Tlačítko přepne na okno terminálu, kde orchestrátor běží. Volný text stránka do session neposílá. Se stovkami hotových ticketů zůstane board čitelný a starší jde najít hledáním. |
+| 2 | P10 | Fronta dotazů | P07 | Dotazy a schválení ze dvou běžících ticketů jsou na jednom místě, v terminálu orchestrátoru i ve frontě na stránce. Odpověď tlačítkem ze stránky se zapíše do stavu ticketu a nástroj ticket znovu rozběhne, živá session k tomu není potřeba. Odpověď dojde správnému ticketu a zapíše se do jeho rozhodnutí. |
 | 2 | P08 | Rozpad story na podtickety, závislosti a společné ověření | P07, P10 | Podticket se spustí až po splnění závislostí. Dvě zelené větve s nefunkční integrací nechají rodiče otevřeného. Závislý podticket začíná z větve story s kódem předchozích. |
 | 3 | P05 | Detail požadavků v Claudemonu | P04 | GUI vždy zobrazí požadavky i u jediného FR, počty za FR i AC, původní a poslední výsledek a konkrétní důvod blokace. Mezi projekty jde přepínat. Detail se otevře kliknutím na ticket v diagramu běhu. Kliknutí na krok ukáže jeho pokusy, výstup a cenu, diff lze zúžit na poslední opravu. |
 | 3 | P06 | Akce z detailu ticketu: schválení, vrácení, opakování a spuštění | P05, P10, P11 | Uživatel vrátí návrh, schválí revizi, zopakuje kontrolu nebo spustí ticket přímo z jeho detailu. Staré okno nemůže schválit novou revizi. |
@@ -138,11 +138,11 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 **Projekt.** Jeden produkt s vlastními tickety, pravidly, náležitostmi a orchestrátorem. Projekty běží nezávisle na sobě. GUI mezi nimi přepíná a přehled projektů ukazuje, kde se čeká na člověka.
 
 - **Projekt začíná složkou.** V ní běží orchestrátor a v ní leží jeden nebo víc repozitářů. Složka se vybere existující, naklonuje z Gitu, nebo vytvoří nová. Bez ní projekt nevznikne a jedna složka patří nejvýš jednomu projektu. Složce bez Gitu se repozitář založí před prvním ticketem, protože bez něj nejde vytvořit worktree.
-- **Projekt má jednu obrazovku.** Vlevo je stále chat s jeho orchestrátorem, uprostřed diagram nebo board, vpravo detail ticketu. Náležitosti jsou v dialogu nastavení projektu. Na přehledu projektů chat není, protože orchestrátor patří vždy jednomu projektu.
+- **Projekt má jednu obrazovku.** Vlevo je náhled konverzace s orchestrátorem jen pro čtení a fronta dotazů čekajících na člověka, uprostřed diagram nebo board, vpravo detail ticketu. Píše se v terminálu, kam stránka umí přepnout. Náležitosti jsou v dialogu nastavení projektu. Na přehledu projektů náhled není, protože orchestrátor patří vždy jednomu projektu.
 
 **Pořadí určují závislosti, ne nastavení.** Člověk vyjmenuje tickety a řekne, co na čem závisí, například „udělej BL-1 až BL-5, BL-4 závisí na BL-3“. Závislost je náležitost ticketu. Co na nic nečeká, běží souběžně. Pět ticketů po sobě vznikne tak, že každý závisí na předchozím.
 
-- **Nejdřív plán, potom pokyn.** Pokyn je zpráva orchestrátorovi. Tlačítko u plánu v chatu jen pošle totéž, co jde napsat, a nemá vlastní cestu ke spuštění. Orchestrátor ukáže diagram a nic nespustí, dokud člověk práci nezahájí. Kruhovou závislost odmítne.
+- **Nejdřív plán, potom pokyn.** Pokyn je zpráva orchestrátorovi v terminálu. Orchestrátor ukáže diagram a nic nespustí, dokud člověk práci nezahájí. Kruhovou závislost odmítne.
 - **Zahájení spustí všechny tickety bez nesplněné závislosti**, každý jako samostatný proces ve vlastním worktree. Další se spustí sám, jakmile skončí poslední ticket, na který čeká.
 - **Hotový je ticket po schválení commitu a pushe.** Závislý ticket se spustí hned, na sloučení do základní větve nečeká. Ticket čekající na člověka zdrží jen ty, které na něm závisí.
 - **Plán se mění i za běhu.** Přidaný ticket se objeví v diagramu a běžící práci nezdrží. Spustí ho jedno potvrzení, nebo rovnou slovo „hned“ v zadání. Závislost na běžícím i hotovém ticketu je v pořádku, rozběhnutému ticketu se závislost už nemění.
@@ -153,8 +153,8 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 
 **Backlog v GUI není.** Claudemon zná jen tickety, které už jsou v plánu, běží nebo skončily. Díky tomu se neváže na Jiru ani na jiný tracker.
 
-- **Tickety přicházejí chatem.** Člověk napíše klíče, vloží odkaz, nebo práci popíše vlastními slovy. Orchestrátor zadání načte prostředky, které má projekt připojené, například Atlassian MCP nebo BACKLOG.md. Když je načíst nejde, požádá o vložení textu.
-- **Výběr je také otázka v chatu.** Na „ukaž moje nehotové tasky“ orchestrátor vypíše přiřazené neuzavřené tickety a člověk zaškrtne, co přidat do plánu. Nic se nesynchronizuje ani neukládá předem.
+- **Tickety přicházejí přes orchestrátora v terminálu.** Člověk napíše klíče, vloží odkaz, nebo práci popíše vlastními slovy. Orchestrátor zadání načte prostředky, které má projekt připojené, například Atlassian MCP nebo BACKLOG.md. Když je načíst nejde, požádá o vložení textu.
+- **Výběr je také otázka orchestrátorovi.** Na „ukaž moje nehotové tasky“ orchestrátor vypíše přiřazené neuzavřené tickety a člověk zaškrtne, co přidat do plánu. Nic se nesynchronizuje ani neukládá předem.
 - **Zadání se uloží do složky ticketu**, až ticket opravdu začíná. Je tak zpětně vidět, z čeho agent vycházel.
 - **Do trackeru GUI nic nezapisuje.** Příkazy /feature:backlog-* nad lokálním BACKLOG.md zůstávají beze změny. Přehled backlogu a změny stavu v trackeru se mohou doplnit později.
 - **Board není archiv.** Hotovo ukáže posledních pět ticketů a celkový počet. Zbytek je v seznamu s hledáním.
