@@ -98,6 +98,7 @@ Kontrolní agent kód neopravuje. Vydá verdikt CHANGES s nálezem a ticket se v
 - **Security a finální běh se po změně kódu opakují vždy**, pokud už proběhly. Jsou to poslední kontroly výsledku.
 - **Druhý pokus kontroly je nový agent s čistým kontextem.** Dostane totéž co poprvé, nikoli historii sporu.
 - **Po dvou automatických kolech rozhoduje člověk:** ještě jedno kolo, nebo odložit nález do backlogu. Odložit nejde nesplněný scénář ani security nález critical a high. Limit platí pro ticket, návrat člověkem ho vynuluje.
+- **V GUI je návrat vidět na třech místech.** Blok v diagramu i na boardu ukáže kolo a směr, například „Review → Kód“. Detail přidá důvod, co poběží znovu, a oblouk mezi kroky. Do chatu jde až rozhodnutí člověka, automatická kola ho neruší.
 - **Každé kolo zůstává v historii** s důvodem, výstupem a cenou. Nic se nepřepisuje.
 
 ## 5. Technický návrh

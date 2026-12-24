@@ -60,7 +60,8 @@ select{font-size:16px;background:var(--card);border:1px solid var(--line);border
 .tabs{display:flex;gap:2px;margin:12px 0 10px -8px}.tabs button{padding:8px 11px;border-radius:8px;color:var(--dim);min-height:44px}.tabs [aria-selected=true]{background:var(--soft);color:var(--fg);font-weight:600}
 .big{display:flex;gap:22px;margin-bottom:12px}.big b{display:block;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
 .back{font-size:14px;color:var(--dim);margin-bottom:10px}.back b{color:var(--bad)}
-.tl{list-style:none;margin:0;padding:0}.tl button{display:grid;grid-template-columns:16px 1fr auto;gap:0 9px;width:100%;padding:7px 6px;border-radius:8px;align-items:center;min-height:44px}.tl button:hover{background:var(--soft)}
+.ret{color:var(--bad);white-space:nowrap}.back.box{border:1.5px solid var(--bad);border-radius:10px;padding:10px 12px;color:var(--fg)}
+.tl{list-style:none;margin:0;padding:0 0 0 20px}.tl li{position:relative}.tl .lp::before{content:"";position:absolute;left:-14px;top:0;bottom:0;border-left:2px dashed var(--bad)}.tl .to::before,.tl .from::before{width:14px;border:2px dashed var(--bad);border-right:0}.tl .to::before{top:20px;border-bottom:0;border-radius:9px 0 0}.tl .from::before{bottom:calc(100% - 22px);border-top:0;border-radius:0 0 0 9px}.tl .to::after{content:"";position:absolute;left:-2px;top:16px;border:5px solid transparent;border-left:7px solid var(--bad)}.tl button{display:grid;grid-template-columns:16px 1fr auto;gap:0 9px;width:100%;padding:7px 6px;border-radius:8px;align-items:center;min-height:44px}.tl button:hover{background:var(--soft)}
 .tl i{width:11px;height:11px;border-radius:9px;border:2px solid var(--wire)}.tl .ok i{background:var(--hot);border-color:var(--hot)}.tl .cur i{border-color:var(--hot);box-shadow:0 0 0 3px var(--soft)}.tl .cur.ask i{border-color:var(--att);background:var(--att)}.tl .stale i{border-color:var(--att);border-style:dotted}.tl .skip{opacity:.6}.tl b{font-weight:570}.tl small{grid-column:2/4}
 .fr{border-top:1px solid var(--line);padding:11px 0}.fr>div:first-child{display:flex;justify-content:space-between;gap:8px;font-weight:600}
 details{margin-top:5px}summary{cursor:pointer;list-style:none;padding:6px 0;display:grid;grid-template-columns:1fr auto;gap:4px 10px}summary::-webkit-details-marker{display:none}summary:hover{color:var(--hot)}
@@ -138,7 +139,7 @@ eshop:{dir:home+'eshop',pre:'ES',n:46,T:[
  mk('ES-45','Uložené filtry v účtu',{in:true,st:'dep',deps:['ES-44','ES-43']})],
  O:[{me:1,t:'Zahajuji práci.'},{t:'Běží ES-42 a ES-43. ES-44 naváže na ES-42 a ES-45 počká na ES-43 i ES-44.'}],
  R:NEED.map(([a],i)=>[a,['eshop-web, eshop-api','CLAUDE.md','Vitest a Playwright','npm ci','Wiki má 9 stránek','docs/release.md','Bez produkčních tajemství','Plán, konzultace, commit'][i],1])}}});
-let S=start();const timer={};
+let S=start();const timer={};let held=false,late=false; // překreslení mezi stiskem a puštěním by klik zahodilo
 const pj=()=>S.P[S.pr],own=t=>Object.values(S.P).find(p=>p.T.includes(t)),tk=id=>pj().T.find(t=>t.id===id);
 const acs=t=>t.fr.flatMap(f=>f.ac),okFr=f=>f.ac.every(a=>a.now==='GREEN'),say=(p,x)=>p.O.push(typeof x==='string'?{t:x}:x);
 const names=l=>l.map(i=>STEPS[i][0]).join(', '),list=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' a '+l.at(-1);
@@ -181,7 +182,7 @@ function back(t,from,to,why){ // návrat: znovu běží jen nutný okruh
   t.q=(to<5?all.filter(i=>i>=to):to===9?[9,10,11,12,13]:[5,6,7,...(from===8?[8]:[]),...(t.h[10]?[10]:[]),...all.filter(i=>i>from||i===from)]).filter(i=>!t.skip.includes(i));
   t.q=[...new Set(t.q)].sort((a,b)=>a-b);t.loop=[from,to];t.why=why;t.st='run';t.step=t.q.shift();
 }
-function auto(t){clearTimeout(timer[t.id]);t.auto=t.st==='run';if(t.auto)timer[t.id]=setTimeout(()=>{go(t);auto(t);draw()},900+size(t)*700)}
+function auto(t){clearTimeout(timer[t.id]);t.auto=t.st==='run';if(t.auto)timer[t.id]=setTimeout(()=>{go(t);auto(t);held?late=true:draw()},900+size(t)*700)}
 const close=(p,id)=>p.O.forEach(m=>{if(m.id===id&&m.card)m.off=1});
 function approve(t,quiet){const p=own(t);close(p,t.id);if(!quiet)say(p,{me:1,t:(t.step===3?'Schvaluji plán ':'Schvaluji commit a push ')+t.id+'.'});(t.h[t.step]??=[]).push({v:1});t.st='run';next(t);auto(t)}
 function addDep(t,d){const seen=new Set,up=x=>{if(x===t.id)return true;if(seen.has(x))return false;seen.add(x);return tk(x)?.deps.some(up)};if(d===t.id||up(d))return false;if(!t.deps.includes(d))t.deps.push(d);return true}
@@ -292,15 +293,15 @@ function draw(){
   settings(p,ready);if(S.set&&!$('set').open)$('set').showModal();if(!S.set&&$('set').open)$('set').close();
   const t=S.sel&&tk(S.sel);$('work').className=t?'det'+(S.tab==='diff'?' wide':''):'';$('side').hidden=!t;
   put($('who'),`Orchestrátor projektu ${esc(S.pr)}<small>Běží ve složce <code>${esc(p.dir)}</code></small>`);
-  const live=p.O.filter(m=>m.card&&!m.off),g=live.filter(m=>m.card==='gate').length,need=live.filter(m=>m.card!=='plan').length,c=$('chat');
-  if(put(c,p.O.filter(m=>!m.card).map(m=>`<div class="m ${m.me?'me':''}"><p>${esc(m.t).replace(/\b([A-Z]{2,})-(?=\d)/g,'$1\u2011')}</p></div>`).join('')+(need?`<div class="wait"><span>Čeká na vás ${need}</span>${g>1?btn('okall','','Schválit plány ('+g+')'):''}</div>`:'')+live.map(m=>card(m,p)).join('')))c.scrollTop=c.scrollHeight;
+  const live=p.O.filter(m=>m.card&&!m.off),g=live.filter(m=>m.card==='gate').length,need=live.filter(m=>m.card!=='plan').length,c=$('chat'),end=c.scrollHeight-c.scrollTop-c.clientHeight<40||p.O.at(-1)?.me;
+  if(put(c,p.O.filter(m=>!m.card).map(m=>`<div class="m ${m.me?'me':''}"><p>${esc(m.t).replace(/\b([A-Z]{2,})-(?=\d)/g,'$1\u2011')}</p></div>`).join('')+(need?`<div class="wait"><span>Čeká na vás ${need}</span>${g>1?btn('okall','','Schválit plány ('+g+')'):''}</div>`:'')+live.map(m=>card(m,p)).join('')))if(end)c.scrollTop=c.scrollHeight;
   const m=S.mode;$('comp').className=m?'spec':'';
   put($('hint'),!m||m.k==='setup'?'':`<div class="pick">${m.k==='ans'?`Vlastní odpověď pro ${m.id}`:`${m.id} vrátit ke kroku ${(tk(m.id).step===3?[0,1]:[1,5,9].filter(i=>!tk(m.id).skip.includes(i))).map(i=>`<button type="button" id="to-${i}" data-a="to" data-v="${i}" aria-pressed="${m.to===i}">${STEPS[i][0]}</button>`).join('')}`}<button type="button" id="nomode" data-a="nomode">Zrušit</button></div>`);
   $('msg').placeholder=m?.k==='ret'?'Co se má změnit?':m?'Vaše odpověď':p.T.some(x=>x.in&&!['plan','done'].includes(x.st))?'Přidejte práci nebo změňte zadání':(b=>b.length>1?`Udělej ${b[0].id} a ${b[1].id}. ${b[1].id} závisí na ${b[0].id}.`:'Co se má udělat?')(p.T.filter(x=>x.st==='bl'));
   mid(p);if(t)side(t,p);
   if(f&&f!=='msg'&&$(f)&&$(f)!==document.activeElement)$(f).focus({preventScroll:true});
 }
-const node=(t,css)=>{const d=t.st==='done'?14:t.step<0?0:all.filter(i=>['ok','skip'].includes(state(t,i))).length;return`<button class="nd ${t.st} ${S.sel===t.id?'sel':''}" id="n-${t.id}" data-a="sel" data-v="${t.id}" aria-label="${t.id} ${esc(t.title)}, ${LAB[t.st]}, ${where(t)}" style="${css}"><span class="id"><span>${t.id}</span>${t.st==='run'?'<span class="dot"></span>':t.st==='done'?'<span class="s-done">✓</span>':''}</span><b>${esc(t.title)}</b><small class="s-${t.st}">${t.st==='ask'?'Čeká na vás':where(t)}${t.loop&&t.st==='run'?', vráceno':''}</small><span class="bar"><i style="width:${d/14*100}%"></i></span></button>`};
+const node=(t,css)=>{const d=t.st==='done'?14:t.step<0?0:all.filter(i=>['ok','skip'].includes(state(t,i))).length;return`<button class="nd ${t.st} ${S.sel===t.id?'sel':''}" id="n-${t.id}" data-a="sel" data-v="${t.id}" aria-label="${t.id} ${esc(t.title)}, ${LAB[t.st]}, ${where(t)}${t.loop&&t.st==='run'?', vrací '+STEPS[t.loop[0]][0]+': '+esc(t.why):''}" style="${css}"><span class="id"><span>${t.id}</span>${t.loop&&t.st==='run'?`<span class="ret" title="${esc(t.why)}">↩ ${t.rounds?t.rounds+'. kolo':'vráceno'}</span>`:t.st==='run'?'<span class="dot"></span>':t.st==='done'?'<span class="s-done">✓</span>':''}</span><b>${esc(t.title)}</b><small class="s-${t.st}">${t.st==='ask'?'Čeká na vás':t.loop&&t.st==='run'?t.step===t.loop[1]?`${STEPS[t.loop[0]][0]} → ${where(t)}`:where(t)+' znovu':where(t)}</small><span class="bar"><i style="width:${d/14*100}%"></i></span></button>`};
 function mid(p){
   const T=p.T.filter(t=>t.in),n=k=>T.filter(t=>t.st===k).length,sw=`<div class="seg" role="group" aria-label="Zobrazení">${[['dia','Diagram'],['board','Board']].map(([k,x])=>`<button id="m-${k}" data-a="mid" data-v="${k}" aria-pressed="${S.mid===k}">${x}</button>`).join('')}</div>`,planned=n('plan'),began=T.some(t=>!['plan'].includes(t.st));
   put($('top'),`<div><h1>${!T.length?'Zatím není co dělat</h1></div>':`${began?n('done')===T.length?'Vše hotovo':'Práce běží':'Plán práce'}</h1><small>${began?[['run','běží'],['ask','čeká na vás'],['dep','čeká na jiný ticket'],['pause','pozastaveno'],['plan','k zahájení'],['done','hotovo']].filter(([k])=>n(k)).map(([k,x])=>n(k)+' '+(n(k)>1&&n(k)<5?x.replace('čeká','čekají'):x)).join(', ')+'. Zatím '+usd(T.reduce((a,t)=>a+sum(t)[1],0)):'Co na nic nečeká, poběží souběžně'}</small></div>`}<div class="row" style="margin:0">${sw}</div>`);
@@ -330,7 +331,7 @@ function side(t,p){
 }
 function log(t){
   const a=sum(t),b=sum(t,(i,n)=>n);
-  return`<div class="big"><div><b>${usd(a[1])}</b><small>${tok(a[0])}, ${a[2]?mins(a[2]):'0 min'}</small></div>${b[1]?`<div><b>${usd(b[1])}</b><small>z toho vracení</small></div>`:''}</div>${t.loop?`<p class="back"><b>${STEPS[t.loop[0]][0]} → ${STEPS[t.loop[1]][0]}</b> ${esc(t.why)}</p>`:''}<ol class="tl">${STEPS.map((s,i)=>{const k=state(t,i),l=t.h[i]||[],c=l.reduce((q,_,n)=>q+(price(t,i,n)?.[1]||0),0);return`<li class="${k} ${k==='cur'?t.st:''}"><button id="o-${i}" data-a="step" data-v="${i}"><i></i><b>${s[0]}</b><span class="dim">${k==='skip'?'vynecháno':c?usd(c):k==='cur'?LAB[t.st]:''}</span><small>${s[1]}${l.length>1?`, ${l.length} pokusy`:''}${k==='stale'?', poběží znovu':''}</small></button></li>`}).join('')}</ol><p class="dim" style="margin-top:8px">Kliknutím na krok otevřete jeho výstup. Cena je odhad podle ceníku API.</p>`;
+  return`<div class="big"><div><b>${usd(a[1])}</b><small>${tok(a[0])}, ${a[2]?mins(a[2]):'0 min'}</small></div>${b[1]?`<div><b>${usd(b[1])}</b><small>z toho vracení</small></div>`:''}</div>${t.loop?`<div class="back box"><b>${STEPS[t.loop[0]][0]} → ${STEPS[t.loop[1]][0]}${t.rounds?`, kolo ${t.rounds} z ${MAX}`:''}</b><p>${esc(t.why)}</p>${t.st==='run'?`<small>Znovu poběží ${names([t.step,...t.q].filter(x=>x<=t.loop[0]&&t.h[x]))}.</small>`:''}</div>`:''}<ol class="tl">${STEPS.map((s,i)=>{const k=state(t,i),l=t.h[i]||[],c=l.reduce((q,_,n)=>q+(price(t,i,n)?.[1]||0),0);const L=t.loop&&i>=t.loop[1]&&i<=t.loop[0]?` lp${i===t.loop[1]?' to':i===t.loop[0]?' from':''}`:'';return`<li class="${k} ${k==='cur'?t.st:''}${L}"><button id="o-${i}" data-a="step" data-v="${i}"><i></i><b>${s[0]}</b><span class="dim">${k==='skip'?'vynecháno':c?usd(c):k==='cur'?LAB[t.st]:''}</span><small>${s[1]}${l.length>1?`, ${l.length} pokusy`:''}${k==='stale'?', poběží znovu':''}</small></button></li>`}).join('')}</ol><p class="dim" style="margin-top:8px">Kliknutím na krok otevřete jeho výstup. Cena je odhad podle ceníku API.</p>`;
 }
 function out(t,i){
   const l=t.h[i]||[];
@@ -364,6 +365,8 @@ $('set').addEventListener('close',()=>{if(S.set){S.set=false;draw()}});
 $('set').addEventListener('click',e=>{if(e.target===$('set')){const b=$('set').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('set').close()}});
 $('pnew').addEventListener('input',e=>{const n=S.nw,k=e.target.dataset.f;if(!k)return;n[k]=e.target.value.trim();if(k==='url'){const b=base(n.url).replace(/\.git$/,'').replace(/.*:/,'');$('n-path').value=n.path=home+b}});
 $('pnew').addEventListener('submit',e=>{e.preventDefault();create()});
+addEventListener('pointerdown',()=>held=true);
+for(const e of['pointerup','pointercancel'])addEventListener(e,()=>{held=false;if(late)setTimeout(()=>{late=false;draw()})});
 $('proj').onchange=e=>act('proj',e.target.value);
 $('comp').onsubmit=e=>{e.preventDefault();const v=$('msg').value.trim();if(!v)return $('msg').focus();$('msg').value='';send(v);draw()};
 $('msg').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('comp').requestSubmit()}};
