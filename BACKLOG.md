@@ -23,8 +23,8 @@ a board jsou dva pohledy, náležitosti jsou v nastavení a projekt se zakládá
 na bloku, hotové tickety mají seznam s hledáním. Sedmé kolo: backlog
 z GUI zmizel, tickety přicházejí jen chatem, aby se GUI nevázalo na konkrétní tracker.
 Prototyp schválen 2026-12-24. Po
-nezávislé revizi z něj zmizel volný chat: zůstal náhled jen pro čtení, fronta dotazů s tlačítky a přechod
-do terminálu. Tato
+nezávislé revizi je stránka jen pro čtení: diagram, board, detail ticketu a seznam čekajících dotazů. Ovládá se
+v terminálu vedle ní. Tato
 úprava čeká na potvrzení.
 
 **Hotovo když:** je zapsané, které obrazovky a akce zůstávají, co se mění a jaké údaje musí
@@ -127,15 +127,13 @@ běhu jde ticket přidat i pozastavit, stejný ticket nejde spustit dvakrát a o
 **Oblast:** UX · plugins/claude-monitor
 
 Při více ticketech naráz není z terminálu vidět, co běží, co čeká a na čem. Stránka Práce
-z prototypu: uprostřed živý stav jako diagram závislostí nebo board, vlevo náhled konverzace
-s orchestrátorem jen pro čtení a seznam toho, co čeká na člověka. Píše se v terminálu, kam stránka
-umí přepnout. Závisí na BL-12 a BL-17.
+z prototypu: živý stav jako diagram závislostí nebo board, detail jednoho ticketu a seznam toho,
+co čeká na člověka. Stojí vedle terminálu s orchestrátorem a je jen pro čtení. Závisí na BL-12 a BL-17.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
 
-**Pozor:** volný text stránka do session neposílá; odpověď na čekající dotaz jde nástroji
-pluginu feature, ne do živé session
-**Hotovo když:** stránka ukazuje živý stav dvou běžících ticketů, náhled konverzace a čekající
-dotazy, tlačítko přepne na okno terminálu a při stovkách hotových ticketů zůstane board čitelný
+**Pozor:** stránka nic nezapisuje ani nespouští; všechno ovládání je v terminálu
+**Hotovo když:** stránka ukazuje živý stav dvou běžících ticketů, detail ticketu a čekající
+dotazy a při stovkách hotových ticketů zůstane board čitelný
 
 ### BL-18 — Fronta dotazů z běžících ticketů
 **Oblast:** workflow · plugins/feature
@@ -145,7 +143,7 @@ Závisí na BL-17.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P10.
 
 **Hotovo když:** dotazy a schválení ze dvou běžících ticketů jsou na jednom místě v terminálu
-orchestrátoru i ve frontě na stránce, odpověď dojde správnému ticketu a zapíše se do jeho rozhodnutí
+orchestrátoru, odpověď dojde správnému ticketu a zapíše se do jeho rozhodnutí
 
 ### BL-19 — Rozpad story, závislosti a společné ověření
 **Oblast:** workflow · plugins/feature
@@ -172,7 +170,7 @@ výsledek, konkrétní důvod blokace, diff a u každého kroku pokusy, výstup 
 **Oblast:** UX · plugins/claude-monitor
 
 Schvaluje se a odpovídá v terminálu. Akce přímo u detailu s požadavky a diffem by ušetřily
-přepínání.
+přepínání. Odloženo za třetí vydání: stránka je zatím záměrně jen pro čtení.
 Závisí na BL-18, BL-20 a BL-23.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P06.
 
