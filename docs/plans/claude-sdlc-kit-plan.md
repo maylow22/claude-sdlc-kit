@@ -123,14 +123,29 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 | 1 | P02 | SQLite, revize, výsledky a CLI v pluginu feature | P01 | Dva worktrees stejného projektu se nepletou a po restartu lze obnovit běh. Každý pokus kroku má uložený výstup, důvod návratu, tokeny a otisk diffu. |
 | 1 | P03 | Výchozí běh v dočasném worktree a adaptér JUnit XML | P02 | Pilotní chyba je RED, chybějící nová funkce MISSING, nedostupný runner BLOCKED a již funkční kontrola PASS. Výsledek je stejný před implementací i po ní. |
 | 1 | P04 | Finální běh po security a podmínka uzavření v krocích 11 a 12 | P03 | Jediný neúspěšný, přeskočený nebo zastaralý scénář zabrání uzavření i s --yolo. Návrat spustí jen předepsaný okruh a po dvou kolech se zastaví u člověka. |
-| 2 | P07 | Orchestrátor a worktree pro každý ticket | P04 | Dva nezávislé tickety běží souběžně, každý ve vlastní session a worktree. Stejný ticket nejde spustit dvakrát. Krok 2 umí převzít připravenou větev. Orchestrátor nepíše kód a po restartu naváže z uloženého stavu. |
+| 2 | P07 | Orchestrátor a worktree pro každý ticket | P04 | Dva nezávislé tickety běží souběžně, každý ve vlastní session a worktree. Při limitu 1 nezačne druhý ticket dřív, než první skončí. Stejný ticket nejde spustit dvakrát. Krok 2 umí převzít připravenou větev. Orchestrátor nepíše kód a po restartu naváže z uloženého stavu. |
 | 2 | P10 | Fronta dotazů | P07 | Dotazy ze dvou běžících ticketů jsou na jednom místě v terminálu. Odpověď dojde správnému ticketu a zapíše se do jeho rozhodnutí. |
-| 2 | P08 | Rozpad story na podtickety, závislosti a společné ověření | P07, P10 | Podticket se spustí až po splnění závislostí. Dvě zelené větve s nefunkční integrací nechají rodiče otevřeného. |
-| 3 | P05 | Detail požadavků v Claudemonu | P04 | GUI vždy zobrazí požadavky i u jediného FR, počty za FR i AC, původní a poslední výsledek a konkrétní důvod blokace. Po otevření začíná chatem s orchestrátorem. Kliknutí na krok ukáže jeho pokusy, výstup a cenu, diff lze zúžit na poslední opravu. |
+| 2 | P08 | Rozpad story na podtickety, závislosti a společné ověření | P07, P10 | Podticket se spustí až po splnění závislostí. Dvě zelené větve s nefunkční integrací nechají rodiče otevřeného. Závislý podticket začíná z větve story s kódem předchozích. |
+| 3 | P05 | Detail požadavků v Claudemonu | P04 | GUI vždy zobrazí požadavky i u jediného FR, počty za FR i AC, původní a poslední výsledek a konkrétní důvod blokace. Mezi projekty jde přepínat. Po otevření začíná chatem s orchestrátorem a pořadím ticketů, kde je zřejmé, zda běží sériově, nebo paralelně. Kliknutí na krok ukáže jeho pokusy, výstup a cenu, diff lze zúžit na poslední opravu. |
 | 3 | P06 | Schvalování, opakování, spouštění a odpovědi na dotazy z GUI | P05, P07, P10 | Uživatel vrátí návrh, schválí revizi, zopakuje kontrolu, spustí ticket nebo odpoví na dotaz. Staré okno nemůže schválit novou revizi. |
 | později | P09 | Další testovací a agentní adaptéry, historie a editor | P05, P07 | Druhý runner a druhý agent prokážou společný formát výsledků bez změny pravidel uzavření. |
 
 **Orchestrace ve druhém vydání.** Jednotkou je ticket ve vlastním worktree, který projde celým /feature:start v jednom vlákně. Orchestrátor nad ním tickety pouze rozdává, sleduje a slévá. Seznam ticketů dodá uživatel nebo rozpad story, dál je postup stejný. Analýza proběhne jednou za story, ne znovu u každého podticketu. Nevracíme se k řetězu samostatných agentů, kde každý četl repo od začátku a commitoval vlastní artefakt.
+
+**Projekt.** Jeden produkt s vlastní frontou ticketů, pravidly, náležitostmi a orchestrátorem. Může mít víc repozitářů. Projekty běží nezávisle na sobě. GUI mezi nimi přepíná a přehled projektů ukazuje, kde se čeká na člověka.
+
+**Rozpad a pořadí jsou dvě různé věci.** Rozpad říká, z jakých ticketů se story skládá. Pořadí říká, kdy který ticket běží. GUI i CLI je ukazují zvlášť a ve frontě mohou být tickety z různých stories i samostatné.
+
+**Sériově, nebo paralelně.** Projekt má jedno nastavení: kolik ticketů smí běžet najednou.
+
+- **Výchozí je 1, tedy sériově.** Další ticket začne, až předchozí skončí schválením člověka. Platí i pro tickety, které na sobě nezávisí.
+- **Vyšší číslo znamená paralelně.** Jakmile se uvolní místo, začne první ticket ve frontě, který má splněné závislosti.
+- **Závislost má vždy přednost před pořadím i volným místem.** Přesunout ticket dopředu ji neobejde.
+- **Ticket čekající na člověka drží své místo.** Orchestrátor místo něj nespustí další, aby se nehromadila rozdělaná práce.
+- **Snížení limitu nic nepřeruší.** Běžící tickety se dokončí a teprve pak platí nový limit.
+- U každého čekajícího ticketu je vidět důvod: potřebuje konkrétní ticket, je až po předchozím, nebo čeká na volné místo.
+
+**Z čeho ticket vychází.** Story má vlastní větev a hotové podtickety se slévají do ní. Další podticket z ní začíná, takže má kód předchozích. Samostatný ticket začíná ze základní větve, i když běží sériově po jiném.
 
 **Odložené mimo tato vydání**
 

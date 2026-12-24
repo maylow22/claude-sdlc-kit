@@ -14,7 +14,8 @@ formát stavu (BL-14) navrhoval naslepo a GUI by si později vynutilo jeho změn
 
 Závěry z prvního kola (2026-12-24), zapracované do prototypu i plánu: začíná se chatem
 s orchestrátorem a výběr ticketu je až druhý krok; přibyl diff, cena a výstup každého kroku
-a vracení mezi kroky. Zbývá potvrdit druhou verzi.
+a vracení mezi kroky. Druhé kolo: přepínání projektů, rozpad story oddělený od pořadí a volba,
+kolik ticketů běží najednou. Zbývá potvrdit třetí verzi.
 
 **Hotovo když:** je zapsané, které obrazovky a akce zůstávají, co se mění a jaké údaje musí
 BL-13 a BL-14 ukládat, aby je GUI mohlo zobrazit
@@ -104,10 +105,11 @@ artefakt zvlášť a každý si repo četl od začátku. Nový návrh se k tomu 
 **Oblast:** workflow · plugins/feature
 
 Víc ticketů naráz dnes řídí člověk ručně mezi terminály. Orchestrátor je rozdá do samostatných
-sessions, sleduje je a sám nepíše kód. Závisí na BL-16.
+sessions, sleduje je a sám nepíše kód. Projekt určuje, kolik jich smí běžet najednou; výchozí je
+jeden po druhém. Závisí na BL-16.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P07.
 
-**Hotovo když:** dva nezávislé tickety běží souběžně, každý ve vlastní session a worktree, stejný
+**Hotovo když:** při limitu 1 běží pět ticketů po sobě, při limitu 2 dva souběžně, každý ve vlastní session a worktree, stejný
 ticket nejde spustit dvakrát a orchestrátor po restartu naváže z uloženého stavu
 
 ### BL-18 — Fronta dotazů z běžících ticketů
