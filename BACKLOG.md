@@ -16,7 +16,8 @@ Závěry z prvního kola (2026-12-24), zapracované do prototypu i plánu: zač�
 s orchestrátorem a výběr ticketu je až druhý krok; přibyl diff, cena a výstup každého kroku
 a vracení mezi kroky. Druhé kolo: přepínání projektů, a pořadí ticketů.
 Třetí kolo: volba „kolik najednou“ zrušená, pořadí plyne ze závislostí a stránka Práce má
-úzké sloupce chat, diagram běhu a detail ticketu. Zbývá potvrdit čtvrtou verzi.
+úzké sloupce chat, diagram běhu a detail ticketu. Čtvrté kolo: práci jde přidat a zadání
+změnit i za běhu. Prototyp zatím není schválený.
 
 **Hotovo když:** je zapsané, které obrazovky a akce zůstávají, co se mění a jaké údaje musí
 BL-13 a BL-14 ukládat, aby je GUI mohlo zobrazit
@@ -111,8 +112,8 @@ dokončení ticketu, na kterém závisí. Závisí na BL-16.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P07.
 
 **Hotovo když:** z pěti ticketů s jednou závislostí běží čtyři souběžně, každý ve vlastní session
-a worktree, pátý se spustí sám po dokončení svého předchůdce, kruhová závislost se odmítne, stejný
-ticket nejde spustit dvakrát a orchestrátor po restartu naváže z uloženého stavu
+a worktree, pátý se spustí sám po dokončení svého předchůdce, kruhová závislost se odmítne, za
+běhu jde ticket přidat i pozastavit, stejný ticket nejde spustit dvakrát a orchestrátor po restartu naváže z uloženého stavu
 
 ### BL-23 — Claudemon: chat s orchestrátorem a diagram běhu
 **Oblast:** UX · plugins/claude-monitor, plugins/feature
