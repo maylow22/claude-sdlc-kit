@@ -116,7 +116,7 @@ naváže z uloženého stavu
 **Oblast:** UX · plugins/claude-monitor
 
 Při více ticketech naráz není z terminálu vidět, co běží, co čeká a na čem. Stránka Práce
-z prototypu: nahoře pole pro nový ticket a otevřené dotazy, pod nimi Ready a rám factory
+z prototypu: nahoře pole pro nový ticket a počet čekajících, dotaz v kartičce ticketu, pod nimi Ready a rám factory
 s ovládáním a prací uvnitř jako diagram závislostí, board nebo log, hotové v seznamu a detail ticketu
 s ovládáním, odpověďmi, zprávou agentovi a vstupem do jeho session. Vychází z vyhodnoceného prototypu (BL-12) a závisí na BL-17 a BL-18.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.

@@ -30,8 +30,8 @@ select{font-size:16px;background:transparent;border:0;border-radius:10px;min-hei
 
 .ibs{display:flex;gap:2px}.ib{width:40px;height:40px;display:grid;place-content:center;border-radius:10px;color:var(--fg)}.ib:hover:not(:disabled){background:var(--soft)}.ib:disabled{color:var(--wire);cursor:default}.ib svg{width:20px;height:20px}.ib+.sp,.sp{width:1px;align-self:stretch;margin:10px 6px;background:var(--line)}.fac>.fh{padding-inline-end:166px}.fh .ibs{position:absolute;top:-8px;right:-10px}.own{align-items:center}
 #sc{border-top:1px solid var(--line);padding:12px 20px 14px}#sc .box{display:flex;gap:6px;align-items:end;border:1px solid var(--line);border-radius:12px;padding:4px}#sc .box:focus-within{border-color:var(--wire)}#sc.spec .box{border-color:var(--att)}#dm{flex:1;border:0;background:none;resize:none;padding:8px 10px;font-size:16px;line-height:1.4;height:40px;outline:0}#sc .btn{font-size:14px;min-height:40px;padding:6px 14px}
-#need:empty{display:none}#need{padding:14px 32px 0;display:grid;gap:8px}.wait>*{white-space:nowrap}.wait .btn{font-size:14px;padding:6px 12px}.wait{min-height:40px}#need>div:last-of-type{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}
-.log{display:grid;gap:10px;max-width:860px;margin:0;padding:4px 0 2px}#qa{font-size:14px;min-height:36px;justify-self:start}
+#need:empty{display:none}#need{padding:14px 32px 0;display:grid;gap:8px}.wait>*{white-space:nowrap}.wait .btn{font-size:14px;padding:6px 12px}.wait{min-height:40px}
+.log{display:grid;gap:10px;max-width:860px;margin:0;padding:4px 0 2px}
 #comp .btn{font-size:14px;min-height:40px;padding:6px 16px}#comp .box>div{display:flex;gap:6px}
 .btn.bad{background:var(--bad);color:var(--onhot)}.btn.bad:hover{opacity:.88}#cf{width:min(460px,calc(100vw - 32px));border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--fg);padding:24px 26px;box-shadow:0 30px 90px #0006}#cf::backdrop{background:#0008}#cf p{margin-top:10px}#cf ul{margin:12px 0;padding-inline-start:20px}#cf .row{justify-content:flex-end}
 .dps{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.dps select{font-size:16px;font-weight:400;color:var(--dim);min-height:40px;max-width:200px;margin-inline-start:-8px}.rm{width:32px;height:32px;text-align:center;color:var(--dim)}
@@ -40,7 +40,7 @@ select{font-size:16px;background:transparent;border:0;border-radius:10px;min-hei
 /* on a phone the drawing becomes rows, a dependent ticket sits indented under the one it waits for */
 .rows .nd{position:relative;width:100%;min-height:0;margin:0;padding:11px 14px 12px;border-radius:12px;grid-template:"id st" auto "ti ti" auto "ba ba" auto/1fr auto;gap:2px 10px}.rows .nd .id{grid-area:id;justify-content:start;gap:10px}.rows .nd b{grid-area:ti;-webkit-line-clamp:2}.rows .nd .stt{grid-area:st;gap:8px}.rows .bar{grid-area:ba}.rows .gen{width:26px}.rw{display:grid;gap:8px}.rows .kid{width:auto}.kid::before{content:"";position:absolute;left:-11px;top:-9px;width:10px;height:32px;border:solid var(--wire);border-width:0 0 1px 1px;border-radius:0 0 0 8px}.rows .fac{padding:14px 12px 14px}.rows .rq>div{grid-template-columns:minmax(0,1fr);gap:8px}
 .rows .kan{grid-template-columns:minmax(0,1fr)!important;gap:16px}.rows .kan .nd{margin-bottom:8px;min-height:0;height:auto}#dia.rows .kan{min-height:0;height:auto;align-content:start}.rows .kan section:not(.fac):not(:has(.nd)){display:none}.rows .kan>section:not(.fac){padding-top:0}
-.fold{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 14px 0 20px;border:1px solid color-mix(in srgb,var(--att) 38%,transparent);background:var(--attbg);border-radius:12px;font-size:14px;margin-top:-1px}.fold b{white-space:nowrap}.fold span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fold .ch{margin-inline-start:auto;flex:none;color:var(--dim);}.fold[aria-current]{border-color:var(--fg)}.fold:hover{border-color:var(--att)}
+.fold{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 14px 0 20px;border:1px solid color-mix(in srgb,var(--att) 38%,transparent);background:var(--attbg);border-radius:12px;font-size:14px;margin-top:-1px}.fold b{white-space:nowrap}.fold span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sh .fold{margin-top:16px;padding-inline-start:16px}.fold .ch{margin-inline-start:auto;flex:none;color:var(--dim);}.fold[aria-current]{border-color:var(--fg)}.fold:hover{border-color:var(--att)}
 .ev1{display:grid;grid-template-columns:42px minmax(0,1fr);gap:0 8px;font-size:14px;line-height:1.5}.ev1 time{color:var(--dim);font-size:13px;line-height:21px;font-variant-numeric:tabular-nums}.ev1 p{overflow-wrap:anywhere}.ev1.lo p{color:var(--dim);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.ev1 .id{padding:0;font-weight:550;color:var(--fg)}.ev1 .id:hover{text-decoration:underline;text-underline-offset:4px}.ev1.bad p{color:var(--bad)}
 .btn:disabled,.id:disabled{opacity:.45;cursor:default}.own{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.own .btn{font-size:14px;padding:6px 14px}
 .seg{display:flex;flex-wrap:wrap;background:var(--soft);border-radius:12px;padding:3px}.seg button{padding:5px 16px;border-radius:10px;min-height:38px;color:var(--dim);font-size:14px}.seg [aria-pressed=true]{background:var(--card);color:var(--fg);box-shadow:0 0 0 1px var(--line)}
@@ -51,6 +51,7 @@ select{font-size:16px;background:transparent;border:0;border-radius:10px;min-hei
 
 
 
+#nx{padding-inline:0;display:flex;align-items:center;gap:6px;min-height:44px;color:inherit;font-weight:500}#nx:hover{text-decoration:underline;text-underline-offset:5px}.nd .s-ask{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}.nd.ask .w{display:none}.rows .nd.ask{grid-template:"id" auto "ti" auto "st" auto "ba" auto/1fr}.rows .nd.ask .stt{margin-bottom:5px}
 .wait{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--attink);font-weight:500}
 
 .link{padding:0;text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--wire);text-underline-offset:4px;font-weight:550}
@@ -255,6 +256,7 @@ const dto=t=>S.dm?.id===t.id?S.dm.to:t.step===3?1:5,targets=t=>t.step===3?[0,1]:
 // what is typed in the detail always belongs to that ticket: an answer, a return, or a message for the working agent
 function tell(t,v){
   const p=own(t);
+  if(t.st==='ask')S.nx=t.id;
   if(atGate(t)){const to=dto(t);S.dm=null;return giveBack(t,to,v)}
   if(t.st==='ask'&&t.step===0)return answer(t,v);
   (t.ms??=[]).push(v);say(p,{me:1,t:t.id+': '+v});
@@ -283,8 +285,9 @@ function act(a,v){
   if(a==='save'){const i=p.R.findIndex(x=>!x[2]),v=$('sv').value.trim();if(!v)return $('sv').focus();p.R[i]=[p.R[i][0],v,1]}
   if(a==='mid')S.mid=v;
   if(a==='list')S.list=v?{q:''}:null;
-  if(a==='see'&&S.sel===v)return document.querySelector('.askb')?.scrollIntoView({block:'nearest'});
-  if(a==='sel'||a==='see'){S.list=null;S.sel=S.sel===v&&S.view==='work'?null:v;S.view='work';S.step=S.full=S.dm=null;S.part='all';$('dm').value=''}
+  if(a==='nx'){const w=waiting(p).map(m=>m.id),n=w[(w.indexOf(S.sel)+1)%w.length];if(n===S.sel)return document.querySelector('.askb')?.scrollIntoView({block:'nearest'});a='sel';v=n}
+  if(S.sel&&['opt','ok','more','later'].includes(a))S.nx=S.sel;
+  if(a==='sel'){S.list=S.nx=null;S.sel=S.sel===v&&S.view==='work'?null:v;S.view='work';S.step=S.full=S.dm=null;S.part='all';$('dm').value=''}
   if(a==='shut')S.sel=null;
   if(a==='full')S.full=S.full===v?null:v;
   if(a==='tab'){S.tab=v;S.step=null}
@@ -307,7 +310,6 @@ function act(a,v){
   if(a==='empty')S.cf={all:1,ids:inside(p).map(t=>t.id)};
   if(a==='cfno')S.cf=null;
   if(a==='cfok'){const c=S.cf;S.cf=null;say(p,{me:1,t:c.all?'Empty the factory.':'Throw away '+c.ids[0]+'.'});discard(p,c.ids)}
-  if(a==='qa')S.qa=!S.qa;
   if(a==='add'){const v=$('msg').value.trim();if(!v)return $('msg').focus();$('msg').value='';newTicket(v,false)}
   if(a==='wait'){const t=tk(S.sel);if(v)addDep(t,v);if(t.st==='dep'&&tk(v)?.st==='plan')say(p,`${t.id} now waits for ${v}, which is not started yet.`)}
   if(a==='nowait'){const t=tk(S.sel);t.deps=t.deps.filter(d=>d!==v);launch(p)}
@@ -317,7 +319,7 @@ function act(a,v){
   if(a==='later'){const t=tk(v);close(p,v);say(p,{me:1,t:v+': defer the finding.'});t.loop=null;t.st='run';next(t);auto(t)}
   if(a==='proj'){S.sel=null;S.view='work';S.pr=v}
   draw(['go','pow','pse','stp','res','ok','okall','opt','more','later','add','cfok'].includes(a));
-  if((a==='sel'||a==='see')&&S.sel)$('n-'+v)?.scrollIntoView({block:'nearest',inline:'nearest'});
+  if(a==='sel'&&S.sel)$('n-'+v)?.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 const ICO={bin:'<path d="M4 6h12M8 6V4h4v2M5.500 6l.8 10h7.400l.8-10M8.500 9v4.500M11.500 9v4.500"/>',play:'<path d="M7 4.5v11l9-5.5z"/>',pause:'<path d="M7 5v10M13 5v10"/>',stop:'<rect x="5.500" y="5.500" width="9" height="9" rx="1.500"/>',term:'<rect x="2.500" y="4" width="15" height="12" rx="2"/><path d="m6 8 2.500 2L6 12M10.500 12.500H14"/>',copy:'<rect x="7" y="7" width="9.500" height="9.500" rx="2"/><path d="M13 7V5.500a2 2 0 0 0-2-2H5.500a2 2 0 0 0-2 2V11a2 2 0 0 0 2 2H7"/>',ok:'<path d="m5 10.500 3.500 3.500L15 6.500"/>'};
 const ib=(a,v,i,x,dis)=>`<button type="button" class="ib" id="i-${a}-${v}" data-a="${a}" data-v="${v}" title="${esc(x)}" aria-label="${esc(x)}" ${dis?'disabled':''}><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[i]}</svg></button>`;
@@ -326,8 +328,9 @@ const lk=id=>`<button type="button" class="link" data-a="sel" data-v="${id}">${i
 // one question is open at a time, otherwise they would push the events out of sight
 const tiny=matchMedia('(max-width:900px)');
 const HEAD={gate:'Approve the plan?',fin:'Approve commit and push?',lim:'Returned a third time'};
-// one line per open question, the answer is given in the detail it opens
-const fold=m=>`<button type="button" class="fold" id="f-${m.card+m.id}" data-a="see" data-v="${m.id}" ${S.sel===m.id?'aria-current="true"':''}><b>${m.id}</b><span>${esc(m.card==='q'?ASK[m.id][0]:HEAD[m.card])}</span>${chev('r')}</button>`;
+const waiting=p=>p.O.filter(m=>m.card&&!m.off),wants=m=>m.card==='q'?ASK[m.id][0]:HEAD[m.card];
+// offered in the detail once its question is answered, so a queue is walked without going back for the next one
+const after=(t,p)=>{const m=S.nx===t.id&&!waiting(p).some(m=>m.id===t.id)&&waiting(p)[0];return m?`<button type="button" class="fold" id="after" data-a="sel" data-v="${m.id}"><span>Next: <b>${m.id}</b> ${esc(wants(m))}</span>${chev('r')}</button>`:''};
 // resuming by name attaches to the session if it is running and reopens it if not
 const cmd=(t,p)=>`cd ${p.dir}/.worktrees/${t.id} && claude --resume ${t.id}`;
 const evt=(m,p)=>{const d=new Date(m.at||Date.now()),z=x=>String(x).padStart(2,'0');return`<div class="m ev1 ${m.me?'me':''} ${m.lo?'lo':''} ${m.bad?'bad':''}"><time>${z(d.getHours())}:${z(d.getMinutes())}</time><p>${m.me?'You: ':''}${esc(m.t).replace(/\b([A-Z]{2,}-\d+)/g,i=>p.T.some(t=>t.id===i&&t.st!=='bl')?`<button type="button" class="id" data-a="sel" data-v="${i}">${i.replace('-','\u2011')}</button>`:i)}</p></div>`};
@@ -342,8 +345,8 @@ function draw(){
   if(!in1){projects();if(f)$(f)?.focus();return}
   settings(p,ready);if(S.set&&!$('set').open)$('set').showModal();if(!S.set&&$('set').open)$('set').close();
   const t=S.sel&&tk(S.sel);$('work').className=t?'det'+(S.tab==='diff'||S.tab==='ses'?' wide':''):'';$('side').hidden=!t;
-  const live=p.O.filter(m=>m.card&&!m.off),g=live.filter(m=>m.card==='gate').length,small=tiny.matches,cap=small?3:8;
-  put($('need'),live.length?`<div class="wait"><span>Needs you: ${live.length}</span>${g>1?btn('okall','','Approve plans ('+g+')'):''}</div><div>${(S.qa?live:live.slice(0,cap)).map(fold).join('')}</div>${live.length>cap?`<button type="button" class="link" id="qa" data-a="qa">${S.qa?'Show less':'Show all '+live.length}</button>`:''}`:'');
+  const live=waiting(p),g=live.filter(m=>m.card==='gate').length,small=tiny.matches;
+  put($('need'),live.length?`<div class="wait"><button type="button" id="nx" data-a="nx" title="Open the next ticket that needs you">Needs you: ${live.length}${chev('r')}</button>${g>1?btn('okall','','Approve plans ('+g+')'):''}</div>`:'');
   $('msg').placeholder=p.off?'The factory is off':small?'New ticket':'New ticket: '+p.pre+'-12, or describe the work';
   const cf=$('cf'),k=S.cf;if(k){const T=k.ids.map(tk),cost=T.reduce((a,t)=>a+sum(t)[1],0),one=T.length<2,w=p.T.filter(t=>!k.ids.includes(t.id)&&['plan','dep'].includes(t.st)&&t.deps.some(d=>k.ids.includes(d)));
     put(cf,`<h1>${k.all?`Empty the factory? ${cnt(T.length,'ticket')} will be thrown away`:`Throw away ${k.ids[0]}?`}</h1>${k.all?`<p>${list(k.ids)}</p>`:`<p>${esc(T[0].title)}</p>`}<ul>${T.every(t=>t.step<0)?'<li>It has not started, so no work is lost.</li>':`<li>Whatever is running stops now.</li><li>${one?'Its worktree, branch and session are':'Their worktrees, branches and sessions are'} deleted, uncommitted work included.</li>`}${cost?`<li>${usd(cost)} of work is lost.</li>`:''}${w.length?`<li>${list(w.map(t=>t.id))} ${w.length>1?'go':'goes'} back to Ready.</li>`:''}${k.all?'<li>Tickets in Ready and finished ones stay.</li>':''}</ul><p>This cannot be undone.</p><div class="row">${btn('cfno','','Keep')}${btn('cfok','',k.all?'Empty the factory':'Throw away','bad')}</div>`)}
@@ -355,7 +358,8 @@ function draw(){
   if(f&&f!=='msg'&&f!=='dm'&&$(f)&&$(f)!==document.activeElement)$(f).focus({preventScroll:true});
 }
 const GEN='<span class="gen" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
-const node=(t,css)=>{const d=t.st==='done'?14:t.step<0?0:all.filter(i=>['ok','skip'].includes(state(t,i))).length;return`<button class="nd ${t.st} ${S.sel===t.id?'sel':''}" id="n-${t.id}" data-a="sel" data-v="${t.id}" aria-label="${t.id} ${esc(t.title)}, ${LAB[t.st]}, ${where(t)}${t.loop?(t.rounds?', round '+t.rounds:'')+', returned by '+STEPS[t.loop[0]][0]+': '+esc(t.why):''}" style="${css}"><span class="id"><span>${t.id}</span>${t.st==='done'?'<span class="s-done">✓</span>':''}${t.st==='run'?GEN:''}</span><b>${esc(t.title)}</b><span class="stt"><small class="s-${t.st}">${t.st==='ask'?'Needs you':where(t)}</small>${t.loop?`<small class="ret" title="${STEPS[t.loop[0]][0]} → ${STEPS[t.loop[1]][0]}: ${esc(t.why)}">↩${t.rounds?'<span class="w"> round </span>'+t.rounds:'<span class="w"> returned</span>'}</small>`:''}</span><span class="bar"><i style="width:${d/14*100}%"></i></span></button>`};
+const asked=t=>{const m=waiting(own(t)).find(m=>m.id===t.id);return m?wants(m):'Needs you'};
+const node=(t,css)=>{const d=t.st==='done'?14:t.step<0?0:all.filter(i=>['ok','skip'].includes(state(t,i))).length;return`<button class="nd ${t.st} ${S.sel===t.id?'sel':''}" id="n-${t.id}" data-a="sel" data-v="${t.id}" aria-label="${t.id} ${esc(t.title)}, ${LAB[t.st]}, ${t.st==='ask'?esc(asked(t)):where(t)}${t.loop?(t.rounds?', round '+t.rounds:'')+', returned by '+STEPS[t.loop[0]][0]+': '+esc(t.why):''}" style="${css}"><span class="id"><span>${t.id}</span>${t.st==='done'?'<span class="s-done">✓</span>':''}${t.st==='run'?GEN:''}</span><b>${esc(t.title)}</b><span class="stt"><small class="s-${t.st}">${t.st==='ask'?esc(asked(t)):where(t)}</small>${t.loop?`<small class="ret" title="${STEPS[t.loop[0]][0]} → ${STEPS[t.loop[1]][0]}: ${esc(t.why)}">↩${t.rounds?'<span class="w"> round </span>'+t.rounds:'<span class="w"> returned</span>'}</small>`:''}</span><span class="bar"><i style="width:${d/14*100}%"></i></span></button>`};
 function mid(p){
   const T=inside(p),R=p.T.filter(t=>t.st==='plan'),F=p.T.filter(t=>t.st==='done').sort((a,b)=>b.at-a.at),n=k=>T.filter(t=>t.st===k).length,D=$('dia'),st=fac(p),pad=parseFloat(getComputedStyle(D).paddingLeft)*2;
   put($('top'),`<div><h1>Work</h1><small>${[[R.length,'ready'],[T.length,'in the factory'],[F.length,'done']].map(([c,x])=>c&&x==='done'?`<button class="link" id="dl" data-a="list" data-v="done">${c} done</button>`:c+' '+x).join(', ')}. ${usd(p.T.reduce((a,t)=>a+sum(t)[1],p.lost||0))} so far</small></div><div class="seg" role="group" aria-label="View">${[['dia','Diagram'],['board','Board'],['log','Log']].map(([k,x])=>`<button id="m-${k}" data-a="mid" data-v="${k}" aria-pressed="${S.mid===k}">${x}</button>`).join('')}</div>`);
@@ -376,7 +380,7 @@ function mid(p){
   const by=Object.fromEntries(T.map(t=>[t.id,t])),lv={},deps=t=>t.deps.filter(d=>by[d]),L=t=>lv[t.id]??=deps(t).length?1+Math.max(...deps(t).map(d=>L(by[d]))):0;T.forEach(L);
   const max=Math.max(0,...Object.values(lv)),X={};let cols=0;
   for(let k=0;k<=max;k++){let last=-1;T.filter(t=>lv[t.id]===k).map(t=>[t,k?deps(t).reduce((a,d)=>a+X[d],0)/deps(t).length:0]).sort((a,b)=>a[1]-b[1]).forEach(([t,w])=>{X[t.id]=k?Math.max(last+1,w):last+1;last=X[t.id]});cols=Math.max(cols,last+1)}
-  const W=D.clientWidth-pad-42,cw=Math.min(244,Math.max(128,W/cols)),nw=cw-18,nh=128,gap=66,y=k=>k*(nh+gap),w=cw*cols,cx=t=>X[t.id]*cw+cw/2;
+  const W=D.clientWidth-pad-42,cw=Math.min(244,Math.max(128,W/cols)),nw=cw-18,nh=142,gap=66,y=k=>k*(nh+gap),w=cw*cols,cx=t=>X[t.id]*cw+cw/2;
   const wire=(x1,y1,x2,y2)=>{const m=y2-30,r=Math.min(14,Math.abs(x2-x1)/2),q=x2>x1?1:-1;return`<path d="M${x1} ${y1}V${r?`${m-r}Q${x1} ${m} ${x1+q*r} ${m}H${x2-q*r}Q${x2} ${m} ${x2} ${m+r}V`:''}${y2-5}"/><path d="M${x2-4} ${y2-9}l4 4l4-4"/>`};
   const E=T.flatMap(t=>deps(t).map(d=>wire(cx(by[d]),y(lv[d])+nh,cx(t),y(lv[t.id])))).join(''),dn='<div class="dn" aria-hidden="true"></div>',many=R.length>cap;
   const tree=[],walk=t=>{if(tree.includes(t)||deps(t).some(d=>!tree.includes(by[d])))return;tree.push(t);T.filter(x=>x.deps.includes(t.id)).forEach(walk)};T.forEach(walk);
@@ -418,7 +422,7 @@ const clamp=()=>document.querySelectorAll('.askb .cl').forEach(e=>{const big=e.s
 function side(t,p){
   const tabs=[['log','Progress'],['req','Requirements'],['diff','Diff'],['ses','Session']];
   let h=`<div class="hd"><div><small>${t.id}, <span class="s-${t.st}">${LAB[t.st]}</span></small><h1>${esc(t.title)}</h1><code class="br">feature/${t.id}</code></div><button class="x" id="shut" data-a="shut" aria-label="Close detail">×</button></div>`;
-  h+=waits(t,p)+ctl(t,p)+asks(t,p);
+  h+=waits(t,p)+ctl(t,p)+asks(t,p)+after(t,p);
   h+=`<div class="tabs" role="tablist">${tabs.map(([k,x])=>`<button role="tab" id="t-${k}" data-a="tab" data-v="${k}" aria-selected="${S.tab===k}">${x}</button>`).join('')}</div>`;
   put($('sh'),h);clamp();
   const g=atGate(t),q=t.st==='ask'&&t.step===0;$('sc').hidden=t.step<0||t.st==='done'||t.st==='plan';$('sc').className=S.dm?.id===t.id?'spec':'';
@@ -524,8 +528,8 @@ for(const[i,f]of[['msg','comp'],['dm','sc']])$(i).onkeydown=e=>{if(e.key==='Ente
 setInterval(()=>{if(S.tab==='ses'&&S.sel&&S.view==='work'&&!held&&tk(S.sel)?.st==='run')side(tk(S.sel),pj())},250);
 const wake=()=>Object.values(S.P).forEach(p=>p.T.forEach(auto));
 $('reset').onclick=()=>{Object.values(timer).forEach(clearTimeout);S=start();$('msg').value='';wake();draw()};
-const boot=d=>{if(d?.v===17&&d.S){S=d.S;$('msg').value=d.m||''}wake();draw()};
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({v:17,S,m:$('msg').value}));
+const boot=d=>{if(d?.v===18&&d.S){S=d.S;$('msg').value=d.m||''}wake();draw()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({v:18,S,m:$('msg').value}));
 hot?.ready?hot.ready(boot):boot(hot?.data);
 const ro=new ResizeObserver(()=>{if(S.view==='work'){mid(pj());clamp()}});ro.observe($('run'));
 }
