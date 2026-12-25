@@ -112,19 +112,19 @@ i celá factory, stejný ticket nejde spustit dvakrát, po změně větve
 předchůdce se závislý ticket přeskládá a jeho kontroly se zopakují a factory po vypnutí i pádu
 naváže z uloženého stavu
 
-### BL-23 — Claudemon: panel factory, diagram a detail ticketu
+### BL-23 — Claudemon: factory, dotazy, log a detail ticketu
 **Oblast:** UX · plugins/claude-monitor
 
 Při více ticketech naráz není z terminálu vidět, co běží, co čeká a na čem. Stránka Práce
-z prototypu: vlevo stálý panel se stavem factory, záznamem událostí a dotazy, vedle něj
-Ready, rám factory s ovládáním a prací uvnitř jako diagram závislostí nebo board, hotové v seznamu a detail ticketu
+z prototypu: nahoře pole pro nový ticket a otevřené dotazy, pod nimi Ready a rám factory
+s ovládáním a prací uvnitř jako diagram závislostí, board nebo log, hotové v seznamu a detail ticketu
 s ovládáním, odpověďmi, zprávou agentovi a vstupem do jeho session. Vychází z vyhodnoceného prototypu (BL-12) a závisí na BL-17 a BL-18.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
 
 **Pozor:** stránka do databáze nezapisuje, jen předává pevnou sadu akcí programu factory; kontrola
 původu a revize je povinná; rozhraní je anglicky
 **Hotovo když:** stránka ukazuje živý stav dvou běžících ticketů a detail s přepisem session, ticket
-jde z panelu přidat, spustit, zodpovědět, schválit i zahodit, factory jde pozastavit, vypnout
+jde ze stránky přidat, spustit, zodpovědět, schválit i zahodit, factory jde pozastavit, vypnout
 i vyprázdnit, na mobilu se nic neposouvá do strany, cizí stránka
 akci nevyvolá, staré okno neschválí novou revizi, animace běží jen u ticketu, který opravdu pracuje,
 a při stovkách hotových ticketů zůstane diagram i board čitelný
