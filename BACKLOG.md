@@ -21,8 +21,8 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P01.
 
 Stav běhu žije jen v konverzaci. Po pádu session se nedá navázat a factory ani GUI nemají
 co číst. Patří sem SQLite mimo git, revize, výsledky a CLI jako jediný zapisovatel. Závisí na
-BL-13. Před návrhem schématu krátký pokus: jak program bez LLM spustí ticket na pozadí
-v jiném worktree, dozví se o jeho dotazu a předá mu odpověď i zprávu, a jak se to počítá do předplatného.
+BL-13. Pokus s programem bez LLM vyšel (`docs/experiments/README.md`). Do stavu z něj patří ID
+session, dotaz s možnostmi a zámek ticketu.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P02.
 
 **Pozor:** stav zapisuje nástroj, ne agent; claude-monitor databázi jen čte

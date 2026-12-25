@@ -501,7 +501,7 @@ function ses(t){
   let h=L.map(({i,n,a})=>{const you=STEPS[i][1]==='you'||a.me;return head(i,n)+(a.me?'':lines(t,i,n).map(row).join(''))+(a.o||OUT(t,i,n)).split('\n').map(x=>row([you?'y':a.v?'s':'b',x])).join('')+(a.got||[]).map(x=>row(['y',x])).join('')}).join('');
   const i=t.step,n=(t.h[i]||[]).length;
   if(t.st==='run'||t.st==='pause'||t.st==='ask'&&i===0){const l=lines(t,i,n),k=t.st==='ask'?l.length:Math.min(l.length,1+Math.floor((Date.now()-(t.t0||0))/span(t)*l.length));if(l.length)h+=head(i,n)+l.slice(0,t.st==='pause'?1:k).map(row).join('')}
-  h+=(t.ms||[]).map(x=>row(['y',x])+row(['o','delivered when '+STEPS[i][0]+' finishes'])).join('');
+  h+=(t.ms||[]).map(x=>row(['y',x])+row(['o','waiting for the current command to finish'])).join('');
   h+=t.st==='run'?'<p class="cur-line"></p>':t.st==='pause'?'<p class="you">Paused</p>':t.st==='ask'?`<p class="you">${esc(i===0?ASK[t.id][0]:i===3?'Approve the plan?':i===12?'Approve commit and push?':t.why||'Needs you')}</p><p class="res">waiting for your answer</p>`:'';
   return`<div class="ses" aria-label="Session transcript, read-only" role="log" aria-live="off">${h}</div>`;
 }
