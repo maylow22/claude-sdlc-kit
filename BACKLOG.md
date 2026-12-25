@@ -103,8 +103,9 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P07.
 **Pozor:** závislý ticket vychází z nesloučené větve předchůdce; nástroj si pamatuje výchozí
 commit, při změně nebo sloučení předchůdce ticket přeskládá a PR míří na větev předchůdce
 **Hotovo když:** z pěti ticketů s jednou závislostí běží čtyři souběžně, každý ve vlastní session
-a worktree, pátý se spustí sám po dokončení svého předchůdce, kruhová závislost se odmítne, za
-běhu jde ticket přidat i pozastavit, stejný ticket nejde spustit dvakrát, po změně větve
+a worktree, pátý se spustí sám po dokončení svého předchůdce, kruhová závislost se odmítne,
+přidaný ticket čeká v Ready na spuštění, za běhu jde ticket přidat i pozastavit, pozastavit jde
+i celá factory, stejný ticket nejde spustit dvakrát, po změně větve
 předchůdce se závislý ticket přeskládá a jeho kontroly se zopakují a orchestrátor po restartu
 naváže z uloženého stavu
 
@@ -112,14 +113,14 @@ naváže z uloženého stavu
 **Oblast:** UX · plugins/claude-monitor
 
 Při více ticketech naráz není z terminálu vidět, co běží, co čeká a na čem. Stránka Práce
-z prototypu: živý stav jako diagram závislostí nebo board, detail jednoho ticketu a seznam toho,
-co čeká na člověka. Stojí vedle terminálu s orchestrátorem a je jen pro čtení. Vychází z vyhodnoceného prototypu (BL-12) a závisí na BL-17.
+z prototypu: stav factory, Ready před ní, práce uvnitř jako diagram závislostí nebo board, hotové
+v seznamu, session orchestrátora ke čtení, detail jednoho ticketu a seznam toho, co čeká na člověka. Stojí vedle terminálu s orchestrátorem a je jen pro čtení. Vychází z vyhodnoceného prototypu (BL-12) a závisí na BL-17.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
 
 **Pozor:** stránka nic nezapisuje ani nespouští; všechno ovládání je v terminálu; rozhraní je
 anglicky
 **Hotovo když:** stránka ukazuje živý stav dvou běžících ticketů, detail ticketu s přepisem jeho
-session, celý čekající dotaz nahoře v detailu, animace běží jen u ticketu, který opravdu pracuje, a při stovkách hotových ticketů zůstane board čitelný
+session, celý čekající dotaz nahoře v detailu, animace běží jen u ticketu, který opravdu pracuje, a při stovkách hotových ticketů zůstane diagram i board čitelný
 
 ### BL-18 — Fronta dotazů z běžících ticketů
 **Oblast:** workflow · plugins/feature
