@@ -153,7 +153,7 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 - **Projekt má jednu obrazovku bez postranního panelu.** Shora: řádek „Needs you“ s počtem čekajících ticketů, přepínač Diagram a Log a vedle něj plus, které otevře dialog pro nový ticket, a pod ním rám factory. Ovládání factory (spustit, pozastavit, vypnout, vyprázdnit) je jako ikony v pravém rohu rámu a je vidět v obou pohledech. Vpravo se otevírá detail ticketu. Náležitosti jsou v dialogu nastavení projektu.
 - **Dotaz je přímo v kartičce ticketu** v diagramu, místo obecného stavu. Odpovídá se v detailu, který kartička otevře, protože tam jsou souvislosti. Řádek s počtem je vidět i v logu, otevře první čekající ticket a po odpovědi detail nabídne další. Připravené plány jdou schválit najednou.
 - **Log je záznam událostí s časem,** nejnovější nahoře: výsledky kroků, vrácení, dotazy a akce člověka, jeden řádek na událost. Celý přepis session je v detailu ticketu.
-- **Mobil má stejné uspořádání.** Místo kresleného diagramu jsou řádky, závislý ticket je odsazený pod tím, na který čeká, a detail se vysune zdola a zavře se tažením dolů, křížkem nebo klepnutím nad něj.
+- **Mobil má stejné uspořádání.** Místo kresleného diagramu jsou řádky, závislý ticket je odsazený pod tím, na který čeká, detail i dialog pro nový ticket se vysunou zdola a zavřou se tažením dolů, křížkem nebo klepnutím nad něj.
 
 **Pořadí určují závislosti, ne nastavení.** Člověk vyjmenuje tickety a řekne, co na čem závisí, například „udělej BL-1 až BL-5, BL-4 závisí na BL-3“. Závislost je náležitost ticketu. Co na nic nečeká, běží souběžně. Pět ticketů po sobě vznikne tak, že každý závisí na předchozím.
 

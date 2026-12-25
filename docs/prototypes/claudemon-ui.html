@@ -77,7 +77,7 @@ select{font-size:16px;background:transparent;border:0;border-radius:10px;min-hei
 @keyframes gen{0%{transform:scaleX(0)}20%{transform:none}25%,45%{transform:translateY(-5px)}50%,70%{transform:translateY(-10px)}75%,95%{transform:translateY(-15px)}100%{transform:translateY(-21px)}}
 .nd{container-type:inline-size}@container(max-width:135px){.ret .w{display:none}.gen{width:18px}}.nd .id>:first-child{margin-inline-end:auto}.stt{display:flex;justify-content:space-between;gap:4px;min-width:0}.nd .ret{flex:none;color:var(--bad)}
 .s-ask{color:var(--attink)!important}.s-done{color:var(--ok)!important}
-#grab,#veil{display:none}#side{border-inline-start:1px solid var(--line);background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;min-height:0}#sh{padding:24px 26px 0}#sb{padding:20px 26px 24px;overflow-y:auto}
+.grab,#veil{display:none}#side{border-inline-start:1px solid var(--line);background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;min-height:0}#sh{padding:24px 26px 0}#sb{padding:20px 26px 24px;overflow-y:auto}
 .hd{display:flex;justify-content:space-between;align-items:start;gap:8px}.x{width:44px;height:44px;flex:none;text-align:center;border-radius:8px;font-size:20px;color:var(--dim);margin:-8px -8px 0 0}.x:hover{background:var(--soft)}
 .sec{margin-top:18px}
 .tabs{display:flex;gap:22px;margin:22px 0 0;border-bottom:1px solid var(--line)}.tabs button{padding:8px 0;color:var(--dim);min-height:44px;margin-bottom:-1px;border-bottom:1px solid transparent}.tabs [aria-selected=true]{color:var(--fg);border-color:var(--fg)}
@@ -115,10 +115,11 @@ footer{border-top:1px solid var(--line);padding:4px 28px;display:flex;gap:14px;a
 @media(max-width:700px){#set,#list{padding:22px 20px}.rdy{grid-template-columns:minmax(0,1fr)}header{padding-inline:12px;gap:6px}.brand{font-size:0;gap:0}#top small{display:none}#top{padding-block:14px 4px;flex-direction:column;align-items:stretch}#top .seg{flex:1}#top .seg button{flex:1;text-align:center}.tb{flex:1}
 /* a sheet from below: a strip of the page stays visible above it, so it is clear what closing returns to */
 #veil:not([hidden]){display:block;position:fixed;inset:0;z-index:4;background:#0009;animation:veil .2s}#side{overflow-y:auto;overscroll-behavior:contain;inset:28px 0 0;width:100%;border:0;border-top:1px solid var(--line);border-radius:20px 20px 0 0;box-shadow:0 -12px 40px #0006;grid-template-rows:auto auto 1fr auto;animation:sheet .24s cubic-bezier(.2,.8,.2,1)}html.sheet{overflow:hidden}
-#grab{display:grid;place-content:center;position:sticky;top:0;z-index:2;width:100%;height:30px;min-height:0;padding:0;background:var(--bg);touch-action:none;cursor:grab}#grab::before{content:"";width:40px;height:4px;border-radius:4px;background:var(--wire)}
+#nt{inset:28px 0 0;width:100%;max-width:none;height:auto;max-height:none;margin:0;border:0;border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:0 18px 18px;overscroll-behavior:contain;--shade:1}#nt[open]{animation:sheet .24s cubic-bezier(.2,.8,.2,1)}#nt::backdrop{background:#0009;opacity:var(--shade)}#nt.ease::backdrop{transition:opacity .2s}#nt .x{margin-top:-6px}
+.grab{display:grid;place-content:center;position:sticky;top:0;z-index:2;width:100%;height:30px;min-height:0;padding:0;background:var(--bg);touch-action:none;cursor:grab}.grab::before{content:"";width:40px;height:4px;border-radius:4px;background:var(--wire)}
 #sb{overflow:visible}#sh{padding:4px 18px 0}#sb{padding:18px}#sc{position:sticky;bottom:0;background:var(--bg);padding:10px 14px}.hd .x{position:sticky;top:8px}.page{padding:20px 16px}}
 @keyframes sheet{from{transform:translateY(100%)}}@keyframes veil{from{opacity:0}}
-@media(prefers-reduced-motion:reduce){#side,#veil{animation:none!important;transition:none!important}.gen i{animation:none}.gen i:nth-child(2){transform:translateY(-5px)}.gen i:nth-child(3){transform:translateY(-10px)}.gen i:nth-child(4){transform:translateY(-15px)}.cur-line::after{animation:none}}
+@media(prefers-reduced-motion:reduce){#side,#veil,#nt{animation:none!important;transition:none!important}.gen i{animation:none}.gen i:nth-child(2){transform:translateY(-5px)}.gen i:nth-child(3){transform:translateY(-10px)}.gen i:nth-child(4){transform:translateY(-15px)}.cur-line::after{animation:none}}
 </style>
 </head>
 <body>
@@ -126,10 +127,10 @@ footer{border-top:1px solid var(--line);padding:4px 28px;display:flex;gap:14px;a
 <main id="work">
 <section id="run" aria-label="Work in progress"><div id="need"></div><div id="top"></div><div id="dia"></div></section>
 <div id="veil" data-a="shut" hidden></div>
-<aside id="side" aria-label="Ticket detail"><button type="button" id="grab" data-a="shut" aria-label="Close detail"></button><div id="sh"></div><div id="sb"></div><form id="sc"><div id="dh"></div><div class="box"><textarea id="dm" rows="1"></textarea><button class="btn">Send</button></div></form></aside>
+<aside id="side" aria-label="Ticket detail"><button type="button" id="grab" class="grab" data-a="shut" aria-label="Close detail"></button><div id="sh"></div><div id="sb"></div><form id="sc"><div id="dh"></div><div class="box"><textarea id="dm" rows="1"></textarea><button class="btn">Send</button></div></form></aside>
 </main>
 <main id="page" class="page" hidden><div id="plist"></div></main>
-<dialog id="nt" aria-labelledby="nth"><form id="comp"><div class="hd"><h1 id="nth">New ticket</h1><button type="button" class="x" data-a="plus" aria-label="Close">×</button></div><textarea id="msg" rows="4" aria-label="New ticket, passed to /feature:start as it is"></textarea><small>Start runs it right away. Add only puts it in Ready.</small><div class="row"><button type="button" class="btn" id="addb" data-a="add">Add</button><button class="btn pri" id="send">Start</button></div></form></dialog>
+<dialog id="nt" aria-labelledby="nth"><button type="button" id="ngrab" class="grab" data-a="plus" aria-label="Close new ticket"></button><form id="comp"><div class="hd"><h1 id="nth">New ticket</h1><button type="button" class="x" data-a="plus" aria-label="Close">×</button></div><textarea id="msg" rows="4" aria-label="New ticket, passed to /feature:start as it is"></textarea><small>Start runs it right away. Add only puts it in Ready.</small><div class="row"><button type="button" class="btn" id="addb" data-a="add">Add</button><button class="btn pri" id="send">Start</button></div></form></dialog>
 <dialog id="cf" aria-label="Confirm"></dialog>
 <dialog id="set" aria-label="Project settings"></dialog>
 <dialog id="list" aria-label="Ticket list"><div id="lhead"></div><input id="lq" type="search" placeholder="Search finished tickets" aria-label="Search"><div id="lrows"></div><div id="lfoot"></div></dialog>
@@ -290,7 +291,7 @@ function act(a,v){
   if(a==='nx'){const w=waiting(p).map(m=>m.id),n=w[(w.indexOf(S.sel)+1)%w.length];if(n===S.sel)return document.querySelector('.askb')?.scrollIntoView({block:'nearest'});a='sel';v=n}
   if(S.sel&&['opt','ok','more','later'].includes(a))S.nx=S.sel;
   if(a==='sel'){$('side').scrollTop=0;S.list=S.nx=null;S.sel=S.sel===v&&S.view==='work'?null:v;S.view='work';S.step=S.full=S.dm=null;S.part='all';$('dm').value=''}
-  if(a==='shut'){if(phone.matches&&S.sel&&!sliding)return slide();S.sel=null}
+  if(a==='shut'){if(phone.matches&&S.sel&&!sliding)return slide($('side'));S.sel=null}
   if(a==='full')S.full=S.full===v?null:v;
   if(a==='tab'){S.tab=v;S.step=null}
   if(a==='step')S.tab='log';
@@ -312,7 +313,7 @@ function act(a,v){
   if(a==='empty')S.cf={all:1,ids:inside(p).map(t=>t.id)};
   if(a==='cfno')S.cf=null;
   if(a==='cfok'){const c=S.cf;S.cf=null;say(p,{me:1,t:c.all?'Empty the factory.':'Throw away '+c.ids[0]+'.'});discard(p,c.ids)}
-  if(a==='plus')S.nt=!S.nt; // closing keeps what was typed
+  if(a==='plus'&&!sliding)S.nt=!S.nt; // closing keeps what was typed
   if(a==='add'){const v=$('msg').value.trim();if(!v)return $('msg').focus();$('msg').value='';S.nt=false;newTicket(v,false)}
   if(a==='wait'){const t=tk(S.sel);if(v)addDep(t,v);if(t.st==='dep'&&tk(v)?.st==='plan')say(p,`${t.id} now waits for ${v}, which is not started yet.`)}
   if(a==='nowait'){const t=tk(S.sel);t.deps=t.deps.filter(d=>d!==v);launch(p)}
@@ -348,10 +349,10 @@ function draw(){
   $('work').hidden=!in1;$('page').hidden=in1;
   if(!in1){projects();if(f)$(f)?.focus();return}
   settings(p,ready);if(S.set&&!$('set').open)$('set').showModal();if(!S.set&&$('set').open)$('set').close();
-  const t=S.sel&&tk(S.sel);$('work').className=t?'det'+(S.tab==='diff'||S.tab==='ses'?' wide':''):'';$('side').hidden=$('veil').hidden=!t;document.documentElement.classList.toggle('sheet',!!t&&phone.matches);
+  const t=S.sel&&tk(S.sel);$('work').className=t?'det'+(S.tab==='diff'||S.tab==='ses'?' wide':''):'';$('side').hidden=$('veil').hidden=!t;document.documentElement.classList.toggle('sheet',(!!t||!!S.nt)&&phone.matches);
   const live=waiting(p),g=live.filter(m=>m.card==='gate').length,small=tiny.matches;
   put($('need'),live.length?`<div class="wait"><button type="button" id="nx" data-a="nx" title="Open the next ticket that needs you">Needs you: ${live.length}${chev('r')}</button>${g>1?btn('okall','','Approve plans ('+g+')'):''}</div>`:'');
-  $('msg').placeholder=p.pre+'-12, or describe the work';if(S.nt&&!$('nt').open){$('nt').showModal();$('msg').focus()}if(!S.nt&&$('nt').open)$('nt').close();
+  $('msg').placeholder=p.pre+'-12, or describe the work';if(S.nt&&!$('nt').open){$('nt').showModal();$('msg').focus()}if(!S.nt&&$('nt').open&&!sliding)phone.matches?slide($('nt')):$('nt').close();
   const cf=$('cf'),k=S.cf;if(k){const T=k.ids.map(tk),cost=T.reduce((a,t)=>a+sum(t)[1],0),one=T.length<2,w=p.T.filter(t=>!k.ids.includes(t.id)&&['plan','dep'].includes(t.st)&&t.deps.some(d=>k.ids.includes(d)));
     put(cf,`<h1>${k.all?`Empty the factory? ${cnt(T.length,'ticket')} will be thrown away`:`Throw away ${k.ids[0]}?`}</h1>${k.all?`<p>${list(k.ids)}</p>`:`<p>${esc(T[0].title)}</p>`}<ul>${T.every(t=>t.step<0)?'<li>It has not started, so no work is lost.</li>':`<li>Whatever is running stops now.</li><li>${one?'Its worktree, branch and session are':'Their worktrees, branches and sessions are'} deleted, uncommitted work included.</li>`}${cost?`<li>${usd(cost)} of work is lost.</li>`:''}${w.length?`<li>${list(w.map(t=>t.id))} ${w.length>1?'go':'goes'} back to Ready.</li>`:''}${k.all?'<li>Tickets in Ready and finished ones stay.</li>':''}</ul><p>This cannot be undone.</p><div class="row">${btn('cfno','','Keep')}${btn('cfok','',k.all?'Empty the factory':'Throw away','bad')}</div>`)}
   if(k&&!cf.open){cf.showModal();$('b-cfno-').focus()}if(!k&&cf.open)cf.close();
@@ -513,29 +514,36 @@ $('list').addEventListener('click',e=>{if(e.target===$('list')){const b=$('list'
 
 $('lq').oninput=()=>{S.list.q=$('lq').value.trim();lists(pj());$('lrows').scrollTop=0};
 $('nt').addEventListener('close',()=>{if(S.nt){S.nt=false;draw()}});
-$('nt').addEventListener('click',e=>{if(e.target===$('nt')){const b=$('nt').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('nt').close()}});
+$('nt').addEventListener('click',e=>{if(e.target===$('nt')){const b=$('nt').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)act('plus')}});
+$('nt').addEventListener('cancel',e=>{if(phone.matches){e.preventDefault();if(!sliding)act('plus')}});
 $('cf').addEventListener('close',()=>{if(S.cf){S.cf=null;draw()}});
 tiny.onchange=phone.onchange=()=>draw();
 // the sheet follows the finger from the handle anywhere, from the content only once that is scrolled to its top
 let sliding=false,pull=null,moved=false;
-const shift=(y,ease)=>{const e=$('side'),v=$('veil');e.style.transition=ease?'transform .2s ease-out':'none';v.style.transition=ease?'opacity .2s':'none';e.style.transform=y?`translateY(${y}px)`:'';v.style.opacity=y?Math.max(0,1-y/e.offsetHeight):''};
-function slide(){sliding=true;shift($('side').offsetHeight,1);setTimeout(()=>{const i=S.sel;act('shut');sliding=false;shift(0);$('n-'+i)?.focus({preventScroll:true})},200)}
-const grab=(x,y,t)=>{moved=false;pull=phone.matches&&!sliding?{x,y,at:Date.now(),t,on:false}:null};
+const veil=e=>e.id==='nt'?null:$('veil'); // the dialog dims the page through its own backdrop
+function shift(e,y,ease){const v=veil(e),o=y?Math.max(0,1-y/e.offsetHeight):'';e.style.transition=ease?'transform .2s ease-out':'none';e.style.transform=y?`translateY(${y}px)`:'';
+  if(v){v.style.transition=ease?'opacity .2s':'none';v.style.opacity=o}else{e.classList.toggle('ease',!!ease);e.style.setProperty('--shade',o===''?1:o)}}
+function slide(e){sliding=true;shift(e,e.offsetHeight,1);setTimeout(()=>{
+  if(e.id==='nt'){S.nt=false;e.close();draw();$('plus')?.focus({preventScroll:true})}else{const i=S.sel;act('shut');$('n-'+i)?.focus({preventScroll:true})}
+  sliding=false;shift(e,0)},200)}
 function drag(x,y){ // true = the sheet took the gesture
   if(!pull)return false;const dy=y-pull.y;
   if(!pull.on){if(Math.abs(dy)<4&&Math.abs(x-pull.x)<4)return false;
-    let e=pull.t,top=true;if(e.id!=='grab')for(;e&&e!==document.body;e=e.parentElement)if(e.scrollTop>0)top=false;
+    let e=pull.t,top=true;if(!e.classList.contains('grab'))for(;e&&e!==document.body;e=e.parentElement)if(e.scrollTop>0)top=false;
     if(!top||dy<=Math.abs(x-pull.x)||pull.t.closest('textarea,.plot')){pull=null;return false}
     pull.on=moved=true}
-  const n=Date.now();pull.v=(dy-(pull.dy||0))/Math.max(1,n-(pull.last||pull.at));pull.last=n;shift(Math.max(0,dy));pull.dy=dy;return true}
-function drop(){const g=pull;pull=null;if(!g?.on)return;g.dy>120||g.dy>30&&g.v>.3&&Date.now()-g.last<80?slide():shift(0,1)}
-$('side').addEventListener('touchstart',e=>e.touches.length===1?grab(e.touches[0].clientX,e.touches[0].clientY,e.target):pull=null,{passive:true});
-$('side').addEventListener('touchmove',e=>{if(drag(e.touches[0].clientX,e.touches[0].clientY)&&e.cancelable)e.preventDefault()},{passive:false});
-$('side').addEventListener('touchend',drop);$('side').addEventListener('touchcancel',()=>{if(pull?.on)shift(0,1);pull=null});
-$('grab').addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){grab(e.clientX,e.clientY,e.target);$('grab').setPointerCapture(e.pointerId)}});
-$('grab').addEventListener('pointermove',e=>{if(e.pointerType==='mouse')drag(e.clientX,e.clientY)});
-$('grab').addEventListener('pointerup',e=>{if(e.pointerType==='mouse')drop()});
-$('grab').addEventListener('click',e=>{if(moved){moved=false;e.stopPropagation()}});
+  const n=Date.now();pull.v=(dy-(pull.dy||0))/Math.max(1,n-(pull.last||pull.at));pull.last=n;shift(pull.el,Math.max(0,dy));pull.dy=dy;return true}
+function drop(){const g=pull;pull=null;if(!g?.on)return;g.dy>120||g.dy>30&&g.v>.3&&Date.now()-g.last<80?slide(g.el):shift(g.el,0,1)}
+for(const el of[$('side'),$('nt')]){
+  const h=el.querySelector('.grab'),grab=(x,y,t)=>{moved=false;pull=phone.matches&&!sliding?{el,x,y,at:Date.now(),t,on:false}:null};
+  el.addEventListener('touchstart',e=>e.touches.length===1?grab(e.touches[0].clientX,e.touches[0].clientY,e.target):pull=null,{passive:true});
+  el.addEventListener('touchmove',e=>{if(drag(e.touches[0].clientX,e.touches[0].clientY)&&e.cancelable)e.preventDefault()},{passive:false});
+  el.addEventListener('touchend',drop);el.addEventListener('touchcancel',()=>{if(pull?.on)shift(el,0,1);pull=null});
+  h.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){grab(e.clientX,e.clientY,e.target);h.setPointerCapture(e.pointerId)}});
+  h.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')drag(e.clientX,e.clientY)});
+  h.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')drop()});
+  h.addEventListener('click',e=>{if(moved){moved=false;e.stopPropagation()}});
+}
 $('set').addEventListener('close',()=>{if(S.set){S.set=false;draw()}});
 $('set').addEventListener('click',e=>{if(e.target===$('set')){const b=$('set').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('set').close()}});
 for(const e of['pointermove','pointerdown','pointerleave'])$('side').addEventListener(e,hover);
