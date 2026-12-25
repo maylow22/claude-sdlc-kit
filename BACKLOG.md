@@ -116,7 +116,8 @@ z prototypu: živý stav jako diagram závislostí nebo board, detail jednoho ti
 co čeká na člověka. Stojí vedle terminálu s orchestrátorem a je jen pro čtení. Vychází z vyhodnoceného prototypu (BL-12) a závisí na BL-17.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
 
-**Pozor:** stránka nic nezapisuje ani nespouští; všechno ovládání je v terminálu
+**Pozor:** stránka nic nezapisuje ani nespouští; všechno ovládání je v terminálu; rozhraní je
+anglicky
 **Hotovo když:** stránka ukazuje živý stav dvou běžících ticketů, detail ticketu s přepisem jeho
 session a čekající dotazy, animace běží jen u ticketu, který opravdu pracuje, a při stovkách hotových ticketů zůstane board čitelný
 
@@ -149,7 +150,7 @@ Bez něj jsou důkazy vidět jen v terminálu. Vychází z vyhodnoceného protot
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P05.
 
 **Hotovo když:** GUI zobrazí požadavky i u jediného FR, počty za FR i AC, původní a poslední
-výsledek, konkrétní důvod blokace, diff a u každého kroku pokusy, výstup a cenu
+výsledek, konkrétní důvod blokace, diff, u každého kroku pokusy, výstup a cenu a spotřebu tokenů v čase
 
 ### BL-21 — Claudemon: akce z detailu ticketu
 **Oblast:** UX · plugins/claude-monitor
