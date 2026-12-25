@@ -106,7 +106,8 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P07.
 commit, při změně nebo sloučení předchůdce ticket přeskládá a PR míří na větev předchůdce
 **Hotovo když:** z pěti ticketů s jednou závislostí běží čtyři souběžně, každý ve vlastní session
 a worktree, pátý se spustí sám po dokončení svého předchůdce, kruhová závislost se odmítne,
-přidaný ticket čeká v Ready na spuštění, za běhu jde ticket přidat i pozastavit, pozastavit jde
+přidaný ticket čeká v Ready na spuštění, zahozený ticket ani vyprázdněná factory po sobě
+nenechají proces, worktree ani místní větev, za běhu jde ticket přidat i pozastavit, pozastavit jde
 i celá factory, stejný ticket nejde spustit dvakrát, po změně větve
 předchůdce se závislý ticket přeskládá a jeho kontroly se zopakují a factory po vypnutí i pádu
 naváže z uloženého stavu
@@ -123,7 +124,8 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
 **Pozor:** stránka do databáze nezapisuje, jen předává pevnou sadu akcí programu factory; kontrola
 původu a revize je povinná; rozhraní je anglicky
 **Hotovo když:** stránka ukazuje živý stav dvou běžících ticketů a detail s přepisem session, ticket
-jde z panelu přidat, spustit, zodpovědět i schválit, factory jde pozastavit a vypnout, cizí stránka
+jde z panelu přidat, spustit, zodpovědět, schválit i zahodit, factory jde pozastavit, vypnout
+i vyprázdnit, na mobilu se nic neposouvá do strany, cizí stránka
 akci nevyvolá, staré okno neschválí novou revizi, animace běží jen u ticketu, který opravdu pracuje,
 a při stovkách hotových ticketů zůstane diagram i board čitelný
 

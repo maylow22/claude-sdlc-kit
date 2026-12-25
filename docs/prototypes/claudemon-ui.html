@@ -28,9 +28,18 @@ select{font-size:16px;background:transparent;border:0;border-radius:10px;min-hei
 
 /* always in view, never behind a tab */
 #term{grid-column:1;grid-row:1/4;border-inline-end:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;min-height:0}
-#thead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px 20px;min-height:65px;border-bottom:1px solid var(--line)}#thead .fst{font-size:15px;font-weight:550;margin-inline-end:auto}.ibs{display:flex;gap:2px}.ib{width:40px;height:40px;display:grid;place-content:center;border-radius:10px;color:var(--fg)}.ib:hover:not(:disabled){background:var(--soft)}.ib:disabled{color:var(--wire);cursor:default}.ib svg{width:20px;height:20px}.ib+.sp,.sp{width:1px;align-self:stretch;margin:10px 6px;background:var(--line)}.fac>.fh{padding-inline-end:122px}.fh .ibs{position:absolute;top:-8px;right:-10px}.own{align-items:center}
+#thead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px 20px;min-height:65px;border-bottom:1px solid var(--line)}#thead .fst{font-size:15px;font-weight:550;margin-inline-end:auto}.ibs{display:flex;gap:2px}.ib{width:40px;height:40px;display:grid;place-content:center;border-radius:10px;color:var(--fg)}.ib:hover:not(:disabled){background:var(--soft)}.ib:disabled{color:var(--wire);cursor:default}.ib svg{width:20px;height:20px}.ib+.sp,.sp{width:1px;align-self:stretch;margin:10px 6px;background:var(--line)}.fac>.fh{padding-inline-end:166px}.fh .ibs{position:absolute;top:-8px;right:-10px}.own{align-items:center}
 #sc{border-top:1px solid var(--line);padding:12px 20px 14px}#sc .box{display:flex;gap:6px;align-items:end;border:1px solid var(--line);border-radius:12px;padding:4px}#sc .box:focus-within{border-color:var(--wire)}#sc.spec .box{border-color:var(--att)}#dm{flex:1;border:0;background:none;resize:none;padding:8px 10px;font-size:16px;line-height:1.4;height:40px;outline:0}#sc .btn{font-size:14px;min-height:40px;padding:6px 14px}
 .wait>*{white-space:nowrap}.wait .btn{font-size:14px;padding:6px 12px}
+.log{display:grid;gap:9px}#lg,#qa{font-size:14px;min-height:36px;justify-self:start;align-self:start}
+#comp .box{flex-wrap:wrap}#msg{flex:1 1 100%;height:62px;padding-bottom:2px}#comp .box>div{display:flex;gap:6px;margin-inline-start:auto}#comp .btn{font-size:14px;min-height:40px;padding:6px 16px}
+.btn.bad{background:var(--bad);color:var(--onhot)}.btn.bad:hover{opacity:.88}#cf{width:min(460px,calc(100vw - 32px));border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--fg);padding:24px 26px;box-shadow:0 30px 90px #0006}#cf::backdrop{background:#0008}#cf p{margin-top:10px}#cf ul{margin:12px 0;padding-inline-start:20px}#cf .row{justify-content:flex-end}
+.dps{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.dps select{font-size:16px;font-weight:400;color:var(--dim);min-height:40px;max-width:200px;margin-inline-start:-8px}.rm{width:32px;height:32px;text-align:center;color:var(--dim)}
+.fill{grid-column:2/4;display:flex;gap:8px;margin-top:8px}.fill input{flex:1;font:inherit;font-size:16px;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:44px}
+.rq h2 small{font-weight:400;align-self:center}
+/* on a phone the drawing becomes rows, a dependent ticket sits indented under the one it waits for */
+.rows .nd{position:relative;width:100%;min-height:0;margin:0;padding:11px 14px 12px;border-radius:12px;grid-template:"id st" auto "ti ti" auto "ba ba" auto/1fr auto;gap:2px 10px}.rows .nd .id{grid-area:id;justify-content:start;gap:10px}.rows .nd b{grid-area:ti;-webkit-line-clamp:2}.rows .nd .stt{grid-area:st;gap:8px}.rows .bar{grid-area:ba}.rows .gen{width:26px}.rw{display:grid;gap:8px}.rows .kid{width:auto}.kid::before{content:"";position:absolute;left:-11px;top:-9px;width:10px;height:32px;border:solid var(--wire);border-width:0 0 1px 1px;border-radius:0 0 0 8px}.rows .fac{padding:14px 12px 14px}.rows .rq>div{grid-template-columns:minmax(0,1fr);gap:8px}
+.rows .kan{grid-template-columns:minmax(0,1fr)!important;gap:16px}.rows .kan .nd{margin-bottom:8px;min-height:0;height:auto}#dia.rows .kan{min-height:0;height:auto;align-content:start}.rows .kan section:not(.fac):not(:has(.nd)){display:none}.rows .kan>section:not(.fac){padding-top:0}
 .fold{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 14px 0 20px;border:1px solid color-mix(in srgb,var(--att) 38%,transparent);background:var(--attbg);border-radius:12px;font-size:14px;margin-top:-1px}.fold b{white-space:nowrap}.fold span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fold .ch{margin-inline-start:auto;flex:none;color:var(--dim);transform:rotate(90deg)}.fold:hover{border-color:var(--att)}
 .ev1{display:grid;grid-template-columns:42px minmax(0,1fr);gap:0 8px;font-size:14px;line-height:1.5}.ev1 time{color:var(--dim);font-size:13px;line-height:21px;font-variant-numeric:tabular-nums}.ev1 p{overflow-wrap:anywhere}.ev1.lo p{color:var(--dim);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.ev1 .id{padding:0;font-weight:550;color:var(--fg)}.ev1 .id:hover{text-decoration:underline;text-underline-offset:4px}.ev1.bad p{color:var(--bad)}
 .btn:disabled,.id:disabled{opacity:.45;cursor:default}.own{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.own .btn{font-size:14px;padding:6px 14px}
@@ -47,7 +56,7 @@ select{font-size:16px;background:transparent;border:0;border-radius:10px;min-hei
 .link{padding:0;text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--wire);text-underline-offset:4px;font-weight:550}
 #comp{padding:8px 14px 16px}
 #comp .box{display:flex;gap:6px;align-items:end;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:5px;background:var(--bg)}
-#comp .box:focus-within{border-color:var(--wire)}#comp.spec .box{border-color:var(--att)}
+#comp .box:focus-within{border-color:var(--wire)}
 #msg{flex:1;border:0;background:none;resize:none;padding:10px;font-size:16px;line-height:1.4;height:68px;outline:0}#msg{font-family:inherit}
 .pick{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.pick button{border:1px solid var(--line);padding:7px 14px;border-radius:10px;min-height:44px}.pick [aria-pressed=true]{background:var(--fg);color:var(--bg)}.pick button:disabled{opacity:.45;cursor:default}
 #run{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
@@ -106,8 +115,8 @@ details{margin-top:5px}summary{cursor:pointer;list-style:none;padding:6px 0;disp
 .meter{height:2px;border-radius:9px;background:var(--soft);overflow:hidden;margin:20px 0 26px}.meter i{display:block;height:100%;background:var(--ok)}
 footer{border-top:1px solid var(--line);padding:4px 28px;display:flex;gap:14px;align-items:center;justify-content:space-between}footer .btn{flex:none;background:none;color:var(--dim);font-size:13px;padding-inline:0}footer .btn:hover{color:var(--fg)}
 @media(max-width:1240px){#work.det,#work.det.wide{grid-template-columns:minmax(0,1fr)}#side{position:fixed;inset:0 0 0 auto;width:min(460px,100%);z-index:5;box-shadow:-12px 0 40px #0006}}
-@media(max-width:900px){html,body{height:auto}body{min-height:100%;grid-template-columns:minmax(0,1fr);grid-template-rows:auto}body>:not(#term,dialog),#term{grid-column:1;grid-row:auto}#term{border:0;border-bottom:1px solid var(--line);height:min(56vh,520px)}header{order:-2}#term{order:-1}}
-@media(max-width:700px){#top,#dia{padding-inline:18px}#set,#list{padding:22px 20px}.rdy{grid-template-columns:minmax(0,1fr)}header{padding-inline:12px}.page{padding:20px 16px}}
+@media(max-width:900px){html,body{height:auto}body{min-height:100%;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;align-content:start}body>:not(#term,dialog),#term{grid-column:1;grid-row:auto}header{order:-2;flex-wrap:nowrap}#term{order:-1;border:0;grid-template-rows:auto;padding-bottom:4px}#thead{display:none}.fold .ch{transform:none}#top{flex-wrap:nowrap;align-items:center}#top .seg{flex:none;flex-wrap:nowrap}#top .seg button{padding-inline:11px}#comp{order:-1;padding:12px 18px 0}#comp .box{flex-wrap:nowrap}#msg{flex:1 1 0;height:42px;padding:10px 8px}#comp .btn{padding-inline:12px}#chat{overflow:visible;padding:12px 18px 4px;gap:8px}#chat>:first-child{margin-top:0}#chat .log,#lg{order:2}#chat .wait{margin-top:0}.log{max-height:46vh;overflow-y:auto}#lg{margin-top:-6px}#dia{overflow-x:auto}}
+@media(max-width:700px){#top,#dia{padding-inline:18px}#set,#list{padding:22px 20px}.rdy{grid-template-columns:minmax(0,1fr)}header{padding-inline:12px;gap:6px}.brand{font-size:0;gap:0}#top{padding-block:12px 4px}#top h1{display:none}#side{display:block;overflow-y:auto;inset:0;width:100%}#sb{overflow:visible}#sh{padding:18px 18px 0}#sb{padding:18px}#sc{position:sticky;bottom:0;background:var(--bg);padding:10px 14px}.hd .x{position:sticky;top:8px}.page{padding:20px 16px}}
 @media(prefers-reduced-motion:reduce){.gen i{animation:none}.gen i:nth-child(2){transform:translateY(-5px)}.gen i:nth-child(3){transform:translateY(-10px)}.gen i:nth-child(4){transform:translateY(-15px)}.cur-line::after{animation:none}}
 </style>
 </head>
@@ -118,10 +127,11 @@ footer{border-top:1px solid var(--line);padding:4px 28px;display:flex;gap:14px;a
 <aside id="side" aria-label="Ticket detail"><div id="sh"></div><div id="sb"></div><form id="sc"><div id="dh"></div><div class="box"><textarea id="dm" rows="1"></textarea><button class="btn">Send</button></div></form></aside>
 </main>
 <main id="page" class="page" hidden><div id="plist"></div></main>
+<dialog id="cf" aria-label="Confirm"></dialog>
 <dialog id="set" aria-label="Project settings"></dialog>
 <dialog id="list" aria-label="Ticket list"><div id="lhead"></div><input id="lq" type="search" placeholder="Search finished tickets" aria-label="Search"><div id="lrows"></div><div id="lfoot"></div></dialog>
 <section id="term" aria-label="Factory control panel"><div id="thead"></div><div id="chat" role="log" aria-label="Events and open questions"></div>
-<form id="comp"><div id="hint"></div><div class="box"><textarea id="msg" aria-label="Add work or give a command"></textarea><button class="btn pri" id="send">Send</button></div></form></section>
+<form id="comp"><div class="box"><textarea id="msg" rows="1" aria-label="New ticket, passed to /feature:start as it is"></textarea><div><button type="button" class="btn" id="addb" data-a="add" title="Put it in Ready and start it later">Add</button><button class="btn pri" id="send" title="Put it in the factory and start right away">Start</button></div></div></form></section>
 <footer><small>Prototype with sample data. No agent is running.</small><button class="btn" id="reset">Restart demo</button></footer>
 <script>
 {
@@ -149,7 +159,7 @@ const mk=(id,title,o={})=>({id,title,st:'bl',deps:[],skip:[],step:-1,h:{},q:[],r
 const ran=(...a)=>Object.fromEntries(a.map(i=>[i,[{v:1}]])),all=[...Array(14).keys()];
 const AREA=['the cart','search','product detail','checkout','the customer account','stock','returns','the newsletter','categories','shipping','payments'],WORK=['Speed up loading in','Fix sorting in','Add validation to','Add an export to','Unify copy in','Fix the mobile layout of','Add a filter to'];
 const many=(c,from,st)=>Array.from({length:c},(_,i)=>mk('ES-'+(from+i),WORK[i%7]+' '+AREA[i%11],st==='done'?{st,step:14,at:i+1,h:ran(...all)}:{}));
-const start=()=>({view:'work',mid:'dia',nw:null,pr:'invoicing',sel:null,tab:'log',step:null,part:'all',mode:null,open:[],P:{
+const start=()=>({view:'work',mid:'dia',nw:null,pr:'invoicing',sel:null,tab:'log',step:null,part:'all',open:[],P:{
 invoicing:{dir:'~/projects/invoicing',pre:'BL',n:8,T:[
  mk('BL-1','Export invoices to CSV for a period',{st:'plan',skip:[6],fr:[{id:'FR-01',t:'Period',ac:[ac('AC-01','The first and last day are included','API test','invoices from Oct 1 and 31','','RED'),ac('AC-02','Invoices outside the range are absent','API test','IDs 101, 102, 103','IDs 101, 102, 103, 117','RED')]},{id:'FR-02',t:'Permissions',ac:[ac('AC-03','No permission gives 403 and no data','Integration test','403, empty body','','PASS')]},{id:'FR-03',t:'Format',ac:[ac('AC-04','CSV keeps accents and a comma in a name','Parser test','“Dvořák, Ltd.”','','RED')]}]}),
  mk('BL-2','Export permissions',{st:'plan'}),
@@ -231,12 +241,16 @@ function auto(t){if(t.st==='run'&&(own(t).hold||own(t).off)){t.st='pause';t.fp=1
 const close=(p,id)=>p.O.forEach(m=>{if(m.id===id&&m.card)m.off=1});
 function approve(t,quiet){const p=own(t);close(p,t.id);if(!quiet)say(p,{me:1,t:(t.step===3?'Approved the plan of ':'Approved commit and push of ')+t.id+'.'});(t.h[t.step]??=[]).push({s:seq(t),v:1});t.st='run';next(t);auto(t)}
 function addDep(t,d){const seen=new Set,up=x=>{if(x===t.id)return true;if(seen.has(x))return false;seen.add(x);return tk(x)?.deps.some(up)};if(d===t.id||up(d))return false;if(!t.deps.includes(d))t.deps.push(d);return true}
-// what was just added, so the panel confirms it
-function plan(p,ids=[]){const g=ids.map(i=>p.T.find(t=>t.id===i)).filter(t=>t?.st==='plan');if(g.length)say(p,`${list(g.map(t=>t.id))} ${g.length>1?'are':'is'} ready. ${g.length>1?'They wait':'It waits'} for you to start ${g.length>1?'them':'it'}.`)}
-function take(p,ids){ // adding never starts anything, that is a separate step
-  ids.map(tk).filter(t=>t?.st==='bl').forEach(t=>t.st='plan');
+// throwing away is final, unlike stop: worktree, branch and session go, whatever waited loses its base
+function discard(p,ids){
+  p.lost=ids.reduce((a,i)=>a+sum(tk(i))[1],p.lost||0); // the work is gone, the money is not
+  const did=ids.some(i=>tk(i).step>=0),nb=list(ids);
+  ids.map(i=>p.T.find(t=>t.id===i)).filter(t=>t&&t.st!=='done').forEach(t=>{clearTimeout(timer[t.id]);close(p,t.id);
+    t.fr.forEach(f=>f.ac.forEach(a=>a.now=a.before=a.got=''));p.T[p.T.indexOf(t)]=mk(t.id,t.title,{fr:t.fr,skip:t.skip,deps:t.deps})});
+  const w=p.T.filter(t=>['plan','dep'].includes(t.st)&&t.deps.some(d=>ids.includes(d)));w.forEach(t=>{t.deps=t.deps.filter(d=>!ids.includes(d));t.st='plan'});
+  if(ids.includes(S.sel))S.sel=null;
+  say(p,`${nb} ${ids.length>1?'were':'was'} thrown away${did?` with ${ids.length>1?'their worktrees, branches and sessions':'its worktree, branch and session'}`:''}.${w.length?` ${list(w.map(t=>t.id))} went back to Ready without that dependency.`:''}`);
 }
-function ask(p){const m=p.R.findIndex(x=>!x[2]);S.mode=m>=0?{k:'setup'}:null;say(p,m<0?'The project setup is complete. You can hand over work.':NEED[m][0]+': '+NEED[m][1])}
 function answer(t,v){const p=own(t);close(p,t.id);t.ans=v;say(p,{me:1,t:t.id+': '+v});say(p,`Recorded in the decisions of ${t.id}, the agent carries on.`);t.st='run';auto(t)}
 function giveBack(t,to,v){const p=own(t),f=t.step;close(p,t.id);say(p,{me:1,t:`${t.id} back to ${STEPS[to][0]}: ${v}`});(t.h[f]??=[]).push({s:seq(t),me:1,v:0,o:v,to});t.rounds=0;t.rd={};back(t,f,to,v);if(to<6)acs(t).forEach(a=>{a.now='';if(to<4)a.before=''});auto(t)}
 const dto=t=>S.dm?.id===t.id?S.dm.to:t.step===3?1:5,targets=t=>t.step===3?[0,1]:[1,5,9].filter(i=>!t.skip.includes(i)),atGate=t=>t.st==='ask'&&(t.step===3||t.step===12);
@@ -248,56 +262,27 @@ function tell(t,v){
   (t.ms??=[]).push(v);say(p,{me:1,t:t.id+': '+v});
   if(t.st==='ask'){close(p,t.id);back(t,t.step,5,t.why);auto(t)}
 }
-function send(v){
-  const p=pj(),m=S.mode,cmd=v.match(/^\s*\/factory:(\w+)\s*/);
-  if(m?.k==='ret'){S.mode=null;return giveBack(tk(m.id),m.to,v)}
-  if(m?.k==='ans'){S.mode=null;return answer(tk(m.id),v)}
-  say(p,{me:1,t:v});
-  const flag=/\s*--start\b/i.test(v);
-  if(cmd&&!['add','start','pause','resume'].includes(cmd[1]))return say(p,'The factory knows /factory:add, start, pause and resume.');
-  v=v.replace(/\s*--start\b/i,'').replace(/\s+(?:in)?to\s+(?:the\s+)?factory\b/i,'');if(cmd)v=v.replace(/^\s*\/factory:/,'');
-  if(m?.k==='setup'){const i=p.R.findIndex(x=>!x[2]);p.R[i]=[p.R[i][0],v,1];return ask(p)}
-  const hot=flag||/^\s*(start|run)\b/i.test(v)||/\b(now|right away|immediately)\b/i.test(v),I='\\b((?!(?:UTF|ISO|SHA|AC|FR)-)[A-Z][A-Z0-9]+-\\d+)',id=x=>x.toUpperCase();let txt=v,ids=[],bad=[],dep=0;
-  for(const x of v.matchAll(/\b([A-Z][A-Z0-9]+)-(\d+)\s*(?:to|through|–)\s*(?:\1-)?(\d+)/gi))if(x[3]-x[2]<50)for(let i=+x[2];i<=+x[3];i++)ids.push(id(x[1]+'-'+i));
-  for(const x of v.matchAll(new RegExp(I,'gi')))ids.push(id(x[1]));
-  ids=[...new Set(ids)];
-  const isDep=[...v.matchAll(new RegExp(I+'\\s+(?:is\\s+)?(?:depend\\S*\\s+on|waits?\\s+for|follows|blocked\\s+by|after)\\s+'+I,'gi'))],verb=/\b(do|take|build|implement|add|plan|queue|start|run)\b/i.test(v)&&!/\?\s*$/.test(v);
-  const miss=ids.filter(x=>!tk(x));
-  if(miss.length&&(verb||isDep.length)){miss.forEach(k=>p.T.push(mk(k,'Task loaded by its key')));say(p,`Loaded ${list(miss)}.`)}
-  else if(miss.length)return say(p,`${list(miss)} is not here yet. Type “do ${miss[0]}” and I will load it.`);
-  if(!ids.length&&/\b(my|mine|assigned)\b/i.test(v)&&/unfinished|open|task|ticket/i.test(v))return say(p,'I am a plain program and cannot pick from your tracker. Ask Claude in your terminal, it adds the tickets here with /factory:add.');
-  const all0=x=>new RegExp(`^\\s*(${x})(\\s+(work|all|it|them|everything|now|the|factory))*\\s*[.!]?\\s*$`,'i').test(v);
-  if(all0('pause|stop'))return power(p,'hold');
-  if(all0('resume|continue')||p.hold&&all0('start|go|run')&&!p.T.some(t=>t.st==='plan'))return power(p,'run');
-  if(all0('start|go|run'))return p.T.some(t=>t.st==='plan')?begin(p):say(p,'Nothing is ready to start. Add a ticket first.');
-  const one=ids.length===1&&tk(ids[0]);
-  if(one?.st==='run'&&/^\s*(pause|stop)/i.test(v)){clearTimeout(timer[one.id]);one.st='pause';return say(p,`${one.id} is paused, its unfinished work stays in the worktree.`)}
-  if(one?.st==='pause'&&p.hold)return say(p,'The whole factory is paused. Resume it with /factory:resume.');
-  if(one?.st==='pause'&&/^\s*(resume|continue|start)/i.test(v)){one.st='run';auto(one);return say(p,`${one.id} resumes with ${STEPS[one.step][0]}.`)}
-  if(/^\s*approv/i.test(v)||ids.length&&/^\S+\s+approv/i.test(v)){
-    const w=p.T.filter(t=>t.st==='ask'&&(t.step===3||t.step===12)&&(ids.length?ids.includes(t.id):t.step===3));
-    say(p,w.length?`Approved: ${w.map(t=>t.id+(t.step===3?' plan':' commit and push')).join(', ')}.`:'Nothing like that is waiting for approval.');return w.forEach(t=>approve(t,1))}
-  const x0=ids.length===1&&!isDep.length&&tk(ids[0]),what=x0&&v.replace(new RegExp(I,'gi'),'').replace(/^[\s:,–-]+|\s+$/g,'');
-  if(x0&&!['bl','plan','dep'].includes(x0.st)&&what.length>9&&!/\?\s*$/.test(v)&&!/^\S+:\d+\s*$/.test(what)){close(p,'zm-'+x0.id);S.fold='chg'+x0.id;return say(p,{card:'chg',id:'zm-'+x0.id,tid:x0.id,what})}
-  if(ids.length&&(verb||isDep.length)){
-    take(p,ids);
-    for(const x of isDep){const t=tk(id(x[1])),d=id(x[2]);if(!t||!tk(d))continue;if(!['plan','dep'].includes(t.st))bad.push(`${t.id} is already running, its dependencies are fixed.`);else if(!addDep(t,d))bad.push(`${t.id} cannot wait for ${d}, they would wait for each other.`);else dep++}
-    bad.forEach(b=>say(p,b));const late=p.T.filter(t=>t.st==='dep'&&ids.includes(t.id)&&open(p,t).some(d=>tk(d).st==='plan'));late.forEach(t=>say(p,`${t.id} now waits for ${list(open(p,t))}, which is not started yet.`));if(!hot)plan(p,ids);
-    const add=ids.filter(i=>tk(i).st==='plan');if(hot&&add.length)return begin(p,add);if(!add.length&&!late.length&&!bad.length)say(p,dep?'The dependency is in the diagram.':list(ids)+(ids.every(i=>tk(i).st==='done')?' is already done.':' is already in the factory.'));return}
-  if(ids.length)return say(p,`Passed on to the agent of ${ids[0]}. If it changes the approved scope, a new version of the plan will come back to you.`);
-  if(cmd)v=v.replace(/^add\s*/,'').replace(/^["“']|["”']$/g,'');if(!v.trim())return say(p,'Add what? Write a key or describe the work.');const t=fresh(p,v);say(p,`Created ${t.id}. It ${hot?'starts now':'is ready and waits for you to start it'}.`);if(hot)begin(p,[t.id]);
+// one string in, one ticket out: the text goes to /feature:start word for word and nothing here interprets it
+function newTicket(v,now){
+  const p=pj(),ks=/^\s*[A-Z][A-Z0-9]+-\d+([\s,]+[A-Z][A-Z0-9]+-\d+)*\s*$/i.test(v)?[...new Set(v.toUpperCase().match(/[A-Z][A-Z0-9]+-\d+/g))]:[null],got=[];
+  for(const k of ks){let t=k&&tk(k);
+    if(t&&t.st!=='bl'){if(t.st==='plan'&&now)got.push(t);else say(p,`${k} is already ${t.st==='done'?'done':t.st==='plan'?'in Ready':'in the factory'}.`);continue}
+    if(!t)p.T.push(t=mk(k||p.pre+'-'+p.n++,k?'Task loaded by its key':v.length>70?v.slice(0,67)+'…':v));
+    t.src=k||v;t.st='plan';got.push(t)}
+  got.forEach(t=>t.deps=t.deps.filter(d=>!['bl',undefined].includes(tk(d)?.st))); // nobody would ever finish those
+  if(!got.length)return;const i=got.map(t=>t.id);
+  say(p,{me:1,t:`New ${i.length>1?'tickets':'ticket'} ${list(i)}${ks[0]?'':': '+v}`});
+  if(now)begin(p,[...new Set(got.flatMap(t=>[...need(t),t.id]))]);else say(p,`${list(i)} ${i.length>1?'are':'is'} in Ready, not started.`);
 }
-function fresh(p,v){const t=mk(p.pre+'-'+p.n++,v.length>70?v.slice(0,67)+'…':v);p.T.push(t);take(p,[t.id]);return t}
-function begin(p,ids){ // no ids = everything that is ready
-  const g=p.T.filter(t=>t.st==='plan'&&(!ids||ids.includes(t.id))),all=new Set(g),up=t=>t.deps.map(tk).filter(d=>d?.st==='plan'&&!all.has(d)).forEach(d=>{all.add(d);up(d)});
-  p.O=p.O.filter(m=>m.card!=='both');[...g].forEach(up);const miss=[...all].filter(t=>!g.includes(t)).map(t=>t.id);
-  if(miss.length)return say(p,{card:'both',ids:g.map(t=>t.id),miss}); // else it would wait forever
+function begin(p,ids){ // no ids = everything that is ready; the ids always include what they depend on
+  const g=p.T.filter(t=>t.st==='plan'&&(!ids||ids.includes(t.id)));
   g.forEach(t=>t.st='dep');const s=launch(p),w=g.filter(t=>t.st==='dep');
   say(p,p.hold?`${list(g.map(t=>t.id))} went into the factory. It is paused, so nothing starts until you resume it.`:(s.length?`Started ${list(s)}.`:'')+w.map(t=>` ${t.id} is in the factory and waits for ${list(open(p,t))}.`).join(''))}
-function act(a,v,side){
+function act(a,v){
   const p=pj();
   if(a==='view')S.view=v;
   if(a==='gear')S.set=!S.set;
+  if(a==='save'){const i=p.R.findIndex(x=>!x[2]),v=$('sv').value.trim();if(!v)return $('sv').focus();p.R[i]=[p.R[i][0],v,1]}
   if(a==='mid')S.mid=v;
   if(a==='list')S.list=v?{q:''}:null;
   if(a==='sel'){S.list=null;S.fold=pj().O.filter(m=>m.card&&!m.off&&(m.tid||m.id)===v).map(key)[0]||S.fold;S.sel=S.sel===v&&S.view==='work'?null:v;S.view='work';S.step=S.full=S.dm=null;S.part='all';$('dm').value=''}
@@ -309,48 +294,46 @@ function act(a,v,side){
   if(a==='step'){const was=S.step;S.step=v===''?null:+v;draw();return $(v===''?'o-'+was:'bk')?.focus()}
   if(a==='jump'){S.tab='ses';S.step=null;draw();return[...document.querySelectorAll('.ses [data-i="'+v+'"]')].at(-1)?.scrollIntoView({block:'start'})}
   if(a==='part')S.part=v;
-  if(a==='chg'||a==='chgnew'){const m=p.O.findLast(m=>m.id===v&&!m.off),t=tk(m.tid);close(p,v);
-    if(a==='chg'&&t.st!=='done'){close(p,t.id);t.fr.push({id:'FR-0'+(t.fr.length+1),t:'Added while running',ac:[ac('AC-0'+(acs(t).length+1),m.what,'The agent will propose it','as in the task')]});acs(t).forEach(x=>x.now=x.before='');t.rounds=0;t.rd={};back(t,t.step,0,'Changed task: '+m.what);auto(t);say(p,`${t.id} goes back to Requirements. The finished code stays, and you will approve the new version of the plan.`)}
-    else{const n=fresh(p,m.what);if(t.st!=='done')n.deps=[t.id];say(p,`Created ${n.id}${t.st!=='done'?`, it follows ${t.id}`:''}. It waits for you to start it.`)}}
   if(a==='go'){const i=v?v.split('|'):null;say(p,{me:1,t:i?'Start '+list(i)+'.':'Start everything that is ready.'});begin(p,i)}
   if(a==='pow'){say(p,{me:1,t:{run:p.off?'Turn on.':'Resume.',hold:'Pause.',off:'Turn off.'}[v]});power(p,v)}
   if(a==='pse'){const t=tk(v);clearTimeout(timer[v]);t.st='pause';say(p,{me:1,t:'Pause '+v+'.'})}
-  if(a==='stp'){const t=tk(v),w=p.T.filter(x=>x.st==='dep'&&x.deps.includes(v));clearTimeout(timer[v]);close(p,v);close(p,'zm-'+v);t.st='plan';t.fp=0;say(p,{me:1,t:'Stop '+v+'.'});say(p,`${v} is back in Ready, its unfinished work stays in the worktree.${w.length?` ${list(w.map(x=>x.id))} ${w.length>1?'wait':'waits'} for it.`:''}`)}
+  if(a==='stp'){const t=tk(v),w=p.T.filter(x=>x.st==='dep'&&x.deps.includes(v));clearTimeout(timer[v]);close(p,v);t.st='plan';t.fp=0;say(p,{me:1,t:'Stop '+v+'.'});say(p,`${v} is back in Ready, its unfinished work stays in the worktree.${w.length?` ${list(w.map(x=>x.id))} ${w.length>1?'wait':'waits'} for it.`:''}`)}
   if(a==='res'){const t=tk(v);t.st='run';t.fp=0;auto(t);say(p,{me:1,t:'Resume '+v+'.'})}
   if(a==='cp'||a==='opn'){navigator.clipboard?.writeText(cmd(tk(v),p)).catch(()=>{});S.cp=a+v;setTimeout(()=>{S.cp=null;draw()},1800)}
-  if(a==='both'){const m=p.O.findLast(m=>m.card==='both');say(p,{me:1,t:'Start '+list([...m.miss,...m.ids])+'.'});begin(p,[...m.ids,...m.miss])}
-  if(a==='nob')p.O=p.O.filter(m=>m.card!=='both');
   if(a==='rall')S.rall=!S.rall;
   if(a==='ok')approve(tk(v));
   if(a==='okall'){const g=p.T.filter(t=>t.st==='ask'&&t.step===3);say(p,{me:1,t:`Approved the plans of ${list(g.map(t=>t.id))}.`});g.forEach(t=>approve(t,1))}
   if(a==='opt'){const[i,o]=v.split('|');answer(tk(i),ASK[i][2][o])}
-  if((a==='ans'||a==='ret')&&side){if(a==='ret')S.dm={id:v,to:tk(v).step===3?1:5};draw();return $('dm').focus()}
+  if(a==='ans'||a==='ret'){S.sel=v;S.view='work';S.step=null;S.dm=a==='ret'?{id:v,to:tk(v).step===3?1:5}:null;draw();return $('dm').focus()}
+  if(a==='del')S.cf={ids:[v]};
+  if(a==='empty')S.cf={all:1,ids:inside(p).map(t=>t.id)};
+  if(a==='cfno')S.cf=null;
+  if(a==='cfok'){const c=S.cf;S.cf=null;say(p,{me:1,t:c.all?'Empty the factory.':'Throw away '+c.ids[0]+'.'});discard(p,c.ids)}
+  if(a==='log')S.log=!S.log;
+  if(a==='qa')S.qa=!S.qa;
+  if(a==='add'){const v=$('msg').value.trim();if(!v)return $('msg').focus();$('msg').value='';newTicket(v,false)}
+  if(a==='wait'){const t=tk(S.sel);if(v)addDep(t,v);if(t.st==='dep'&&tk(v)?.st==='plan')say(p,`${t.id} now waits for ${v}, which is not started yet.`)}
+  if(a==='nowait'){const t=tk(S.sel);t.deps=t.deps.filter(d=>d!==v);launch(p)}
   if(a==='dto')S.dm.to=+v;
   if(a==='dno')S.dm=null;
-  if(a==='ans'||a==='ret'){S.mode={k:a,id:v,to:tk(v).step===3?1:5};$('msg').focus()}
-  if(a==='to')S.mode.to=+v;
-  if(a==='nomode')S.mode=null;
   if(a==='more'){const t=tk(v);close(p,v);say(p,{me:1,t:v+': one more round.'});back(t,t.step,5,t.why);auto(t)}
   if(a==='later'){const t=tk(v);close(p,v);say(p,{me:1,t:v+': defer the finding.'});t.loop=null;t.st='run';next(t);auto(t)}
-  if(a==='line'){$('msg').value=v+' ';$('msg').focus()}
-  if(a==='setup'){S.set=false;ask(p);draw();$('msg').focus()}
-  if(a==='proj'){S.sel=S.mode=null;S.view='work';S.pr=v}
-  draw(['go','pow','pse','stp','res','both','nob','ok','okall','opt','more','later','setup','chg','chgnew'].includes(a));
+  if(a==='proj'){S.sel=null;S.view='work';S.pr=v}
+  draw(['go','pow','pse','stp','res','ok','okall','opt','more','later','add','cfok'].includes(a));
   if(a==='sel'&&S.sel)$('n-'+v)?.scrollIntoView({block:'nearest',inline:'nearest'});
 }
-const ICO={play:'<path d="M7 4.5v11l9-5.5z"/>',pause:'<path d="M7 5v10M13 5v10"/>',stop:'<rect x="5.500" y="5.500" width="9" height="9" rx="1.500"/>',term:'<rect x="2.500" y="4" width="15" height="12" rx="2"/><path d="m6 8 2.500 2L6 12M10.500 12.500H14"/>',copy:'<rect x="7" y="7" width="9.500" height="9.500" rx="2"/><path d="M13 7V5.500a2 2 0 0 0-2-2H5.500a2 2 0 0 0-2 2V11a2 2 0 0 0 2 2H7"/>',ok:'<path d="m5 10.500 3.500 3.500L15 6.500"/>'};
+const ICO={bin:'<path d="M4 6h12M8 6V4h4v2M5.500 6l.8 10h7.400l.8-10M8.500 9v4.500M11.500 9v4.500"/>',play:'<path d="M7 4.5v11l9-5.5z"/>',pause:'<path d="M7 5v10M13 5v10"/>',stop:'<rect x="5.500" y="5.500" width="9" height="9" rx="1.500"/>',term:'<rect x="2.500" y="4" width="15" height="12" rx="2"/><path d="m6 8 2.500 2L6 12M10.500 12.500H14"/>',copy:'<rect x="7" y="7" width="9.500" height="9.500" rx="2"/><path d="M13 7V5.500a2 2 0 0 0-2-2H5.500a2 2 0 0 0-2 2V11a2 2 0 0 0 2 2H7"/>',ok:'<path d="m5 10.500 3.500 3.500L15 6.500"/>'};
 const ib=(a,v,i,x,dis)=>`<button type="button" class="ib" id="i-${a}-${v}" data-a="${a}" data-v="${v}" title="${esc(x)}" aria-label="${esc(x)}" ${dis?'disabled':''}><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[i]}</svg></button>`;
 const btn=(a,v,x,c='')=>`<button type="button" class="btn ${c}" id="b-${a}-${esc(v).replace(/[^\w-]/g,'_')}" data-a="${a}" data-v="${esc(v)}">${esc(x)}</button>`;
 const lk=id=>`<button type="button" class="link" data-a="sel" data-v="${id}">${id}</button>`;
 // one question is open at a time, otherwise they would push the events out of sight
+const tiny=matchMedia('(max-width:900px)');
 const key=m=>m.card+(m.tid||m.id);
-const fold=(m,p)=>{const i=m.tid||m.id;return`<button type="button" class="fold" id="f-${key(m)}" data-a="fold" data-v="${key(m)}" aria-expanded="false"><b>${i}</b><span>${esc(m.card==='q'?ASK[i][0]:m.card==='gate'?'Approve the plan?':m.card==='fin'?'Approve commit and push?':m.card==='lim'?'Returned a third time':'Where should the change go?')}</span>${chev('r')}</button>`};
+const fold=(m,p)=>{const i=m.tid||m.id;return`<button type="button" class="fold" id="f-${key(m)}" data-a="${tiny.matches?'sel':'fold'}" data-v="${tiny.matches?i:key(m)}" aria-expanded="false"><b>${i}</b><span>${esc(m.card==='q'?ASK[i][0]:m.card==='gate'?'Approve the plan?':m.card==='fin'?'Approve commit and push?':'Returned a third time')}</span>${chev('r')}</button>`};
 // resuming by name attaches to the session if it is running and reopens it if not
 const cmd=(t,p)=>`cd ${p.dir}/.worktrees/${t.id} && claude --resume ${t.id}`;
-const evt=(m,p)=>{const d=new Date(m.at||Date.now()),z=x=>String(x).padStart(2,'0');return`<div class="m ev1 ${m.me?'me':''} ${m.lo?'lo':''} ${m.bad?'bad':''}"><time>${z(d.getHours())}:${z(d.getMinutes())}</time><p>${m.me?'You: ':''}${esc(m.t).replace(/\b([A-Z]{2,}-\d+)/g,i=>p.T.some(t=>t.id===i)?`<button type="button" class="id" data-a="sel" data-v="${i}">${i.replace('-','\u2011')}</button>`:i)}</p></div>`};
+const evt=(m,p)=>{const d=new Date(m.at||Date.now()),z=x=>String(x).padStart(2,'0');return`<div class="m ev1 ${m.me?'me':''} ${m.lo?'lo':''} ${m.bad?'bad':''}"><time>${z(d.getHours())}:${z(d.getMinutes())}</time><p>${m.me?'You: ':''}${esc(m.t).replace(/\b([A-Z]{2,}-\d+)/g,i=>p.T.some(t=>t.id===i&&t.st!=='bl')?`<button type="button" class="id" data-a="sel" data-v="${i}">${i.replace('-','\u2011')}</button>`:i)}</p></div>`};
 function card(m,p){
-  if(m.card==='both')return`<div class="card plan"><h3>Start ${list(m.miss)} too?</h3><p>${list(m.ids)} ${m.ids.length>1?'depend':'depends'} on ${list(m.miss)}, which ${m.miss.length>1?'are':'is'} not started. Alone it would wait forever.</p><div class="row">${btn('both','','Start '+list([...m.miss,...m.ids]),'pri')}${btn('nob','','Not now')}</div></div>`;
-  if(m.card==='chg'){const t=p.T.find(x=>x.id===m.tid),d=t.st==='done';return`<div class="card"><h3>${lk(t.id)} ${d?'is already done':'is already running. Where should the change go?'}</h3><p>${esc(m.what)}</p><small>${d?'The change becomes a new ticket.':`Working it in sends ${t.id} back to Requirements. A new ticket waits until ${t.id} finishes.`}</small><div class="row">${d?'':btn('chg',m.id,'Work into '+t.id,'pri')}${btn('chgnew',m.id,'Create a new ticket',d?'pri':'')}</div></div>`}
   const t=p.T.find(x=>x.id===m.id),hd=x=>`<h3>${lk(t.id)} ${x}</h3>`;
   if(m.card==='q'){const[q,d,o]=ASK[t.id];return`<div class="card">${hd(esc(q))}<p>${esc(d)}</p><div class="row">${o.map((x,i)=>btn('opt',t.id+'|'+i,x,i?'':'pri')).join('')}${btn('ans',t.id,'Other')}</div></div>`}
   if(m.card==='gate')return`<div class="card">${hd('Approve the plan?')}<p>${esc(t.title)}</p><small>${cnt(t.fr.length,'requirement')}, ${cnt(acs(t).length,'scenario')}. ${t.skip.length?'Skips '+names(t.skip)+'.':'All checks will run.'}</small><div class="row">${btn('ok',t.id,'Approve','pri')}${btn('ret',t.id,'Send back')}</div></div>`;
@@ -368,12 +351,13 @@ function draw(){
   if(!in1){projects();if(f)$(f)?.focus();return}
   settings(p,ready);if(S.set&&!$('set').open)$('set').showModal();if(!S.set&&$('set').open)$('set').close();
   const t=S.sel&&tk(S.sel);$('work').className=t?'det'+(S.tab==='diff'||S.tab==='ses'?' wide':''):'';$('side').hidden=!t;
-  const live=p.O.filter(m=>m.card&&!m.off),g=live.filter(m=>m.card==='gate').length,shown=live.filter(m=>m.card!=='both'),need=shown.length,wide=shown.find(m=>key(m)===S.fold)||shown[0],c=$('chat'),end=c.scrollHeight-c.scrollTop-c.clientHeight<40||p.O.at(-1)?.me;
-  if(put(c,p.O.filter(m=>!m.card).slice(-200).map(m=>evt(m,p)).join('')+(need?`<div class="wait"><span>Needs you: ${need}</span>${g>1?btn('okall','','Approve plans ('+g+')'):''}</div>`:'')+live.map(m=>m===wide||m.card==='both'?card(m,p):fold(m,p)).join('')))if(end)c.scrollTop=c.scrollHeight;
+  const live=p.O.filter(m=>m.card&&!m.off),g=live.filter(m=>m.card==='gate').length,need=live.length,small=tiny.matches,wide=small?null:live.find(m=>key(m)===S.fold)||live[0],E=p.O.filter(m=>!m.card),c=$('chat'),end=c.scrollHeight-c.scrollTop-c.clientHeight<40||p.O.at(-1)?.me;
+  if(put(c,`<div class="log">${(small&&!S.log?E.slice(-1):E.slice(-200)).map(m=>evt(m,p)).join('')}</div>${small?`<button type="button" class="link" id="lg" data-a="log" aria-expanded="${!!S.log}">${S.log?'Hide the log':'Show the log'}</button>`:''}`+(need?`<div class="wait"><span>Needs you: ${need}</span>${g>1?btn('okall','','Approve plans ('+g+')'):''}</div>`:'')+(small&&!S.qa?live.slice(0,3):live).map(m=>m===wide?card(m,p):fold(m,p)).join('')+(small&&need>3?`<button type="button" class="link" id="qa" data-a="qa">${S.qa?'Show less':'Show all '+need}</button>`:''))){if(end)c.scrollTop=c.scrollHeight;const l=c.querySelector('.log');if(small&&S.log)l.scrollTop=l.scrollHeight}
   put($('thead'),`<span class="fst ${fac(p)[0]}">${fac(p)[1]}</span>`);
-  const m=S.mode;$('comp').className=m?'spec':'';
-  put($('hint'),!m||m.k==='setup'?'':`<div class="pick">${m.k==='ans'?`Your own answer for ${m.id}`:`Send ${m.id} back to ${(tk(m.id).step===3?[0,1]:[1,5,9].filter(i=>!tk(m.id).skip.includes(i))).map(i=>`<button type="button" id="to-${i}" data-a="to" data-v="${i}" aria-pressed="${m.to===i}">${STEPS[i][0]}</button>`).join('')}`}<button type="button" id="nomode" data-a="nomode">Cancel</button></div>`);
-  $('msg').placeholder=m?.k==='ret'?'What should change?':m?'Your answer':p.off?'The factory is off':'Add '+p.pre+'-12, or describe the work';
+  $('msg').placeholder=p.off?'The factory is off':small?'New ticket':'New ticket: '+p.pre+'-12, or describe the work';
+  const cf=$('cf'),k=S.cf;if(k){const T=k.ids.map(tk),cost=T.reduce((a,t)=>a+sum(t)[1],0),one=T.length<2,w=p.T.filter(t=>!k.ids.includes(t.id)&&['plan','dep'].includes(t.st)&&t.deps.some(d=>k.ids.includes(d)));
+    put(cf,`<h1>${k.all?`Empty the factory? ${cnt(T.length,'ticket')} will be thrown away`:`Throw away ${k.ids[0]}?`}</h1>${k.all?`<p>${list(k.ids)}</p>`:`<p>${esc(T[0].title)}</p>`}<ul>${T.every(t=>t.step<0)?'<li>It has not started, so no work is lost.</li>':`<li>Whatever is running stops now.</li><li>${one?'Its worktree, branch and session are':'Their worktrees, branches and sessions are'} deleted, uncommitted work included.</li>`}${cost?`<li>${usd(cost)} of work is lost.</li>`:''}${w.length?`<li>${list(w.map(t=>t.id))} ${w.length>1?'go':'goes'} back to Ready.</li>`:''}${k.all?'<li>Tickets in Ready and finished ones stay.</li>':''}</ul><p>This cannot be undone.</p><div class="row">${btn('cfno','','Keep')}${btn('cfok','',k.all?'Empty the factory':'Throw away','bad')}</div>`)}
+  if(k&&!cf.open){cf.showModal();$('b-cfno-').focus()}if(!k&&cf.open)cf.close();
   mid(p);lists(p);if(t)side(t,p);
   // an off program cannot take anything, so nothing but the switch may look pressable
   document.querySelectorAll('#term :is(.card,.wait,#comp) :is(button,textarea),#top [data-a=go],#dia [data-a=go],#side :is(.askb [data-ctl],.own [data-ctl],#dm,#sc .btn)').forEach(b=>b.disabled=!!p.off&&b.dataset.a!=='sel');
@@ -384,23 +368,26 @@ const GEN='<span class="gen" aria-hidden="true"><i></i><i></i><i></i><i></i></sp
 const node=(t,css)=>{const d=t.st==='done'?14:t.step<0?0:all.filter(i=>['ok','skip'].includes(state(t,i))).length;return`<button class="nd ${t.st} ${S.sel===t.id?'sel':''}" id="n-${t.id}" data-a="sel" data-v="${t.id}" aria-label="${t.id} ${esc(t.title)}, ${LAB[t.st]}, ${where(t)}${t.loop?(t.rounds?', round '+t.rounds:'')+', returned by '+STEPS[t.loop[0]][0]+': '+esc(t.why):''}" style="${css}"><span class="id"><span>${t.id}</span>${t.st==='done'?'<span class="s-done">✓</span>':''}${t.st==='run'?GEN:''}</span><b>${esc(t.title)}</b><span class="stt"><small class="s-${t.st}">${t.st==='ask'?'Needs you':where(t)}</small>${t.loop?`<small class="ret" title="${STEPS[t.loop[0]][0]} → ${STEPS[t.loop[1]][0]}: ${esc(t.why)}">↩${t.rounds?'<span class="w"> round </span>'+t.rounds:'<span class="w"> returned</span>'}</small>`:''}</span><span class="bar"><i style="width:${d/14*100}%"></i></span></button>`};
 function mid(p){
   const T=inside(p),R=p.T.filter(t=>t.st==='plan'),F=p.T.filter(t=>t.st==='done').sort((a,b)=>b.at-a.at),n=k=>T.filter(t=>t.st===k).length,D=$('dia'),st=fac(p),pad=parseFloat(getComputedStyle(D).paddingLeft)*2;
-  put($('top'),`<div><h1>Work</h1><small>${[[R.length,'ready'],[T.length,'in the factory'],[F.length,'done']].map(([c,x])=>c&&x==='done'?`<button class="link" id="dl" data-a="list" data-v="done">${c} done</button>`:c+' '+x).join(', ')}. ${usd(p.T.reduce((a,t)=>a+sum(t)[1],0))} so far</small></div><div class="seg" role="group" aria-label="View">${[['dia','Diagram'],['board','Board']].map(([k,x])=>`<button id="m-${k}" data-a="mid" data-v="${k}" aria-pressed="${S.mid===k}">${x}</button>`).join('')}</div>`);
-  const box=x=>`<section class="fac" aria-label="Software factory"><div class="fh" style="max-width:${D.clientWidth-pad-42}px;left:21px"><h2>Software factory</h2><span class="fst ${st[0]}">${st[1]}</span><small>${[['run','running'],['ask',n('ask')>1?'need you':'needs you'],['dep','waiting'],['pause','paused']].filter(([k])=>n(k)).map(([k,x])=>n(k)+' '+x).join(', ')}</small><div class="ibs" role="group" aria-label="Factory controls">${ib('pow','run','play',p.off?'Turn the factory on':'Resume the factory',!p.off&&!p.hold)}${ib('pow','hold','pause','Pause the factory',p.off||p.hold)}${ib('pow','off','stop','Turn the factory off',p.off)}</div></div>${x}</section>`;
+  put($('top'),`<div><h1>Work</h1><small>${[[R.length,'ready'],[T.length,'in the factory'],[F.length,'done']].map(([c,x])=>c&&x==='done'?`<button class="link" id="dl" data-a="list" data-v="done">${c} done</button>`:c+' '+x).join(', ')}. ${usd(p.T.reduce((a,t)=>a+sum(t)[1],p.lost||0))} so far</small></div><div class="seg" role="group" aria-label="View">${[['dia','Diagram'],['board','Board']].map(([k,x])=>`<button id="m-${k}" data-a="mid" data-v="${k}" aria-pressed="${S.mid===k}">${x}</button>`).join('')}</div>`);
+  const box=x=>`<section class="fac" aria-label="Software factory"><div class="fh" style="max-width:${D.clientWidth-pad-42}px;left:21px"><h2>Software factory</h2><span class="fst ${st[0]}">${st[1]}</span><small>${[['run','running'],['ask',n('ask')>1?'need you':'needs you'],['dep','waiting'],['pause','paused']].filter(([k])=>n(k)).map(([k,x])=>n(k)+' '+x).join(', ')}</small><div class="ibs" role="group" aria-label="Factory controls">${ib('pow','run','play',p.off?'Turn the factory on':'Resume the factory',!p.off&&!p.hold)}${ib('pow','hold','pause','Pause the factory',p.off||p.hold)}${ib('pow','off','stop','Turn the factory off',p.off)}${ib('empty','all','bin','Empty the factory and throw the work away',p.off||!T.length)}</div></div>${x}</section>`;
   const sa=R.length?btn('go','',R.length>1?'Start all':'Start '+R[0].id,'pri'):'';
+  D.classList.toggle('rows',tiny.matches);
   if(S.mid==='board'){
     const col=([x,k,l])=>`<section class="${k}"><h2>${x}<span>${l.length}</span></h2>${(k==='done'?l.slice(0,5):l).map(t=>node(t,'')).join('')||'<small>None</small>'}${k==='done'&&l.length>5?btn('list',k,'All '+l.length):''}${k==='plan'?sa:''}</section>`,
     C=[['Waiting','dep',T.filter(t=>t.st==='dep'||t.st==='pause')],['Running','run',T.filter(t=>t.st==='run')],['Needs you','ask',T.filter(t=>t.st==='ask')]],w=l=>l.length?[122,1]:[74,.5],g=l=>`minmax(${w(l)[0]}px,${w(l)[1]}fr)`,in3=C.map(c=>w(c[2]));
     return put(D,`<div class="kan" style="grid-template-columns:${g(R)} minmax(${in3.reduce((a,x)=>a+x[0],78)}px,${in3.reduce((a,x)=>a+x[1],0)}fr) ${g(F)}">${col(['Ready','plan',R])}${box(`<div class="kan" style="grid-template-columns:${C.map(c=>g(c[2])).join(' ')}">${C.map(col).join('')}</div>`)}${col(['Done','done',F])}</div>`);
   }
   // only unfinished work is drawn: a finished ticket leaves the factory and lives in the list behind the button
+  const rows=tiny.matches,cap=rows?3:8;
   const by=Object.fromEntries(T.map(t=>[t.id,t])),lv={},deps=t=>t.deps.filter(d=>by[d]),L=t=>lv[t.id]??=deps(t).length?1+Math.max(...deps(t).map(d=>L(by[d]))):0;T.forEach(L);
   const max=Math.max(0,...Object.values(lv)),X={};let cols=0;
   for(let k=0;k<=max;k++){let last=-1;T.filter(t=>lv[t.id]===k).map(t=>[t,k?deps(t).reduce((a,d)=>a+X[d],0)/deps(t).length:0]).sort((a,b)=>a[1]-b[1]).forEach(([t,w])=>{X[t.id]=k?Math.max(last+1,w):last+1;last=X[t.id]});cols=Math.max(cols,last+1)}
   const W=D.clientWidth-pad-42,cw=Math.min(244,Math.max(128,W/cols)),nw=cw-18,nh=128,gap=66,y=k=>k*(nh+gap),w=cw*cols,cx=t=>X[t.id]*cw+cw/2;
   const wire=(x1,y1,x2,y2)=>{const m=y2-30,r=Math.min(14,Math.abs(x2-x1)/2),q=x2>x1?1:-1;return`<path d="M${x1} ${y1}V${r?`${m-r}Q${x1} ${m} ${x1+q*r} ${m}H${x2-q*r}Q${x2} ${m} ${x2} ${m+r}V`:''}${y2-5}"/><path d="M${x2-4} ${y2-9}l4 4l4-4"/>`};
-  const E=T.flatMap(t=>deps(t).map(d=>wire(cx(by[d]),y(lv[d])+nh,cx(t),y(lv[t.id])))).join(''),dn='<div class="dn" aria-hidden="true"></div>',many=R.length>8;
-  put(D,`<div style="min-width:${T.length?w+42:0}px">${R.length?`<section class="rq" aria-label="Ready"><h2>Ready<span>${R.length}</span></h2>${sa}<div>${(many&&!S.rall?R.slice(0,8):R).map(t=>node(t,'')).join('')}</div>${many?`<button class="link" id="rall" data-a="rall">${S.rall?'Show less':'Show all '+R.length}</button>`:''}</section>${dn}`:''}`+
-  box(T.length?`<div class="cv" style="width:${w}px;height:${y(max)+nh}px"><svg aria-hidden="true">${E}</svg>${T.map(t=>node(t,`left:${cx(t)-nw/2}px;top:${y(lv[t.id])}px;width:${nw}px;height:${nh}px`)).join('')}</div>`:`<p class="none">${R.length?'Nothing inside. Start a ready ticket.':'Nothing inside. Add a ticket by its key in the panel, or describe the work in your own words.'}</p>`)+
+  const E=T.flatMap(t=>deps(t).map(d=>wire(cx(by[d]),y(lv[d])+nh,cx(t),y(lv[t.id])))).join(''),dn='<div class="dn" aria-hidden="true"></div>',many=R.length>cap;
+  const tree=[],walk=t=>{if(tree.includes(t)||deps(t).some(d=>!tree.includes(by[d])))return;tree.push(t);T.filter(x=>x.deps.includes(t.id)).forEach(walk)};T.forEach(walk);
+  put(D,`<div style="min-width:${T.length&&!rows?w+42:0}px">${R.length?`<section class="rq" aria-label="Ready"><h2>Ready<span>${R.length}</span><small>not started</small></h2>${sa}<div>${(many&&!S.rall?R.slice(0,cap):R).map(t=>node(t,'')).join('')}</div>${many?`<button class="link" id="rall" data-a="rall">${S.rall?'Show less':'Show all '+R.length}</button>`:''}</section>${dn}`:''}`+
+  box(T.length&&rows?`<div class="rw">${tree.map(t=>node(t,lv[t.id]?`margin-left:${Math.min(lv[t.id],3)*18}px`:'').replace('class="nd','class="'+(lv[t.id]?'kid ':'')+'nd')).join('')}</div>`:T.length?`<div class="cv" style="width:${w}px;height:${y(max)+nh}px"><svg aria-hidden="true">${E}</svg>${T.map(t=>node(t,`left:${cx(t)-nw/2}px;top:${y(lv[t.id])}px;width:${nw}px;height:${nh}px`)).join('')}</div>`:`<p class="none">${R.length?'Nothing inside. Start a ready ticket.':'Nothing inside. Add a ticket by its key in the panel, or describe the work in your own words.'}</p>`)+
   (F.length?`${dn}<button class="dbtn" id="b-list-done" data-a="list" data-v="done" aria-label="Show ${F.length} finished"><span><span class="s-done">✓</span> ${F.length} done</span><small>Last: ${F[0].id} ${esc(F[0].title)}</small></button>`:'')+'</div>');
 }
 function lists(p){ // hundreds of finished tickets are not drawn, they are searched
@@ -412,13 +399,16 @@ function lists(p){ // hundreds of finished tickets are not drawn, they are searc
   if(!d.open){d.showModal();$('lq').value=L.q;$('lq').focus()}
 }
 // the open questions of this ticket, above the tabs so it shows whichever tab is open; answered here or in the panel
-const acts=(m,t)=>{const b=(a,v,x,c)=>btn(a,v,x,c).replace('id="b-','data-ctl id="s-');return m.card==='q'?ASK[t.id][2].map((x,i)=>b('opt',t.id+'|'+i,x,i?'':'pri')).join('')+b('ans',t.id,'Other'):m.card==='lim'?b('more',t.id,'One more round','pri')+b('later',t.id,'Defer the finding'):m.card==='chg'?b('chg',m.id,'Work into '+t.id,'pri')+b('chgnew',m.id,'Create a new ticket'):b('ok',t.id,'Approve','pri')+b('ret',t.id,'Send back')};
+const acts=(m,t)=>{const b=(a,v,x,c)=>btn(a,v,x,c).replace('id="b-','data-ctl id="s-');return m.card==='q'?ASK[t.id][2].map((x,i)=>b('opt',t.id+'|'+i,x,i?'':'pri')).join('')+b('ans',t.id,'Other'):m.card==='lim'?b('more',t.id,'One more round','pri')+b('later',t.id,'Defer the finding'):b('ok',t.id,'Approve','pri')+b('ret',t.id,'Send back')};
 const need=(t,s=new Set)=>{t.deps.map(tk).filter(d=>d?.st==='plan'&&!s.has(d.id)).forEach(d=>{need(d,s);s.add(d.id)});return s};
+function waits(t,p){
+  const ed=['plan','dep'].includes(t.st)&&t.step<0&&!p.off,back=(d,s=new Set)=>d.id===t.id||d.deps.some(x=>!s.has(x)&&(s.add(x),tk(x))&&back(tk(x),s)),o=ed?p.T.filter(d=>!['bl','done'].includes(d.st)&&!t.deps.includes(d.id)&&!back(d)):[];
+  return t.deps.length||o.length?`<div class="dps">${t.deps.length?'Depends on '+t.deps.map(d=>`<span>${lk(d)}${ed&&tk(d)?.st!=='done'?`<button type="button" class="rm" data-a="nowait" data-v="${d}" aria-label="Do not wait for ${d}">×</button>`:''}</span>`).join(' '):''}${o.length?`<select id="dep" aria-label="Wait for another ticket"><option value="">Wait for…</option>${o.map(d=>`<option value="${d.id}">${d.id} ${esc(d.title)}</option>`).join('')}</select>`:''}</div>`:''}
 function ctl(t,p){
   if(t.st==='done'||t.step>=0||t.st==='dep'||t.st==='plan'){
     const g=[...need(t),t.id],no=p.off||p.hold,c=cmd(t,p),ses=t.step<0?'':`<div class="ibs">${ib('opn',t.id,S.cp==='opn'+t.id?'ok':'term','Open the session in a terminal tab')}${ib('cp',t.id,S.cp==='cp'+t.id?'ok':'copy','Copy: '+c)}</div>`;
-    const run=t.st==='done'?'':t.st==='plan'?btn('go',g.join('|'),(t.step<0?'Start ':'Resume ')+list(g),'pri').replace('id="b-','data-ctl id="s-'):`<div class="ibs" role="group" aria-label="Ticket controls">${ib('res',t.id,'play','Resume '+t.id,no||t.st!=='pause')}${ib('pse',t.id,'pause','Pause '+t.id,no||t.st!=='run')}${ib('stp',t.id,'stop','Stop '+t.id+' and move it back to Ready',p.off)}</div>`;
-    return`<div class="own">${run}${run&&ses?'<span class="sp"></span>':''}${ses}${S.cp?.endsWith(t.id)?`<small role="status">${S.cp.startsWith('cp')?'Command copied':'Would open a terminal tab'}</small>`:''}</div>`}
+    const run=t.st==='done'?'':t.st==='plan'?btn('go',g.join('|'),(t.step<0?'Start ':'Resume ')+list(g),'pri').replace('id="b-','data-ctl id="s-'):`<div class="ibs" role="group" aria-label="Ticket controls">${ib('res',t.id,'play','Resume '+t.id,no||t.st!=='pause')}${ib('pse',t.id,'pause','Pause '+t.id,no||t.st!=='run')}${ib('stp',t.id,'stop','Stop '+t.id+' and move it back to Ready',p.off)}</div>`,bin=t.st==='done'?'':`<div class="ibs">${ib('del',t.id,'bin','Throw '+t.id+' away for good',p.off)}</div>`;
+    return`<div class="own">${run}${run&&ses?'<span class="sp"></span>':''}${ses}${bin&&'<span class="sp"></span>'+bin}${S.cp?.endsWith(t.id)?`<small role="status">${S.cp.startsWith('cp')?'Command copied':'Would open a terminal tab'}</small>`:''}</div>`}
   return''}
 function asks(t,p){
   return p.O.filter(m=>m.card&&!m.off&&(m.id===t.id||m.tid===t.id)).map(m=>{
@@ -426,8 +416,7 @@ function asks(t,p){
   const[q,d,l]=m.card==='q'?[ASK[t.id][0],ASK[t.id][1],'']
   :m.card==='gate'?['Approve the plan?',`${cnt(t.fr.length,'requirement')}, ${cnt(acs(t).length,'scenario')}. ${t.skip.length?'Skips '+names(t.skip)+'.':'All checks will run.'}`,go('step',1,'See the plan')]
   :m.card==='fin'?['Approve commit and push?',`${t.fr.length}/${t.fr.length} requirements met, ${usd(sum(t)[1])}.`,go('tab','diff','See the diff')]
-  :m.card==='lim'?[STEPS[t.step][0]+' returned it a third time',t.why+' One more round, or defer the finding?',go('step',t.step,'See the finding')]
-  :['Where should the change go?',m.what,''];
+  :[STEPS[t.step][0]+' returned it a third time',t.why+' One more round, or defer the finding?',go('step',t.step,'See the finding')];
   return`<section class="askb" aria-label="Open question"><h2>${esc(q)}</h2><div class="cl ${S.full===m.card+t.id?'all':''}" tabindex="-1"><p>${esc(d)}</p></div><div class="ft"><button class="link" id="full-${m.card}" data-a="full" data-v="${m.card+t.id}" aria-expanded="${S.full===m.card+t.id}">${S.full===m.card+t.id?'Show less':'Show more'}</button>${l}</div><div class="row" style="margin-top:4px">${acts(m,t)}</div></section>`}).join('');
 }
 // the toggle is offered only when the text really is longer than four lines
@@ -435,7 +424,7 @@ const clamp=()=>document.querySelectorAll('.askb .cl').forEach(e=>{const big=e.s
 function side(t,p){
   const tabs=[['log','Progress'],['req','Requirements'],['diff','Diff'],['ses','Session']];
   let h=`<div class="hd"><div><small>${t.id}, <span class="s-${t.st}">${LAB[t.st]}</span></small><h1>${esc(t.title)}</h1><code class="br">feature/${t.id}</code></div><button class="x" id="shut" data-a="shut" aria-label="Close detail">×</button></div>`;
-  h+=(t.deps.length?`<p class="dps">Depends on ${list(t.deps.map(lk))}</p>`:'')+ctl(t,p)+asks(t,p);
+  h+=waits(t,p)+ctl(t,p)+asks(t,p);
   h+=`<div class="tabs" role="tablist">${tabs.map(([k,x])=>`<button role="tab" id="t-${k}" data-a="tab" data-v="${k}" aria-selected="${S.tab===k}">${x}</button>`).join('')}</div>`;
   put($('sh'),h);clamp();
   const g=atGate(t),q=t.st==='ask'&&t.step===0;$('sc').hidden=t.step<0||t.st==='done'||t.st==='plan';$('sc').className=S.dm?.id===t.id?'spec':'';
@@ -498,7 +487,7 @@ function ses(t){
   if(t.step<0)return'<p>The session appears once the ticket starts.</p>';
   const L=past(t);
   const K={r:'run',o:'res',s:'say',y:'you',b:'say bad'},row=([k,x])=>`<p class="${K[k]}">${esc(x)}</p>`,head=(i,n)=>`<h3 data-i="${i}"><span>${STEPS[i][0]}${n?', attempt '+(n+1):''}</span><span>${STEPS[i][1]}</span></h3>`;
-  let h=L.map(({i,n,a})=>{const you=STEPS[i][1]==='you'||a.me;return head(i,n)+(a.me?'':lines(t,i,n).map(row).join(''))+(a.o||OUT(t,i,n)).split('\n').map(x=>row([you?'y':a.v?'s':'b',x])).join('')+(a.got||[]).map(x=>row(['y',x])).join('')}).join('');
+  let h=row(['y','/feature:start '+(t.src||t.id)])+L.map(({i,n,a})=>{const you=STEPS[i][1]==='you'||a.me;return head(i,n)+(a.me?'':lines(t,i,n).map(row).join(''))+(a.o||OUT(t,i,n)).split('\n').map(x=>row([you?'y':a.v?'s':'b',x])).join('')+(a.got||[]).map(x=>row(['y',x])).join('')}).join('');
   const i=t.step,n=(t.h[i]||[]).length;
   if(t.st==='run'||t.st==='pause'||t.st==='ask'&&i===0){const l=lines(t,i,n),k=t.st==='ask'?l.length:Math.min(l.length,1+Math.floor((Date.now()-(t.t0||0))/span(t)*l.length));if(l.length)h+=head(i,n)+l.slice(0,t.st==='pause'?1:k).map(row).join('')}
   h+=(t.ms||[]).map(x=>row(['y',x])+row(['o','waiting for the current command to finish'])).join('');
@@ -517,29 +506,32 @@ function projects(){
   put($('plist'),`<h1>Projects</h1><small>Each project has its own folder, tickets and factory.</small><div class="proj">${Object.entries(S.P).map(([k,p])=>{const w=p.T.filter(t=>t.st==='ask'),n=x=>p.T.filter(t=>t.st===x).length;return`<button class="tk ${w.length?'ask':''}" id="pr-${esc(k)}" data-a="proj" data-v="${esc(k)}"><b>${esc(k)}</b><dl><dt>Folder</dt><dd>${esc(p.dir)}</dd><dt>Repositories</dt><dd>${p.R[0][2]?esc(p.R[0][1]):'none yet'}</dd><dt>Factory</dt><dd><span class="fst ${fac(p)[0]}">${fac(p)[1]}</span>${inside(p).length?', '+cnt(inside(p).length,'ticket')+' inside':''}</dd><dt>Needs you</dt><dd>${w.length?list(w.map(t=>t.id)):'none'}</dd><dt>Ready</dt><dd>${n('plan')}</dd><dt>Done</dt><dd>${n('done')}</dd><dt>Setup</dt><dd>${p.R.filter(x=>x[2]).length} of ${p.R.length}</dd><dt>Cost</dt><dd>${usd(p.T.reduce((a,t)=>a+sum(t)[1],0))}</dd></dl></button>`}).join('')}</div><p class="dim">A new project shows up on its own once you turn a factory on in its folder.</p>`);
 }
 function settings(p,ready){
-  put($('set'),`<div class="hd"><div><h1>Project settings: ${esc(S.pr)}</h1><small>${ready===p.R.length?'Everything is ready.':`${ready} of ${p.R.length} items ready.`} Every agent gets this context.</small></div><button class="x" data-a="gear" aria-label="Close settings">×</button></div><div class="meter"><i style="width:${ready/p.R.length*100}%"></i></div><div class="rdy"><section><h2 style="padding-bottom:10px">Setup</h2>${p.R.map(r=>`<div class="li">${ico(r[2])}<b>${r[0]}</b><p>${esc(r[1])}</p>${r[2]||r!==p.R.find(x=>!x[2])?'':btn('setup','page','Fill in','pri')}</div>`).join('')}</section><section><h2 style="padding-bottom:10px">Agents</h2>${[['plan-reviewer','Finds holes in the plan before code exists'],['e2e-tester','Walks through the app as a user'],['linter','Format, lint and types'],['reviewer','Bugs, simplicity and scope'],['doc-writer','Documentation and wiki'],['security-reviewer','Last check of the diff, never sees the task']].map(a=>`<div class="li">${ico(1)}<b>${a[0]}</b><p>${a[1]}</p></div>`).join('')}</section></div>`);
+  put($('set'),`<div class="hd"><div><h1>Project settings: ${esc(S.pr)}</h1><small>${ready===p.R.length?'Everything is ready.':`${ready} of ${p.R.length} items ready.`} Every agent gets this context.</small></div><button class="x" data-a="gear" aria-label="Close settings">×</button></div><div class="meter"><i style="width:${ready/p.R.length*100}%"></i></div><div class="rdy"><section><h2 style="padding-bottom:10px">Setup</h2>${p.R.map(r=>`<div class="li">${ico(r[2])}<b>${r[0]}</b>${r[2]||r!==p.R.find(x=>!x[2])?`<p>${esc(r[1])}</p>`:`<p>${esc(r[1])}</p><div class="fill"><input id="sv" aria-label="${esc(r[0])}" placeholder="${esc(NEED[p.R.indexOf(r)][1])}">${btn('save','','Save','pri')}</div>`}${r[2]||r!==p.R.find(x=>!x[2])?'':'<span></span>'}</div>`).join('')}</section><section><h2 style="padding-bottom:10px">Agents</h2>${[['plan-reviewer','Finds holes in the plan before code exists'],['e2e-tester','Walks through the app as a user'],['linter','Format, lint and types'],['reviewer','Bugs, simplicity and scope'],['doc-writer','Documentation and wiki'],['security-reviewer','Last check of the diff, never sees the task']].map(a=>`<div class="li">${ico(1)}<b>${a[0]}</b><p>${a[1]}</p></div>`).join('')}</section></div>`);
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)act(b.dataset.a,b.dataset.v||'',b.closest('#side'))});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!S.set&&!S.list&&S.sel&&S.view==='work'){if(S.step!=null&&S.tab==='log')return act('step','');const i=S.sel;act('shut');$('n-'+i)?.focus()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)act(b.dataset.a,b.dataset.v||'')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!S.set&&!S.cf&&!S.list&&S.sel&&S.view==='work'){if(S.step!=null&&S.tab==='log')return act('step','');const i=S.sel;act('shut');$('n-'+i)?.focus()}});
 document.addEventListener('toggle',e=>{const i=e.target.dataset?.ac;if(i&&e.target.isConnected)S.open=e.target.open?[...new Set([...S.open,i])]:S.open.filter(x=>x!==i)},true);
 $('list').addEventListener('close',()=>{if(S.list){S.list=null;draw()}});
 $('list').addEventListener('click',e=>{if(e.target===$('list')){const b=$('list').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('list').close()}});
 
 $('lq').oninput=()=>{S.list.q=$('lq').value.trim();lists(pj());$('lrows').scrollTop=0};
+$('cf').addEventListener('close',()=>{if(S.cf){S.cf=null;draw()}});
+tiny.onchange=()=>draw();
 $('set').addEventListener('close',()=>{if(S.set){S.set=false;draw()}});
 $('set').addEventListener('click',e=>{if(e.target===$('set')){const b=$('set').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('set').close()}});
 for(const e of['pointermove','pointerdown','pointerleave'])$('side').addEventListener(e,hover);
 addEventListener('pointerdown',()=>held=true);
 for(const e of['pointerup','pointercancel'])addEventListener(e,()=>{held=false;if(late)setTimeout(()=>{late=false;draw()})});
+$('sh').addEventListener('change',e=>{if(e.target.id==='dep')act('wait',e.target.value)});
 $('proj').onchange=e=>act('proj',e.target.value);
 $('sc').onsubmit=e=>{e.preventDefault();const v=$('dm').value.trim();if(!v)return $('dm').focus();$('dm').value='';tell(tk(S.sel),v);draw()};
-$('comp').onsubmit=e=>{e.preventDefault();const v=$('msg').value.trim();if(!v)return $('msg').focus();$('msg').value='';send(v);draw()};
+$('comp').onsubmit=e=>{e.preventDefault();const v=$('msg').value.trim();if(!v)return $('msg').focus();$('msg').value='';newTicket(v,true);draw()};
 for(const[i,f]of[['msg','comp'],['dm','sc']])$(i).onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$(f).requestSubmit()}};
 setInterval(()=>{if(S.tab==='ses'&&S.sel&&S.view==='work'&&!held&&tk(S.sel)?.st==='run')side(tk(S.sel),pj())},250);
 const wake=()=>Object.values(S.P).forEach(p=>p.T.forEach(auto));
 $('reset').onclick=()=>{Object.values(timer).forEach(clearTimeout);S=start();$('msg').value='';wake();draw()};
-const boot=d=>{if(d?.v===15&&d.S){S=d.S;$('msg').value=d.m||''}wake();draw()};
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({v:15,S,m:$('msg').value}));
+const boot=d=>{if(d?.v===16&&d.S){S=d.S;$('msg').value=d.m||''}wake();draw()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({v:16,S,m:$('msg').value}));
 hot?.ready?hot.ready(boot):boot(hot?.data);
 const ro=new ResizeObserver(()=>{if(S.view==='work'){mid(pj());clamp()}});ro.observe($('run'));
 }
