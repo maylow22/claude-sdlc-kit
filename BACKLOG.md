@@ -19,10 +19,10 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P01.
 ### BL-14 — Uložený stav běhu a CLI
 **Oblast:** workflow · plugins/feature
 
-Stav běhu žije jen v konverzaci. Po pádu session se nedá navázat a orchestrátor ani GUI nemají
+Stav běhu žije jen v konverzaci. Po pádu session se nedá navázat a factory ani GUI nemají
 co číst. Patří sem SQLite mimo git, revize, výsledky a CLI jako jediný zapisovatel. Závisí na
-BL-13. Před návrhem schématu krátký pokus: jak orchestrátor v terminálu spustí ticket v jiném
-worktree, dozví se o jeho dotazu a předá mu odpověď.
+BL-13. Před návrhem schématu krátký pokus: jak program bez LLM spustí ticket na pozadí
+v jiném worktree, dozví se o jeho dotazu a předá mu odpověď, a jak se to počítá do předplatného.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P02.
 
 **Pozor:** stav zapisuje nástroj, ne agent; claude-monitor databázi jen čte
@@ -67,8 +67,8 @@ v konverzaci. Pro jeden ticket to stačí. Story s více funkčními celky nebo 
 ticketů naráz se takhle řídit nedá a orchestrátora dělá člověk ručně.
 
 Směr schválený 2026-12-24: rozšířit vlastní kit podle `docs/plans/claude-sdlc-kit-plan.md`.
-Jednotkou je ticket ve vlastním worktree, který projde `/feature:start`, a nad ním orchestrátor,
-který tickety jen rozdává, sleduje a slévá.
+Jednotkou je ticket ve vlastním worktree, který projde `/feature:start`, a nad ním software
+factory, která tickety jen rozdává, sleduje a slévá.
 
 Rozhodnuto:
 
@@ -77,8 +77,10 @@ Rozhodnuto:
   cskwork/oh-my-symphony a cbeeswax/karkhana; celý záměr nepokrýval žádný z nich.
 - **Stav.** Požadavky, plán, rozhodnutí a shrnutí verzovaně v `.sdlc/<ticket>/` ve feature
   větvi. Běhový stav v SQLite mimo git, zapisuje ho nástroj z pluginu `feature`, ne agent.
-- **Pořadí.** Vydání 1 důkazy (P01–P04), vydání 2 orchestrace s diagramem běhu (P07, P11,
-  P10, P08), vydání 3 detail ticketu v GUI (P05, P06).
+- **Orchestrátor je program, ne LLM** (2026-12-25). Smyčku, závislosti a limity řídí pravidla, LLM
+  pracuje uvnitř ticketů a převádí volné zadání na příkazy.
+- **Pořadí.** Vydání 1 důkazy (P01–P04), vydání 2 orchestrace s diagramem běhu (P07, P10,
+  P11, P08), vydání 3 detail ticketu v GUI (P05, P06).
 
 Zbývá rozhodnout:
 
@@ -92,11 +94,11 @@ Položky plánu jsou založené jako BL-12 až BL-23.
 artefakt zvlášť a každý si repo četl od začátku. Nový návrh se k tomu nesmí vrátit
 **Hotovo když:** tři zbývající otázky mají zapsané rozhodnutí
 
-### BL-17 — Orchestrátor a worktree pro každý ticket
+### BL-17 — Software factory: program, který spouští tickety ve worktree
 **Oblast:** workflow · plugins/feature
 
-Víc ticketů naráz dnes řídí člověk ručně mezi terminály. Orchestrátor je rozdá do samostatných
-sessions, sleduje je a sám nepíše kód. Co na nic nečeká, spustí souběžně, ostatní až po
+Víc ticketů naráz dnes řídí člověk ručně mezi terminály. Factory je program bez LLM: rozdá
+je do samostatných sessions, sleduje je a dá se vypnout a zapnout. Co na nic nečeká, spustí souběžně, ostatní až po
 dokončení ticketu, na kterém závisí. Závisí na BL-16.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P07.
 
@@ -106,21 +108,24 @@ commit, při změně nebo sloučení předchůdce ticket přeskládá a PR míř
 a worktree, pátý se spustí sám po dokončení svého předchůdce, kruhová závislost se odmítne,
 přidaný ticket čeká v Ready na spuštění, za běhu jde ticket přidat i pozastavit, pozastavit jde
 i celá factory, stejný ticket nejde spustit dvakrát, po změně větve
-předchůdce se závislý ticket přeskládá a jeho kontroly se zopakují a orchestrátor po restartu
+předchůdce se závislý ticket přeskládá a jeho kontroly se zopakují a factory po vypnutí i pádu
 naváže z uloženého stavu
 
-### BL-23 — Claudemon: diagram běhu a detail ticketu
+### BL-23 — Claudemon: panel factory, diagram a detail ticketu
 **Oblast:** UX · plugins/claude-monitor
 
 Při více ticketech naráz není z terminálu vidět, co běží, co čeká a na čem. Stránka Práce
-z prototypu: stav factory, Ready před ní, práce uvnitř jako diagram závislostí nebo board, hotové
-v seznamu, session orchestrátora ke čtení, detail jednoho ticketu a seznam toho, co čeká na člověka. Stojí vedle terminálu s orchestrátorem a je jen pro čtení. Vychází z vyhodnoceného prototypu (BL-12) a závisí na BL-17.
+z prototypu: vlevo stálý panel se stavem factory, vypínačem, záznamem událostí a dotazy, vedle něj
+Ready, práce uvnitř jako diagram závislostí nebo board, hotové v seznamu a detail ticketu
+se vstupem do jeho session. Vychází z vyhodnoceného prototypu (BL-12) a závisí na BL-17 a BL-18.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
 
-**Pozor:** stránka nic nezapisuje ani nespouští; všechno ovládání je v terminálu; rozhraní je
-anglicky
-**Hotovo když:** stránka ukazuje živý stav dvou běžících ticketů, detail ticketu s přepisem jeho
-session, celý čekající dotaz nahoře v detailu, animace běží jen u ticketu, který opravdu pracuje, a při stovkách hotových ticketů zůstane diagram i board čitelný
+**Pozor:** stránka do databáze nezapisuje, jen předává pevnou sadu akcí programu factory; kontrola
+původu a revize je povinná; rozhraní je anglicky
+**Hotovo když:** stránka ukazuje živý stav dvou běžících ticketů a detail s přepisem session, ticket
+jde z panelu přidat, spustit, zodpovědět i schválit, factory jde pozastavit a vypnout, cizí stránka
+akci nevyvolá, staré okno neschválí novou revizi, animace běží jen u ticketu, který opravdu pracuje,
+a při stovkách hotových ticketů zůstane diagram i board čitelný
 
 ### BL-18 — Fronta dotazů z běžících ticketů
 **Oblast:** workflow · plugins/feature
@@ -129,8 +134,8 @@ Při souběžném běhu čeká každý agent na odpověď ve svém okně a zapom
 Závisí na BL-17.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P10.
 
-**Hotovo když:** dotazy a schválení ze dvou běžících ticketů jsou na jednom místě v terminálu
-orchestrátoru, odpověď dojde správnému ticketu a zapíše se do jeho rozhodnutí
+**Hotovo když:** dotazy a schválení ze dvou běžících ticketů jsou na jednom místě ve factory,
+odpověď dojde správnému ticketu zapíše se do jeho rozhodnutí a ticket pokračuje ve stejné konverzaci
 
 ### BL-19 — Rozpad story, závislosti a společné ověření
 **Oblast:** workflow · plugins/feature
@@ -153,17 +158,14 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P05.
 **Hotovo když:** GUI zobrazí požadavky i u jediného FR, počty za FR i AC, původní a poslední
 výsledek, konkrétní důvod blokace, diff, u každého kroku pokusy, výstup a cenu a spotřebu tokenů v čase
 
-### BL-21 — Claudemon: akce z detailu ticketu
+### BL-21 — Claudemon: další akce z detailu ticketu
 **Oblast:** UX · plugins/claude-monitor
 
-Schvaluje se a odpovídá v terminálu. Akce přímo u detailu s požadavky a diffem by ušetřily
-přepínání. Odloženo za třetí vydání: stránka je zatím záměrně jen pro čtení.
-Závisí na BL-18, BL-20 a BL-23.
+Základní akce přinese BL-23. Zopakovat jednu kontrolu nebo vrátit ticket s poznámkou u konkrétního
+řádku diffu půjde i potom jen příkazem. Závisí na BL-20 a BL-23.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P06.
 
-**Pozor:** jde o zápis přes lokální HTTP server, takže kontrola původu a revize je povinná
-**Hotovo když:** uživatel vrátí návrh, schválí revizi, zopakuje kontrolu nebo spustí ticket
-přímo z detailu a staré okno nemůže schválit novou revizi
+**Hotovo když:** uživatel z detailu zopakuje jednu kontrolu a vrátí ticket s poznámkou u řádku diffu
 
 ### BL-22 — Další testovací a agentní adaptéry
 **Oblast:** workflow · plugins/feature

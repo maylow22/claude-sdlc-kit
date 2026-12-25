@@ -22,6 +22,8 @@ v `docs/prototypes/claudemon-ui.html`, pravidla v `docs/plans/claude-sdlc-kit-pl
 - **Zmizelo:** chat v prohlížeči, všechna tlačítka, která něco spouštějí nebo schvalují,
   backlog a zakládání projektu. Stránka je jen pro čtení a stojí vedle terminálu
   s orchestrátorem, kde se všechno ovládá. Akce z webu jsou odložené (BL-21).
+  *Změněno 2026-12-25:* místo orchestrátora s LLM je program (software factory) a stránka má stálý
+  panel, ze kterého se ovládá. Platí plán a BL-23.
 - **Zrušeno cestou:** volba „kolik najednou“ (pořadí plyne ze závislostí) a vazba na konkrétní
   tracker (tickety přicházejí přes orchestrátora).
 - **Co musí BL-13 ukládat:** požadavky a scénáře se stabilním ID, způsob kontroly, očekávání
