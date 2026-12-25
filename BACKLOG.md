@@ -108,7 +108,7 @@ běhu jde ticket přidat i pozastavit, stejný ticket nejde spustit dvakrát, po
 předchůdce se závislý ticket přeskládá a jeho kontroly se zopakují a orchestrátor po restartu
 naváže z uloženého stavu
 
-### BL-23 — Claudemon: diagram běhu a náhled orchestrátoru
+### BL-23 — Claudemon: diagram běhu a detail ticketu
 **Oblast:** UX · plugins/claude-monitor
 
 Při více ticketech naráz není z terminálu vidět, co běží, co čeká a na čem. Stránka Práce
@@ -117,8 +117,8 @@ co čeká na člověka. Stojí vedle terminálu s orchestrátorem a je jen pro �
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
 
 **Pozor:** stránka nic nezapisuje ani nespouští; všechno ovládání je v terminálu
-**Hotovo když:** stránka ukazuje živý stav dvou běžících ticketů, detail ticketu a čekající
-dotazy a při stovkách hotových ticketů zůstane board čitelný
+**Hotovo když:** stránka ukazuje živý stav dvou běžících ticketů, detail ticketu s přepisem jeho
+session a čekající dotazy, animace běží jen u ticketu, který opravdu pracuje, a při stovkách hotových ticketů zůstane board čitelný
 
 ### BL-18 — Fronta dotazů z běžících ticketů
 **Oblast:** workflow · plugins/feature
