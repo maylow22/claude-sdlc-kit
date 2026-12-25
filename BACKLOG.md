@@ -23,11 +23,18 @@ Stav běhu žije jen v konverzaci. Po pádu session se nedá navázat a factory 
 co číst. Patří sem SQLite mimo git, revize, výsledky a CLI jako jediný zapisovatel. Závisí na
 BL-13. Pokus s programem bez LLM vyšel (`docs/experiments/README.md`). Do stavu z něj patří ID
 session, dotaz s možnostmi a zámek ticketu.
+
+Kroky v subagentech zapíše hook, testy nástroj, který je spustil, a kroky hlavního agenta CLI, které
+agent zavolá a které ověří výstup. Agent může volání zapomenout, proto další krok nezačne, dokud
+předchozí nemá uložený výsledek. Začít krátkým pokusem, zda hooky zachytí i souběžného a spadlého
+subagenta a zda pojistka zapomenuté hlášení opravdu zastaví. Když ne, záložní řešení je samostatný
+běh pro každý krok.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P02.
 
 **Pozor:** stav zapisuje nástroj, ne agent; claude-monitor databázi jen čte
-**Hotovo když:** dva worktrees stejného projektu se nepletou, po restartu lze běh obnovit a každý
-pokus kroku má uložený výstup a důvod návratu; schéma počítá s tokeny a otiskem diffu, jejich
+**Hotovo když:** výsledek pokusu je zapsaný v `docs/experiments/`, dva worktrees stejného projektu
+se nepletou, po restartu lze běh obnovit, krok bez uloženého výsledku nepustí další a po konci běhu
+je přerušený a každý pokus kroku má uložený výstup a důvod návratu; schéma počítá s tokeny a otiskem diffu, jejich
 sběr přijde až s BL-20
 
 ### BL-15 — Výchozí běh testů nad původní verzí
