@@ -99,7 +99,7 @@ Kontrolní agent kód neopravuje. Vydá verdikt CHANGES s nálezem a ticket se v
 - **Druhý pokus kontroly je nový agent s čistým kontextem a seznamem předchozích nálezů.** Ověří, že jsou opravené. Nově smí vrátit jen blokující nález, tedy nesplněný scénář, chybu v chování nebo security critical a high. Ostatní nové postřehy zapíše do shrnutí. Historii sporu nedostane. Bez tohoto omezení každé kolo najde jiné drobnosti a vracení neskončí.
 - **Po dvou automatických kolech téhož kroku rozhoduje člověk:** ještě jedno kolo, nebo odložit nález. Odložený nález se zapíše do shrnutí ticketu. Odložit nejde nesplněný scénář ani security nález critical a high. Limit se počítá pro každý vracející krok zvlášť a návrat člověkem ho vynuluje.
 - **Dvě pojistky navíc.** Stejný nález podruhé jde k člověku hned. Ticket má cenový strop a při jeho překročení se zastaví u člověka také. Výchozí hodnotu stropu určí pilot.
-- **V GUI je návrat vidět na třech místech.** Blok v diagramu i na boardu ukáže kolo a směr, například „Review → Kód“. Detail přidá důvod, co poběží znovu, a oblouk mezi kroky. Mezi čekající věci se dostane až rozhodnutí člověka, automatická kola ho neruší.
+- **V GUI je návrat vidět na třech místech.** Blok v diagramu i na boardu ukáže u stavu dole i kolo, například „Lint, round 2“, a po najetí směr a důvod. Detail přidá důvod, co poběží znovu, a oblouk mezi kroky. Mezi čekající věci se dostane až rozhodnutí člověka, automatická kola ho neruší.
 - **Každé kolo zůstává v historii** s důvodem, výstupem a cenou. Nic se nepřepisuje.
 
 ## 5. Technický návrh
