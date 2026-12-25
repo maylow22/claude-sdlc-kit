@@ -22,7 +22,7 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P01.
 Stav běhu žije jen v konverzaci. Po pádu session se nedá navázat a factory ani GUI nemají
 co číst. Patří sem SQLite mimo git, revize, výsledky a CLI jako jediný zapisovatel. Závisí na
 BL-13. Před návrhem schématu krátký pokus: jak program bez LLM spustí ticket na pozadí
-v jiném worktree, dozví se o jeho dotazu a předá mu odpověď, a jak se to počítá do předplatného.
+v jiném worktree, dozví se o jeho dotazu a předá mu odpověď i zprávu, a jak se to počítá do předplatného.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P02.
 
 **Pozor:** stav zapisuje nástroj, ne agent; claude-monitor databázi jen čte
@@ -115,9 +115,9 @@ naváže z uloženého stavu
 **Oblast:** UX · plugins/claude-monitor
 
 Při více ticketech naráz není z terminálu vidět, co běží, co čeká a na čem. Stránka Práce
-z prototypu: vlevo stálý panel se stavem factory, vypínačem, záznamem událostí a dotazy, vedle něj
-Ready, práce uvnitř jako diagram závislostí nebo board, hotové v seznamu a detail ticketu
-se vstupem do jeho session. Vychází z vyhodnoceného prototypu (BL-12) a závisí na BL-17 a BL-18.
+z prototypu: vlevo stálý panel se stavem factory, záznamem událostí a dotazy, vedle něj
+Ready, rám factory s ovládáním a prací uvnitř jako diagram závislostí nebo board, hotové v seznamu a detail ticketu
+s ovládáním, odpověďmi, zprávou agentovi a vstupem do jeho session. Vychází z vyhodnoceného prototypu (BL-12) a závisí na BL-17 a BL-18.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
 
 **Pozor:** stránka do databáze nezapisuje, jen předává pevnou sadu akcí programu factory; kontrola
