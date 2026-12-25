@@ -81,7 +81,7 @@ select{font-size:16px;background:transparent;border:0;border-radius:10px;min-hei
 @keyframes gen{0%{transform:scaleX(0)}20%{transform:none}25%,45%{transform:translateY(-5px)}50%,70%{transform:translateY(-10px)}75%,95%{transform:translateY(-15px)}100%{transform:translateY(-21px)}}
 .nd{container-type:inline-size}@container(max-width:135px){.ret .w{display:none}.gen{width:18px}}.nd .id>:first-child{margin-inline-end:auto}.stt{display:flex;justify-content:space-between;gap:4px;min-width:0}.nd .ret{flex:none;color:var(--bad)}
 .s-ask{color:var(--attink)!important}.s-done{color:var(--ok)!important}
-#side{border-inline-start:1px solid var(--line);background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;min-height:0}#sh{padding:24px 26px 0}#sb{padding:20px 26px 24px;overflow-y:auto}
+#grab,#veil{display:none}#side{border-inline-start:1px solid var(--line);background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;min-height:0}#sh{padding:24px 26px 0}#sb{padding:20px 26px 24px;overflow-y:auto}
 .hd{display:flex;justify-content:space-between;align-items:start;gap:8px}.x{width:44px;height:44px;flex:none;text-align:center;border-radius:8px;font-size:20px;color:var(--dim);margin:-8px -8px 0 0}.x:hover{background:var(--soft)}
 .sec{margin-top:18px}
 .tabs{display:flex;gap:22px;margin:22px 0 0;border-bottom:1px solid var(--line)}.tabs button{padding:8px 0;color:var(--dim);min-height:44px;margin-bottom:-1px;border-bottom:1px solid transparent}.tabs [aria-selected=true]{color:var(--fg);border-color:var(--fg)}
@@ -117,15 +117,21 @@ details{margin-top:5px}summary{cursor:pointer;list-style:none;padding:6px 0;disp
 footer{border-top:1px solid var(--line);padding:4px 28px;display:flex;gap:14px;align-items:center;justify-content:space-between}footer .btn{flex:none;background:none;color:var(--dim);font-size:13px;padding-inline:0}footer .btn:hover{color:var(--fg)}
 @media(max-width:1240px){#work.det,#work.det.wide{grid-template-columns:minmax(0,1fr)}#side{position:fixed;inset:0 0 0 auto;width:min(460px,100%);z-index:5;box-shadow:-12px 0 40px #0006}}
 @media(max-width:900px){html,body{height:auto}body{min-height:100%;grid-template-rows:auto 1fr auto}header{flex-wrap:nowrap}#comp,#need,#top,#dia{padding-inline:18px}#comp{padding-top:14px}#dia{overflow-x:auto;overflow-y:visible}#top .seg button{padding-inline:11px}}
-@media(max-width:700px){#set,#list{padding:22px 20px}.rdy{grid-template-columns:minmax(0,1fr)}header{padding-inline:12px;gap:6px}.brand{font-size:0;gap:0}#top{padding-block:12px 4px;flex-direction:column;align-items:stretch}#top .seg button{flex:1;text-align:center}#side{display:block;overflow-y:auto;inset:0;width:100%}#sb{overflow:visible}#sh{padding:18px 18px 0}#sb{padding:18px}#sc{position:sticky;bottom:0;background:var(--bg);padding:10px 14px}.hd .x{position:sticky;top:8px}.page{padding:20px 16px}}
-@media(prefers-reduced-motion:reduce){.gen i{animation:none}.gen i:nth-child(2){transform:translateY(-5px)}.gen i:nth-child(3){transform:translateY(-10px)}.gen i:nth-child(4){transform:translateY(-15px)}.cur-line::after{animation:none}}
+@media(max-width:700px){#set,#list{padding:22px 20px}.rdy{grid-template-columns:minmax(0,1fr)}header{padding-inline:12px;gap:6px}.brand{font-size:0;gap:0}#top{padding-block:12px 4px;flex-direction:column;align-items:stretch}#top .seg button{flex:1;text-align:center}
+/* a sheet from below: a strip of the page stays visible above it, so it is clear what closing returns to */
+#veil:not([hidden]){display:block;position:fixed;inset:0;z-index:4;background:#0009;animation:veil .2s}#side{overflow-y:auto;overscroll-behavior:contain;inset:28px 0 0;width:100%;border:0;border-top:1px solid var(--line);border-radius:20px 20px 0 0;box-shadow:0 -12px 40px #0006;grid-template-rows:auto auto 1fr auto;animation:sheet .24s cubic-bezier(.2,.8,.2,1)}html.sheet{overflow:hidden}
+#grab{display:grid;place-content:center;position:sticky;top:0;z-index:2;width:100%;height:30px;min-height:0;padding:0;background:var(--bg);touch-action:none;cursor:grab}#grab::before{content:"";width:40px;height:4px;border-radius:4px;background:var(--wire)}
+#sb{overflow:visible}#sh{padding:4px 18px 0}#sb{padding:18px}#sc{position:sticky;bottom:0;background:var(--bg);padding:10px 14px}.hd .x{position:sticky;top:8px}.page{padding:20px 16px}}
+@keyframes sheet{from{transform:translateY(100%)}}@keyframes veil{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){#side,#veil{animation:none!important;transition:none!important}.gen i{animation:none}.gen i:nth-child(2){transform:translateY(-5px)}.gen i:nth-child(3){transform:translateY(-10px)}.gen i:nth-child(4){transform:translateY(-15px)}.cur-line::after{animation:none}}
 </style>
 </head>
 <body>
 <header><div class="brand"><svg viewBox="0 0 26 26" aria-hidden="true"><g stroke="var(--hot)" stroke-width="2.4" stroke-linecap="round"><path d="M13 8V2M10 9 6 4M8 11 2 9M8 14l-6 3M16 9l4-5M18 11l6-2M18 14l6 3"/></g><path d="M3 21h7l2 2 2-7 2 8 1.500-3H23" fill="none" stroke="var(--att)" stroke-width="1.800" stroke-linejoin="round"/></svg>Claudemon</div><nav id="crumb" aria-label="Location"><button id="v-proj" data-a="view" data-v="proj">Projects</button><span id="sep" class="dim" aria-hidden="true">/</span><select id="proj" aria-label="Project"></select></nav><button id="gear" data-a="gear"></button></header>
 <main id="work">
 <section id="run" aria-label="Work in progress"><form id="comp"><div class="box"><textarea id="msg" rows="1" aria-label="New ticket, passed to /feature:start as it is"></textarea><div><button type="button" class="btn" id="addb" data-a="add" title="Put it in Ready and start it later">Add</button><button class="btn pri" id="send" title="Put it in the factory and start right away">Start</button></div></div></form><div id="need"></div><div id="top"></div><div id="dia"></div></section>
-<aside id="side" aria-label="Ticket detail"><div id="sh"></div><div id="sb"></div><form id="sc"><div id="dh"></div><div class="box"><textarea id="dm" rows="1"></textarea><button class="btn">Send</button></div></form></aside>
+<div id="veil" data-a="shut" hidden></div>
+<aside id="side" aria-label="Ticket detail"><button type="button" id="grab" data-a="shut" aria-label="Close detail"></button><div id="sh"></div><div id="sb"></div><form id="sc"><div id="dh"></div><div class="box"><textarea id="dm" rows="1"></textarea><button class="btn">Send</button></div></form></aside>
 </main>
 <main id="page" class="page" hidden><div id="plist"></div></main>
 <dialog id="cf" aria-label="Confirm"></dialog>
@@ -287,8 +293,8 @@ function act(a,v){
   if(a==='list')S.list=v?{q:''}:null;
   if(a==='nx'){const w=waiting(p).map(m=>m.id),n=w[(w.indexOf(S.sel)+1)%w.length];if(n===S.sel)return document.querySelector('.askb')?.scrollIntoView({block:'nearest'});a='sel';v=n}
   if(S.sel&&['opt','ok','more','later'].includes(a))S.nx=S.sel;
-  if(a==='sel'){S.list=S.nx=null;S.sel=S.sel===v&&S.view==='work'?null:v;S.view='work';S.step=S.full=S.dm=null;S.part='all';$('dm').value=''}
-  if(a==='shut')S.sel=null;
+  if(a==='sel'){$('side').scrollTop=0;S.list=S.nx=null;S.sel=S.sel===v&&S.view==='work'?null:v;S.view='work';S.step=S.full=S.dm=null;S.part='all';$('dm').value=''}
+  if(a==='shut'){if(phone.matches&&S.sel&&!sliding)return slide();S.sel=null}
   if(a==='full')S.full=S.full===v?null:v;
   if(a==='tab'){S.tab=v;S.step=null}
   if(a==='step')S.tab='log';
@@ -326,6 +332,7 @@ const ib=(a,v,i,x,dis)=>`<button type="button" class="ib" id="i-${a}-${v}" data-
 const btn=(a,v,x,c='')=>`<button type="button" class="btn ${c}" id="b-${a}-${esc(v).replace(/[^\w-]/g,'_')}" data-a="${a}" data-v="${esc(v)}">${esc(x)}</button>`;
 const lk=id=>`<button type="button" class="link" data-a="sel" data-v="${id}">${id}</button>`;
 // one question is open at a time, otherwise they would push the events out of sight
+const phone=matchMedia('(max-width:700px)');
 const tiny=matchMedia('(max-width:900px)');
 const HEAD={gate:'Approve the plan?',fin:'Approve commit and push?',lim:'Returned a third time'};
 const waiting=p=>p.O.filter(m=>m.card&&!m.off),wants=m=>m.card==='q'?ASK[m.id][0]:HEAD[m.card];
@@ -344,7 +351,7 @@ function draw(){
   $('work').hidden=!in1;$('page').hidden=in1;
   if(!in1){projects();if(f)$(f)?.focus();return}
   settings(p,ready);if(S.set&&!$('set').open)$('set').showModal();if(!S.set&&$('set').open)$('set').close();
-  const t=S.sel&&tk(S.sel);$('work').className=t?'det'+(S.tab==='diff'||S.tab==='ses'?' wide':''):'';$('side').hidden=!t;
+  const t=S.sel&&tk(S.sel);$('work').className=t?'det'+(S.tab==='diff'||S.tab==='ses'?' wide':''):'';$('side').hidden=$('veil').hidden=!t;document.documentElement.classList.toggle('sheet',!!t&&phone.matches);
   const live=waiting(p),g=live.filter(m=>m.card==='gate').length,small=tiny.matches;
   put($('need'),live.length?`<div class="wait"><button type="button" id="nx" data-a="nx" title="Open the next ticket that needs you">Needs you: ${live.length}${chev('r')}</button>${g>1?btn('okall','','Approve plans ('+g+')'):''}</div>`:'');
   $('msg').placeholder=p.off?'The factory is off':small?'New ticket':'New ticket: '+p.pre+'-12, or describe the work';
@@ -514,7 +521,27 @@ $('list').addEventListener('click',e=>{if(e.target===$('list')){const b=$('list'
 
 $('lq').oninput=()=>{S.list.q=$('lq').value.trim();lists(pj());$('lrows').scrollTop=0};
 $('cf').addEventListener('close',()=>{if(S.cf){S.cf=null;draw()}});
-tiny.onchange=()=>draw();
+tiny.onchange=phone.onchange=()=>draw();
+// the sheet follows the finger from the handle anywhere, from the content only once that is scrolled to its top
+let sliding=false,pull=null,moved=false;
+const shift=(y,ease)=>{const e=$('side'),v=$('veil');e.style.transition=ease?'transform .2s ease-out':'none';v.style.transition=ease?'opacity .2s':'none';e.style.transform=y?`translateY(${y}px)`:'';v.style.opacity=y?Math.max(0,1-y/e.offsetHeight):''};
+function slide(){sliding=true;shift($('side').offsetHeight,1);setTimeout(()=>{const i=S.sel;act('shut');sliding=false;shift(0);$('n-'+i)?.focus({preventScroll:true})},200)}
+const grab=(x,y,t)=>{moved=false;pull=phone.matches&&!sliding?{x,y,at:Date.now(),t,on:false}:null};
+function drag(x,y){ // true = the sheet took the gesture
+  if(!pull)return false;const dy=y-pull.y;
+  if(!pull.on){if(Math.abs(dy)<4&&Math.abs(x-pull.x)<4)return false;
+    let e=pull.t,top=true;if(e.id!=='grab')for(;e&&e!==document.body;e=e.parentElement)if(e.scrollTop>0)top=false;
+    if(!top||dy<=Math.abs(x-pull.x)||pull.t.closest('textarea,.plot')){pull=null;return false}
+    pull.on=moved=true}
+  const n=Date.now();pull.v=(dy-(pull.dy||0))/Math.max(1,n-(pull.last||pull.at));pull.last=n;shift(Math.max(0,dy));pull.dy=dy;return true}
+function drop(){const g=pull;pull=null;if(!g?.on)return;g.dy>120||g.dy>30&&g.v>.3&&Date.now()-g.last<80?slide():shift(0,1)}
+$('side').addEventListener('touchstart',e=>e.touches.length===1?grab(e.touches[0].clientX,e.touches[0].clientY,e.target):pull=null,{passive:true});
+$('side').addEventListener('touchmove',e=>{if(drag(e.touches[0].clientX,e.touches[0].clientY)&&e.cancelable)e.preventDefault()},{passive:false});
+$('side').addEventListener('touchend',drop);$('side').addEventListener('touchcancel',()=>{if(pull?.on)shift(0,1);pull=null});
+$('grab').addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){grab(e.clientX,e.clientY,e.target);$('grab').setPointerCapture(e.pointerId)}});
+$('grab').addEventListener('pointermove',e=>{if(e.pointerType==='mouse')drag(e.clientX,e.clientY)});
+$('grab').addEventListener('pointerup',e=>{if(e.pointerType==='mouse')drop()});
+$('grab').addEventListener('click',e=>{if(moved){moved=false;e.stopPropagation()}});
 $('set').addEventListener('close',()=>{if(S.set){S.set=false;draw()}});
 $('set').addEventListener('click',e=>{if(e.target===$('set')){const b=$('set').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('set').close()}});
 for(const e of['pointermove','pointerdown','pointerleave'])$('side').addEventListener(e,hover);
