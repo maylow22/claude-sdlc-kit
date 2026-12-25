@@ -28,7 +28,8 @@ v `docs/prototypes/claudemon-ui.html`, pravidla v `docs/plans/claude-sdlc-kit-pl
   a revizi, ke které se vážou výsledky.
 - **Co musí BL-14 ukládat:** projekt se složkou, repozitáři a náležitostmi; ticket se stavem,
   závislostmi, větví, výchozím commitem a aktuálním krokem; každý pokus kroku s verdiktem,
-  výstupem, cílem a důvodem návratu a číslem kola; otevřené dotazy s ticketem a typem; výchozí
+  výstupem, cílem a důvodem návratu a číslem kola; otevřené dotazy s ticketem, typem, textem
+  a možnostmi odpovědi; výchozí
   a poslední výsledek každého scénáře; čas dokončení kvůli posledním pěti hotovým. Tokeny, cena
   a otisk diffu mají místo ve schématu, sbírat se začnou s BL-20.
 

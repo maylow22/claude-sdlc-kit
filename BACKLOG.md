@@ -119,7 +119,7 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
 **Pozor:** stránka nic nezapisuje ani nespouští; všechno ovládání je v terminálu; rozhraní je
 anglicky
 **Hotovo když:** stránka ukazuje živý stav dvou běžících ticketů, detail ticketu s přepisem jeho
-session a čekající dotazy, animace běží jen u ticketu, který opravdu pracuje, a při stovkách hotových ticketů zůstane board čitelný
+session, celý čekající dotaz nahoře v detailu, animace běží jen u ticketu, který opravdu pracuje, a při stovkách hotových ticketů zůstane board čitelný
 
 ### BL-18 — Fronta dotazů z běžících ticketů
 **Oblast:** workflow · plugins/feature
