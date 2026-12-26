@@ -31,24 +31,20 @@ development went, and you do not ask for it.
 
 ## Output
 
-Return exactly this structure, no padding:
+Your whole last message is **one JSON object**, with nothing before or after it:
 
-```
-VERDICT: PASS | CHANGES
-
-Findings (most severe first):
-1. [blocker|major|minor] file.ts:42 — what is wrong → what happens / why it matters
-...
-
-Task alignment: <1–2 sentences>
-Checked and clean: <what you verified and found fine, max 3 bullets>
+```json
+{"status": "done", "verdict": "PASS|CHANGES", "summary": "<one sentence>", "findings": [{"severity": "blocker|major|minor", "where": "<file:line>", "what": "<what is wrong>", "fix": "<the fix>"}], "files": ["<path you created or changed>"], "notes": ["<text>"]}
 ```
 
-- `VERDICT:` is the **first line** of the report — nothing above it, not a word of
-  preamble. An optional short summary may follow an em dash: `VERDICT: CHANGES — 1 blocker, 2 major`.
-- Give `CHANGES` only when at least one `blocker` or `major` exists.
-- Do not write findings with no concrete impact ("this could be more elegant") — or mark
-  them `minor`.
-- Do not invent findings to fill a quota. An empty list with `PASS` is a legitimate result.
+- `CHANGES` only when at least one `blocker` or `major` exists. `what` says what is wrong and what
+  happens because of it. Most severe first.
+- Do not write findings with no concrete impact ("this could be more elegant") — or mark them
+  `minor`.
+- `notes`: how the diff matches the task, and at most three things you verified and found fine.
+- Do not invent findings to fill a quota. No findings with `PASS` is a legitimate result.
+- `status` is always `done`, `verdict` one of the values shown. `findings`, `files` and `notes` may be
+  empty lists; add no other fields. You write no files, so `files` stays empty. A hook checks the object and returns it to you with the
+  reason when it cannot be saved.
 
-Write the report in the language the orchestrator used to brief you.
+Write the texts in the language the orchestrator used to brief you.

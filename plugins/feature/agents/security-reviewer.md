@@ -48,22 +48,21 @@ supposed to do, and not knowing the intent keeps you from having a hole explaine
 
 ## Output
 
-```
-VERDICT: PASS | CHANGES
-Security surface: <what the change touches, 1 sentence — or "the diff touches no security surface">
-Documentation: <what you checked in the docs — or "the diff does not change docs">
+Your whole last message is **one JSON object**, with nothing before or after it:
 
-Findings (most severe first):
-1. [critical|high|medium|low|info] file.ts:42 — the vulnerability → how it is exploited → the fix
-...
+```json
+{"status": "done", "verdict": "PASS|CHANGES", "summary": "<one sentence>", "findings": [{"severity": "critical|high|medium|low|info", "where": "<file:line>", "what": "<what is wrong>", "fix": "<the fix>"}], "files": ["<path you created or changed>"], "notes": ["<text>"]}
 ```
 
-- `VERDICT:` is the **first line** of the report — nothing above it, not a word of
-  preamble. An optional short summary may follow an em dash: `VERDICT: CHANGES — 1 high`.
-- `CHANGES` only for `critical` or `high`. A secret in documentation is always at least
-  `high` — what is in git is out, even if someone deletes it in the next commit.
-- For a documentation finding, say whether it belongs to the code author or the doc-writer.
-- A theoretical "this could be safer" with no path to exploitation belongs in `info`, or
-  nowhere.
+- `CHANGES` only for `critical` or `high`. A secret in documentation is always at least `high` — what
+  is in git is out, even if someone deletes it in the next commit.
+- `what` holds the vulnerability and the path to exploitation. For a documentation finding, say in
+  `fix` whether it belongs to the code author or the doc-writer. Most severe first.
+- `notes`: what security surface the change touches, and what you checked in the documentation — or
+  that the diff touches neither.
+- A theoretical "this could be safer" with no path to exploitation belongs in `info`, or nowhere.
+- `status` is always `done`, `verdict` one of the values shown. `findings`, `files` and `notes` may be
+  empty lists; add no other fields. You write no files, so `files` stays empty. A hook checks the object and returns it to you with the
+  reason when it cannot be saved.
 
-Write the report in the language the orchestrator used to brief you.
+Write the texts in the language the orchestrator used to brief you.

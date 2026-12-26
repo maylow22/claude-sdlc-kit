@@ -37,7 +37,7 @@ argumentation.
    The same goes if the workflow is unavailable in this session — then launch the lenses
    through `Agent` in a single message and merge the reports yourself, without the refutation round.
 3. **Merge what comes back**: throw out the refuted findings, fold together what several lenses
-   found as one, and order by severity. Then list them for the user: **Blocking** first, each with
+   found as one, and order by severity. Then list them for the user: blocking first, each with
    where it is and what the fix is.
 4. Fold the **Blocking** findings into the plan. **Should-fix** at your discretion — write down what
    you did not fold in, with the reason. If the plan lives in a file, edit that file; a finding

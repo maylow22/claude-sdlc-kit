@@ -1,10 +1,19 @@
 #!/usr/bin/env python3
-"""Checks and approves the requirements of a ticket in `.sdlc/<ticket>/`.
+"""The requirements of a ticket in `.sdlc/<ticket>/` and the state of its run.
 
     sdlc.py check   .sdlc/BL-7 [--approved]
-    sdlc.py approve .sdlc/BL-7 --by user|yolo
+    sdlc.py approve .sdlc/BL-7 --by user|yolo [--skip <step>=<reason> ...]
 
-The format is described in skills/requirements/SKILL.md. A model writes the file, this script
+    sdlc.py start BL-7 --title "..." --base main [--flags "--fast"]
+    sdlc.py status | resume BL-7 | drop BL-7 | finish
+    sdlc.py step start plan|code|consultation [--from <step> --reason "..."]
+    sdlc.py step end plan|code|consultation --summary "..."
+    sdlc.py step skip <step> --reason "..." | step interrupt <step>
+    sdlc.py ask "..." [--option "..."] | answer "..."
+    sdlc.py test [--scenario AC-01] -- <command>
+
+The state is kept by state.py. The format of the requirements is described in
+skills/requirements/SKILL.md. A model writes the file, this script
 decides whether it holds together: whether every word of the acceptance text ended up in some
 clause, every clause in a requirement and every requirement in a scenario. A model asked "did you
 cover everything" says yes; this is the part that does not depend on asking.
@@ -15,8 +24,12 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
+import time
 from pathlib import Path
+
+import state as runs
 
 SCHEMA = 1
 KINDS = ("backlog", "issue", "text")
@@ -306,7 +319,41 @@ def check(folder, need_approval):
     return fail(errors) if errors else 0
 
 
-def approve(folder, who):
+def approve(folder, who, skips=()):
+    """The files first, the state last: a refusal by the state leaves no half-made approval."""
+    with runs.opened(create=False) as db:
+        root = db and runs.git("rev-parse", "--git-dir", cwd=folder) and runs.place(folder)[0]
+        run = root and runs.by_ticket(db, root, folder.name)
+        if skips and not run:
+            return fail([f"{folder.name} has no open run to drop a step from"])
+        if run:
+            if run["session"] != runs.session():
+                raise runs.Refused(f"{folder.name} belongs to another session")
+            # A changed scope is approved in the middle of the code, never under a plan in progress.
+            busy = db.execute("select step from attempt where run=? and state='running' "
+                              "and step in ('plan', 'plan-review')", (run["id"],)).fetchone()
+            if busy:
+                raise runs.Refused(f"step {busy['step']} is still running")
+        file = folder / "requirements.json"
+        before = file.read_bytes() if file.exists() else None
+        code = approve_files(folder, who)
+        if code or not run:
+            return code
+        try:
+            doc = json.loads(file.read_text(encoding="utf-8")) if before else {}
+            runs.approved(db, run, who, doc.get("approved", {}).get("revision"), skips)
+        except runs.Refused:
+            if before is not None:
+                file.write_bytes(before)
+            raise
+        return 0
+
+
+def approve_files(folder, who):
+    reason = exemption(folder)
+    if reason:
+        print(f"{folder.name} · NO SCENARIOS — {line(reason)}")
+        return 0
     doc, errors, _ = load(folder)
     if errors:
         return fail(errors)
@@ -330,11 +377,170 @@ def approve(folder, who):
     return 0
 
 
+def validate(run, need_approval):
+    """Why the ticket's requirements cannot be worked from; an empty list when they can."""
+    folder = Path(run["worktree"]) / ".sdlc" / run["ticket"]
+    if exemption(folder):
+        return []
+    doc, errors, _ = load(folder)
+    if not errors and need_approval and not state(doc)[1]:
+        errors = [state(doc)[0]]
+    return errors
+
+
+def status(db, ticket):
+    run = runs.current(db, ticket)
+    held = run["session"] == runs.session() or runs.alive(run["session"])
+    print(f"{line(run['ticket'])} · {line(run['title'] or '')}\n"
+          f"{run['state']}{'' if held else ' · its session is gone'} · {line(run['branch'] or '')}"
+          f" from {line(run['base_branch'] or '?')} · {line(run['worktree'])}"
+          + (f" · flags {line(run['flags'])}" if run["flags"] else "")
+          + (f" · approved by {run['approved_by']}" if run["approved_by"] else ""))
+    for step in runs.STEPS:
+        for a in db.execute("select * from attempt where run=? and step=? order by id",
+                            (run["id"], step)):
+            # Nobody is left to finish it, whatever the row says until the next session start.
+            shown = "interrupted" if a["state"] == "running" and not held else a["state"]
+            print(f"  {step} {a['round']}: {shown}"
+                  + (f" · {a['verdict']}" if a["verdict"] else "")
+                  + (f" · {line(a['summary'])}" if a["summary"] else "")
+                  + (f" → {a['return_to']}: {line(a['return_reason'])}" if a["return_to"] else ""))
+            for r in db.execute("select * from report where attempt=?", (a["id"],)):
+                if r["problem"] and r["state"] == "failed":
+                    print(f"      {r['type']} failed: {line(r['problem'])}")
+                for f in (json.loads(r["result"]).get("findings", []) if r["result"] else []):
+                    print(f"      [{line(f['severity'])}] {line(f['where'])} — {line(f['what'])}")
+    for d in db.execute("select * from decision where run=? and kind='question' order by id",
+                        (run["id"],)):
+        reply = d["answer"] or ("withdrawn" if d["withdrawn"] else "WAITING FOR AN ANSWER")
+        print(f"  question: {line(d['text'])} → {line(reply)}")
+    for e in db.execute("select * from evidence where run=? order by id desc limit 5",
+                        (run["id"],)):
+        print(f"  test: exit {e['exit_code']} · {e['seconds']:.0f} s · {line(e['command'])}")
+    print(f"next: {runs.next_step(db, run) or 'finish'}")
+    return 0
+
+
+def run_test(command, scenarios):
+    """The result of a test is what the command returned, not what somebody says about it."""
+    if not command:
+        return fail(["no command after --"])
+    with runs.opened() as db:
+        run = runs.mine(db)
+        attempt = db.execute("select id from attempt where run=? and state='running'",
+                             (run["id"],)).fetchone()
+    began, tail = time.monotonic(), ""
+    try:
+        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                   text=True, encoding="utf-8", errors="replace")
+        for text in process.stdout:
+            sys.stdout.write(text)
+            tail = (tail + text)[-8000:]
+        code = process.wait()
+    except OSError as error:
+        code, tail = 127, str(error)
+        print(tail, file=sys.stderr)
+    code = code if code >= 0 else 128 - code
+    # The transaction is not held while the command runs: other sessions write here too.
+    with runs.opened() as db:
+        db.execute("insert into evidence(run, attempt, command, exit_code, seconds, output, "
+                   "scenarios, finished) values(?,?,?,?,?,?,?,?)",
+                   (run["id"], attempt and attempt["id"], " ".join(command), code,
+                    time.monotonic() - began, tail, json.dumps(scenarios), runs.now()))
+    print(f"\nsaved: exit {code}")
+    return code
+
+
+def pair(text):
+    step, sep, reason = text.partition("=")
+    if not sep or step not in runs.OPTIONAL or not reason.strip():
+        raise argparse.ArgumentTypeError(
+            f"expected <{'|'.join(runs.OPTIONAL)}>=<reason>, got {text!r}")
+    return step, reason
+
+
+def on_run(args):
+    if args.command == "test":
+        return run_test(args.run[1:] if args.run[:1] == ["--"] else args.run, args.scenario)
+    with runs.opened() as db:
+        if args.command == "status":
+            return status(db, args.ticket)
+        if args.command == "start":
+            if not TICKET.fullmatch(args.ticket):
+                return fail([f"{line(args.ticket)!r} cannot name a folder"])
+            _, other = runs.start(db, args.ticket, args.title, args.base, args.flags)
+            if other:
+                print(f"note: {other['ticket']} was left unfinished in this session, "
+                      f"`sdlc.py resume {other['ticket']}` picks it up")
+            if not runs.session():
+                print("note: no Claude Code session, so no hook: hand the reports over with "
+                      "`step start` and `step end --report`")
+            return status(db, args.ticket)
+        if args.command == "resume":
+            runs.resume(db, args.ticket)
+            return status(db, args.ticket)
+        if args.command == "drop":
+            runs.drop(db, args.ticket)
+            print(f"{args.ticket} dropped; the branch and the files stay as they are")
+        elif args.command == "finish":
+            print(f"{runs.finish(db)['ticket']} done")
+        elif args.command == "ask":
+            runs.ask(db, runs.mine(db), args.text, args.option)
+        elif args.command == "answer":
+            runs.answer(db, runs.mine(db), args.text)
+        elif args.action == "start":
+            runs.step_start(db, args.step, args.source, args.reason, validate)
+        elif args.action == "end":
+            message = args.report and args.report.read()
+            runs.step_end(db, args.step, args.summary, message)
+        elif args.action == "skip":
+            runs.skip(db, runs.mine(db), args.step, args.reason)
+        elif not runs.interrupt(db, runs.mine(db), args.step):
+            return fail([f"step {args.step} is not running"])
+        if args.command == "step":
+            print(f"{args.step}: {args.action} saved")
+    return 0
+
+
+def run_commands(commands):
+    starting = commands.add_parser("start", help="open a run of a ticket")
+    starting.add_argument("ticket")
+    starting.add_argument("--title", required=True)
+    starting.add_argument("--base", required=True, help="the branch the feature started from")
+    starting.add_argument("--flags", default="")
+    commands.add_parser("status", help="what is done and what comes next").add_argument(
+        "ticket", nargs="?")
+    commands.add_parser("resume", help="continue an unfinished run here").add_argument("ticket")
+    commands.add_parser("drop", help="end a run without finishing it").add_argument("ticket")
+    commands.add_parser("finish", help="close the run after the commit")
+    asking = commands.add_parser("ask", help="record a question asked outside a dialog")
+    asking.add_argument("text")
+    asking.add_argument("--option", action="append", default=[])
+    commands.add_parser("answer", help="record the user's answer to it").add_argument("text")
+    testing = commands.add_parser("test", help="run a test command and save its result")
+    testing.add_argument("--scenario", action="append", default=[])
+    testing.add_argument("run", nargs=argparse.REMAINDER)
+    actions = commands.add_parser("step", help="report a step").add_subparsers(
+        dest="action", required=True)
+    for action in ("start", "end", "skip", "interrupt"):
+        step = actions.add_parser(action)
+        step.add_argument("step", choices=runs.STEPS)
+        if action == "start":
+            step.add_argument("--from", dest="source", choices=runs.STEPS)
+            step.add_argument("--reason")
+        if action == "end":
+            step.add_argument("--summary")
+            step.add_argument("--report", type=argparse.FileType("r", encoding="utf-8"),
+                              help="the agent's JSON, a file or - (only without hooks)")
+        if action == "skip":
+            step.add_argument("--reason", required=True)
+
+
 def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="Requirements of a ticket in .sdlc/<ticket>/")
+    parser = argparse.ArgumentParser(description="Requirements of a ticket and the state of its run")
     commands = parser.add_subparsers(dest="command", required=True)
     checking = commands.add_parser("check", help="print the requirements and what is wrong")
     checking.add_argument("folder", type=Path)
@@ -343,13 +549,23 @@ def main(argv=None):
     approving = commands.add_parser("approve", help="record the approval of the current content")
     approving.add_argument("folder", type=Path)
     approving.add_argument("--by", choices=("user", "yolo"), required=True)
+    approving.add_argument("--skip", type=pair, action="append", default=[],
+                           metavar="STEP=REASON", help="a step the approved composition dropped")
+    run_commands(commands)
     args = parser.parse_args(argv)
+    try:
+        return on_run(args) if args.command not in ("check", "approve") else on_files(args)
+    except runs.Refused as refusal:
+        return fail([str(refusal)])
+
+
+def on_files(args):
     folder = args.folder.absolute()
     if folder.parent.name != ".sdlc" or not TICKET.fullmatch(folder.name):
         return fail([f"{line(args.folder)} is not a .sdlc/<ticket> folder"])
     if args.command == "check":
         return check(folder, args.approved)
-    return approve(folder, args.by)
+    return approve(folder, args.by, args.skip)
 
 
 if __name__ == "__main__":

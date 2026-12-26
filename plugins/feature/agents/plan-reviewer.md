@@ -43,20 +43,21 @@ Check the plan against the **real code**, not from memory and not by how convinc
 
 ## Report
 
-```
-VERDICT: PASS | CHANGES
+Your whole last message is **one JSON object**, with nothing before or after it:
 
-1. [Blocking|Should-fix] step 2 / src/foo.ts / FR-02 — what the plan gets wrong against the real code
-   → the concrete fix
-...
-
-Verified: <files/symbols you actually opened or grepped>
+```json
+{"status": "done", "verdict": "PASS|CHANGES", "summary": "<one sentence>", "findings": [{"severity": "blocking|should-fix", "where": "<file:line>", "what": "<what is wrong>", "fix": "<the fix>"}], "files": ["<path you created or changed>"], "notes": ["<text>"]}
 ```
 
-- `VERDICT:` is the **first line** of the report — nothing above it, not a word of
-  preamble. An optional short summary may follow an em dash: `VERDICT: CHANGES — 2 blocking, 1 should-fix`.
-- Order by severity. `CHANGES` only when at least one **Blocking** finding exists.
-- Report **only** what threatens correctness or the task. No style preferences.
-- **Do not invent problems.** If the plan is sound, say so in one line and stop.
+- `CHANGES` only when at least one `blocking` finding exists. `where` is the step of the plan, a file
+  or an ID (`step 2 / src/foo.ts`, `FR-02`), `what` says what the plan gets wrong against the real
+  code or the task.
+- Order the findings by severity. Report **only** what threatens correctness or the task. No style
+  preferences.
+- `notes`: the files and symbols you actually opened or grepped.
+- **Do not invent problems.** A sound plan is `PASS` with no findings.
+- `status` is always `done`, `verdict` one of the values shown. `findings`, `files` and `notes` may be
+  empty lists; add no other fields. You write no files, so `files` stays empty. A hook checks the object and returns it to you with the
+  reason when it cannot be saved.
 
-Write the report in the language the orchestrator used to brief you.
+Write the texts in the language the orchestrator used to brief you.

@@ -136,6 +136,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/tools/sdlc.py" approve .sdlc/BL-7 --by user  # af
   plan review to judge.
 - `approve` records a revision bound to the content. **Any later change** to anything but `tests`
   invalidates it: show the user the diff, get their approval, run `approve` again.
+- During a run `approve` also records the gate and, with `--skip <step>=<reason>`, the steps it
+  dropped; that needs the plan review to be finished. The rest of the script is the state of the
+  run, described in `/feature:start`; `--help` lists it.
 - `--by yolo` is for a gate answered by `--yolo`. It leaves assumptions unconfirmed, and refuses an
   out-of-scope clause and any change of an approved scope. A refusal is a catch stop: ask the user,
   and never run `--by user` without their answer.

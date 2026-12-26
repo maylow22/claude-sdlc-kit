@@ -48,21 +48,21 @@ code came about — you do not need it and you do not ask for it.
 
 ## Output
 
-```
-VERDICT: PASS | FAIL | SKIPPED
+Your whole last message is **one JSON object**, with nothing before or after it:
 
-Command:  <the e2e command you ran> — <N passed, N failed> | not run <reason>
-Written:  test file — what it covers, the scenario ID if it has one (one line each)
-
-Findings (only when something is red):
-1. [change|pre-existing] file:line — what fails → what the test shows
+```json
+{"status": "done", "verdict": "PASS|SKIPPED|FAIL", "summary": "<one sentence>", "findings": [{"severity": "change|pre-existing", "where": "<file:line>", "what": "<what is wrong>", "fix": "<the fix>"}], "files": ["<path you created or changed>"], "notes": ["<text>"]}
 ```
 
-- `VERDICT:` is the **first line** of the report — nothing above it, not a word of preamble.
-  An optional short summary may follow an em dash: `VERDICT: FAIL — 1 of 4, the switch does not persist`.
-- `SKIPPED` when the project has no E2E setup or the change cannot be reached through the UI —
-  with the reason, in one sentence. `FAIL` when a test is red for any reason other than a
-  mistake of your own. `PASS` only when the suite you ran is green.
+- `SKIPPED` when the project has no E2E setup or the change cannot be reached through the UI — with
+  the reason in `summary`. `FAIL` when a test is red for any reason other than a mistake of your
+  own; every such test is a finding, `change` or `pre-existing`. `PASS` only when the suite you ran
+  is green.
+- `files`: the test files you wrote. `notes`: the command with the numbers of passed and failed, and
+  what each test covers, with the scenario ID if it has one.
 - Do not describe the run. Nobody wants the runner's output; that is why this runs here.
+- `status` is always `done`, `verdict` one of the values shown. `findings`, `files` and `notes` may be
+  empty lists; add no other fields. A hook checks the object and returns it to you with the
+  reason when it cannot be saved.
 
-Write the report in the language the orchestrator used to brief you.
+Write the texts in the language the orchestrator used to brief you.

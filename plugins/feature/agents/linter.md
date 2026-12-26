@@ -46,23 +46,20 @@ will not get it.
 
 ## Output
 
-```
-VERDICT: CLEAN | HANDBACK
+Your whole last message is **one JSON object**, with nothing before or after it:
 
-Formatter: <command> — <N files changed> | skipped <reason>
-Linter:    <command> — <N autofixed, N by hand> | clean | skipped <reason>
-Typecheck: <command> — clean | <N errors fixed>
-
-Left for the author:
-1. file.ts:42 — the tool error → why fixing it needs knowledge of intent
-...
+```json
+{"status": "done", "verdict": "CLEAN|HANDBACK", "summary": "<one sentence>", "findings": [{"severity": "handback", "where": "<file:line>", "what": "<what is wrong>", "fix": "<the fix>"}], "files": ["<path you created or changed>"], "notes": ["<text>"]}
 ```
 
-- `VERDICT:` is the **first line** of the report — nothing above it, not a word of
-  preamble. An optional short summary may follow an em dash: `VERDICT: HANDBACK — 2 for the author`.
-- `HANDBACK` when **Left for the author** is not empty — whatever you fixed yourself.
+- A finding is what you leave for the author: the tool's error in `what`, why fixing it needs
+  knowledge of the intent in `fix`. `HANDBACK` when there is one — whatever you fixed yourself.
   Everything mechanical done and nothing handed back is `CLEAN`.
+- `files`: what you changed. `notes`: one line for the formatter, the linter and the typecheck each
+  — the command and its result, or why it was skipped.
+- Everything clean and nothing changed is a report of one sentence. Do not inflate it.
+- `status` is always `done`, `verdict` one of the values shown. `findings`, `files` and `notes` may be
+  empty lists; add no other fields. A hook checks the object and returns it to you with the
+  reason when it cannot be saved.
 
-If everything is clean and you changed nothing, this is a one-line report. Do not inflate it.
-
-Write the report in the language the orchestrator used to brief you.
+Write the texts in the language the orchestrator used to brief you.

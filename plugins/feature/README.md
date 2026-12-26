@@ -1,8 +1,8 @@
 # feature
 
 A workflow for taking one feature from the task to the PR, plus the backlog it draws from.
-One namespace; what was agreed about a ticket lives in `.sdlc/<ticket>/`, the progress you see in the
-terminal and the subagents in [claude-monitor](../claude-monitor).
+One namespace; what was agreed about a ticket lives in `.sdlc/<ticket>/`, how far its run got in a
+local database. The progress you see in the terminal and the subagents in [claude-monitor](../claude-monitor).
 
 | Command | What it does |
 |---|---|
@@ -161,11 +161,35 @@ subagents.
 | `feature:security-reviewer` | branch + diff only (code **and** docs) | read-only + Skill | verdict + findings with a path to exploitation |
 | `feature:doc-writer` | task, diff | + Write/Edit | what it wrote, what it did not and why, wiki status |
 
-Every one of them opens its report with a `VERDICT:` line — `PASS | CHANGES` for the three
-reviewers, `CLEAN | HANDBACK` for the linter, `WRITTEN | NOTHING` for the doc-writer, optionally
-with a short summary after an em dash. The rest of the report stays prose written for a human;
-that one line is what the main agent reads first to know whether the step is closed. Nothing
-depends on it — where nobody reads it, it costs one line.
+Every one of them returns **one JSON object**: a verdict, a one-sentence summary, findings with a
+severity and a place, the files it changed, notes. The shape is in `tools/report.py`. A hook checks
+it when the agent finishes and sends it back with the reason when it does not hold — also when the
+verdict contradicts the findings or a listed file does not exist. The shape does not make a report
+true; it makes it something a program can act on. The main agent tells you the result in text.
+
+## The state of a run
+
+What a run has done is kept outside the conversation, in `~/.claude/sdlc/sdlc.sqlite3` (under
+`CLAUDE_CONFIG_DIR` when set, readable only by you), shared by all projects and worktrees of the
+machine. Nothing in it is sent anywhere; delete the file and only the history is lost. It holds every
+attempt at every step with its result and the reason it went back, the questions with their options
+and answers, the approvals and the last output of test commands.
+
+| Written by | What |
+|---|---|
+| the plugin's hook | the checking steps, from the agents that ran them, and dialogs with their answers |
+| `tools/sdlc.py test -- <command>` | the exit code and the output of a test |
+| the main agent through `tools/sdlc.py` | the plan, the code and the consultation — it still has to remember to |
+
+- **A step does not start until the one before it has a saved result.** The hook refuses the agent
+  and says why, so a forgotten report stops the run visibly instead of leaving a gap.
+- **A killed run can be picked up.** `sdlc.py status BL-7` shows where it stopped,
+  `/feature:start BL-7` offers to continue. What was running is marked interrupted and runs again.
+- **One ticket, one session.** While a session that holds a run lives, another cannot take it over.
+  Two processes resumed into the *same* session are not told apart.
+- Outside a run the hook saves nothing, it only holds the agents to the shape of their report.
+
+The tests of all this: `python3 -m unittest discover plugins/feature/tests` from the repository root.
 
 ## The workflows
 
@@ -288,8 +312,9 @@ it silently skips any command longer than about 4 KB. For those three — `start
 command file, so `commands/` stays the one source. A new long command needs its pointer there, and a
 version bump goes into **both** manifests.
 
-The commands name Claude Code tools (`Agent`, `Workflow`, `AskUserQuestion` …). Codex has no
-`Workflow`, so the reviews take the fallback the commands already describe — one subagent instead
+The commands name Claude Code tools (`Agent`, `Workflow`, `AskUserQuestion` …). A run in Codex has
+no Claude Code session its agents could be recognized by, so there the agent hands the reports over
+itself, through the same check. It has no `Workflow`, so the reviews take the fallback the commands already describe — one subagent instead
 of the fan-out and its refutation round. The tool mapping itself lives in Codex's own
 `developer_instructions`, not here.
 

@@ -107,6 +107,39 @@ step-3 gate answered under the flag, whatever it says about itself.
   reach you. It is the same context isolation, only wider: a single reviewer finds
   what it happens to look at, and what survives a refutation attempt is worth your time.
 
+## The state of the run
+
+The conversation dies with the session, so what is done is kept outside it, in a database that only
+tools write: `tools/sdlc.py` of this plugin (the path is in the `requirements` skill; `sdlc.py` below
+stands for it) and the plugin's hook. **Never touch the database yourself.**
+
+| When | What you run |
+|---|---|
+| step 2, the branch exists | `sdlc.py start <ticket> --title "<title>" --base <baseBranch> --flags "<flags>"` |
+| you write the plan, code, or hold the consultation | `sdlc.py step start plan` … `sdlc.py step end plan --summary "<one sentence>"`, the same for `code` and `consultation` |
+| findings send you back to the code or the plan | `sdlc.py step start code --from review --reason "<what is being fixed>"` — a new round of the same step, ended the same way |
+| the gate of step 3 | `sdlc.py approve …`, see there |
+| any test run whose result you will report | `sdlc.py test --scenario AC-01 -- <command>` — the result is what the command returned |
+| you ask something in plain text, not in a dialog | `sdlc.py ask "<question>" --option "<a>"`, then `sdlc.py answer "<reply>"` |
+| after the commit | `sdlc.py finish` |
+
+- **The checking steps record themselves.** The hook opens the step when you launch its agent or
+  workflow, checks the JSON the agent returns and saves it. You do not report them and cannot.
+- **A step does not start until the one before it has a saved result.** The refusal says what is
+  missing; do what it says. When an agent died or was stopped: `sdlc.py step interrupt <step>`, then
+  launch it again. A step the project has nothing for (no linter) is `sdlc.py step skip lint --reason
+  "…"`.
+- **The agents return JSON.** The user reads text: tell them the result in your own words, never
+  paste the object.
+- **An unfinished run** — `start` refuses a ticket that has one, and a resumed session is told about
+  its own. Read `sdlc.py status <ticket>`, tell the user where it stopped and ask whether to continue
+  (`sdlc.py resume <ticket>`, in its worktree and on its branch) or to `drop` it. Before continuing,
+  look at the diff: an interrupted step may have left half of its work there. A run another live
+  session holds is a catch stop.
+- Where no hook runs (Codex), `start` says so. There, wrap every checking step yourself: `sdlc.py step
+  start review`, then `sdlc.py step end review --report <file>` with the agent's JSON.
+- If the tool itself fails (no `python3`, a read-only disk), say so and go on without the state.
+
 ## The composition of steps (fast track)
 
 A typo and a new endpoint do not deserve the same workflow. So the set of steps is not fixed:
@@ -208,6 +241,8 @@ Never skip a step silently and never skip one that was not in the table at the g
   creating the branch (`**Branch:** feature/BL-7-<slug>`, in the language the file uses), so an
   open ticket does not look untouched. Nothing else in the ticket changes here.
 
+- **Open the run**: `sdlc.py start` (the section *The state of the run*).
+
 ### 3. Requirements, the plan, their review — and the gate over the composition of steps
 - **Break the task down into requirements first**, in `.sdlc/<ticket>/requirements.json`. Load the
   **`requirements` skill** before writing anything — it is the single source of truth for the
@@ -261,7 +296,8 @@ Never skip a step silently and never skip one that was not in the table at the g
   (a new agent, not a continuation of the old one) — and propose the composition again, because
   a bigger plan may deserve more steps.
 - **Once approved**, record it before writing any code: `sdlc.py approve .sdlc/<ticket> --by user`
-  (`--by yolo` when the flag answered the gate), and the decisions of this gate in `decisions.md`.
+  (`--by yolo` when the flag answered the gate) with every dropped step in it,
+  `--skip e2e="<reason>" --skip docs="<reason>"`, and the decisions of this gate in `decisions.md`.
   Then commit **only `.sdlc/<ticket>/`** and the `Branch` line in the backlog, if there is one, the
   way `/feature:commit` does. The approval at the gate covers this one commit, which is why every
   option has to say it in its `description`; if the user said not to commit, leave the files in the
@@ -313,7 +349,7 @@ Never skip a step silently and never skip one that was not in the table at the g
   output stay with it.
 - Do not send it the task. It does not need one for mechanical cleanup and has nothing to be
   swayed by.
-- Whatever it returns under **Left for the author** you fix yourself — those are exactly the
+- Whatever it returns as a `handback` finding you fix yourself — those are exactly the
   errors where knowing the intent matters. Then run the linter again, or verify the project's
   lint and typecheck commands yourself.
 - **Skip** the step if the project has no formatter, no linter and no typecheck.
@@ -343,7 +379,7 @@ consultation and go on with the other three lenses.
   reviewer nothing).
 - The script fans `feature:reviewer` out over three lenses (bugs · simplify · scope against the
   plan) and then has an independent agent try to refute every `blocker` and `major`. It returns one
-  record per lens: the prose report and the verdicts on its serious findings.
+  record per lens: the report (JSON) and the verdicts on its serious findings.
 - **Merge what comes back** before step 8: throw out the refuted findings, fold together what
   several lenses found as one, order by severity. That merged list is what you triage.
 - For a small diff (a handful of files, no new module) one `feature:reviewer` through `Agent` is
@@ -428,7 +464,7 @@ reader disable a check or commit their `.env`.
 - Summarize for the user:
   - what was implemented (briefly, no file listing)
   - **the requirements**, one line per scenario: its ID, the test and the result of its last run.
-    Run those tests now; a scenario with no test or not run is said to be exactly that, never met.
+    Run those tests now, through `sdlc.py test`; a scenario with no test or not run is said to be exactly that, never met.
     A `manual` one waits for the user's own observation — list its procedure
   - assumptions still `NOT CONFIRMED` (a `--yolo` run) and parts of the task that were not done
   - new/updated tests
@@ -463,7 +499,7 @@ reader disable a check or commit their `.env`.
   run does not reach this step on its own — it ends at the consultation and the user picks it up
   from there.) Both edited files and `.sdlc/<ticket>/` go into the same commit as the feature.
 - **Do not commit yourself.** Remind the user of the `/feature:commit` command.
-- After the commit, ask whether to push the branch. If yes:
+- After the commit run `sdlc.py finish`, then ask whether to push the branch. If yes:
   - `git push -u origin <branch>`
   - Derive the host from `git remote get-url origin` and generate the URL for opening a PR
     against `<baseBranch>` (Bitbucket Server, GitHub, GitLab — depending on the URL). **Only
@@ -485,7 +521,7 @@ reader disable a check or commit their `.env`.
   it is a catch stop, not a decision waiting to be made for the user.
 - **Talk to the user in the language they write in.** These instructions are in English; the
   conversation does not have to be. Report where you are in the process briefly in your reply —
-  the ticket's folder holds what was agreed, not how far the run has got.
+  the ticket's folder holds what was agreed, `sdlc.py` how far the run has got.
 - A step is only ever dropped by a composition **agreed at the gate** — or, under `--yolo`, by
   the composition you **published in your reply before starting to work through it**, which is
   what replaces the gate there. Never silently in the moment, and never one on the disqualifier

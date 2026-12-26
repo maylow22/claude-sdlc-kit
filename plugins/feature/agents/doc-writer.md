@@ -42,20 +42,21 @@ The orchestrator gives you: `baseBranch`, `branch` and the **task**.
 
 ## Output
 
-```
-VERDICT: WRITTEN | NOTHING
+Your whole last message is **one JSON object**, with nothing before or after it:
 
-Written: file — what changed (one line per file)
-Not written: what you judged unnecessary + why (max 2 bullets)
-Wiki: skipped <reason> | <scope> — <N pages>, lint: <broken links / orphans / contradictions>
+```json
+{"status": "done", "verdict": "WRITTEN|NOTHING", "summary": "<one sentence>", "findings": [{"severity": "note", "where": "<file:line>", "what": "<what is wrong>", "fix": "<the fix>"}], "files": ["<path you created or changed>"], "notes": ["<text>"]}
 ```
 
-Copy the wiki line from that command's phase F report, especially the lint numbers — broken
-links and contradictions in the wiki are a finding for the user, not something you swallow.
+- `WRITTEN` with every file you wrote in `files`; `NOTHING` when you wrote none. When the change does
+  not affect documentation at all, that is the right answer — plus one sentence why.
+- `notes`: what changed in each file, at most two things you judged unnecessary and why, and one line
+  on the wiki — `skipped <reason>`, or the scope, the number of pages and the lint numbers from that
+  command's phase F report.
+- Broken links and contradictions in the wiki are findings of severity `note`, not something you
+  swallow.
+- `status` is always `done`, `verdict` one of the values shown. `findings`, `files` and `notes` may be
+  empty lists; add no other fields. A hook checks the object and returns it to you with the
+  reason when it cannot be saved.
 
-- `VERDICT:` is the **first line** of the report — nothing above it, not a word of
-  preamble. An optional short summary may follow an em dash: `VERDICT: WRITTEN — 2 files, wiki incremental`.
-- `NOTHING` when you wrote no file. When the change does not affect documentation at all,
-  that is the right answer — plus one sentence why.
-
-Write the report in the language the orchestrator used to brief you.
+Write the texts in the language the orchestrator used to brief you.

@@ -1,0 +1,453 @@
+"""The state of runs: SQLite outside git, written only by sdlc.py and the plugin's hook.
+
+A conversation is a bad place for state: it dies with the session, and nothing outside can read
+it. Here every attempt at a step has a row with its result, so a killed run can be picked up and a
+step whose predecessor has no saved result is refused. claude-monitor only ever reads this file.
+"""
+import contextlib
+import datetime
+import json
+import os
+import socket
+import sqlite3
+import subprocess
+from pathlib import Path
+
+import report
+
+VERSION = 1
+STEPS = ("requirements", "plan", "plan-review", "approval", "code", "e2e", "lint", "review", "docs",
+         "security", "consultation")
+OWN = ("plan", "code", "consultation")  # done by the main agent, which reports them itself
+OPTIONAL = ("e2e", "lint", "review", "docs", "security")
+FINISHED = ("done", "skipped")
+OPEN = "('running','waiting','interrupted')"
+
+# Columns nobody fills yet (tokens, the fingerprints of the diff) are here so that BL-20 does not
+# have to migrate every database: readers check user_version and refuse what they do not know.
+SCHEMA = """
+create table project(id integer primary key, root text not null unique, name text not null);
+create table run(id integer primary key, project integer not null references project,
+  ticket text not null, title text, state text not null, session text, worktree text not null,
+  branch text, base_branch text, base_commit text, flags text, revision integer, approved_by text,
+  created text not null, updated text not null, finished text);
+create unique index one_open_run on run(project, ticket) where state in {open};
+create unique index one_run_of_a_session on run(session) where state in {open};
+create table attempt(id integer primary key, run integer not null references run,
+  step text not null, round integer not null, state text not null, source text not null,
+  verdict text, summary text, revision integer, return_to text, return_reason text,
+  diff_before text, diff_after text, model text, tokens_in integer, tokens_out integer,
+  cache_read integer, cache_write integer, started text not null, finished text);
+create index attempt_run on attempt(run, step);
+create table report(id integer primary key, attempt integer not null references attempt,
+  agent text unique, type text not null, state text not null, result text, problem text,
+  rejected integer not null default 0, transcript text, model text, tokens_in integer,
+  tokens_out integer, cache_read integer, cache_write integer, started text not null,
+  finished text);
+create table decision(id integer primary key, run integer not null references run,
+  attempt integer references attempt, kind text not null, call text, text text not null,
+  options text, answer text, answered_by text, revision integer, asked text not null,
+  answered text, withdrawn text);
+create table evidence(id integer primary key, run integer not null references run,
+  attempt integer references attempt, command text not null, exit_code integer not null,
+  seconds real not null, output text not null, scenarios text, diff text, finished text not null);
+""".replace("{open}", OPEN)
+
+
+class Refused(Exception):
+    """The state does not allow this; the message says what to do instead."""
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+
+
+def config_dir():
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
+def path():
+    return Path(os.environ.get("SDLC_DB") or config_dir() / "sdlc" / "sdlc.sqlite3")
+
+
+@contextlib.contextmanager
+def opened(create=True):
+    """One transaction. Yields None when there is no database and none is to be made."""
+    file = path()
+    if not create and not file.exists():
+        yield None
+        return
+    file.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if not file.exists():
+        # Outputs of commands end up here, so nobody else on the machine gets to read them.
+        os.close(os.open(file, os.O_CREAT | os.O_RDWR, 0o600))
+    db = sqlite3.connect(str(file), timeout=10, isolation_level=None)
+    db.row_factory = sqlite3.Row
+    try:
+        db.execute("pragma foreign_keys=on")
+        db.execute("begin immediate")
+        version = db.execute("pragma user_version").fetchone()[0]
+        if version == 0:
+            for statement in SCHEMA.split(";"):
+                if statement.strip():
+                    db.execute(statement)
+            db.execute(f"pragma user_version={VERSION}")
+        elif version != VERSION:
+            raise Refused(f"{file} has schema {version}, this version of the plugin knows "
+                          f"{VERSION}; update the plugin")
+        yield db
+        db.execute("commit")
+    except BaseException:
+        if db.in_transaction:
+            db.execute("rollback")
+        raise
+    finally:
+        db.close()
+
+
+def git(*args, cwd=None):
+    done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def place(cwd=None):
+    """(root of the project shared by its worktrees, this worktree)"""
+    worktree = git("rev-parse", "--show-toplevel", cwd=cwd)
+    common = git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=cwd)
+    if not worktree or not common:
+        raise Refused("not inside a git repository")
+    return (common[:-5] if common.endswith("/.git") else common), worktree
+
+
+def session():
+    return os.environ.get("CLAUDE_CODE_SESSION_ID") or None
+
+
+def alive(sid):
+    """Does a process hold this session? A killed one leaves its file behind, not its socket."""
+    if not sid:
+        return False
+    for file in (config_dir() / "sessions").glob("*.json"):
+        try:
+            entry = json.loads(file.read_text(encoding="utf-8"))
+            if entry.get("sessionId") != sid:
+                continue
+            if entry.get("messagingSocketPath"):
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+                    probe.settimeout(1)
+                    probe.connect(entry["messagingSocketPath"])
+            else:
+                os.kill(int(entry["pid"]), 0)
+            return True
+        except PermissionError:  # it exists, we just may not talk to it
+            return True
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return False
+
+
+def touch(db, run, **fields):
+    fields["updated"] = now()
+    db.execute(f"update run set {', '.join(k + '=?' for k in fields)} where id=?",
+               (*fields.values(), run["id"]))
+
+
+def by_session(db, sid):
+    return sid and db.execute(
+        f"select * from run where session=? and state in {OPEN}", (sid,)).fetchone()
+
+
+def by_ticket(db, root, ticket):
+    return db.execute(
+        f"select run.* from run join project on project.id=run.project where root=? and ticket=? "
+        f"and state in {OPEN}", (root, ticket)).fetchone()
+
+
+def current(db, ticket=None):
+    """The open run a command is about; a run held by another living session is not ours."""
+    root, worktree = place()
+    if ticket:
+        run = by_ticket(db, root, ticket)
+    else:
+        run = by_session(db, session())
+        if not run:
+            found = db.execute(f"select * from run where worktree=? and state in {OPEN}",
+                               (worktree,)).fetchall()
+            run = found[0] if len(found) == 1 else None
+    if not run:
+        raise Refused("no open run here; begin with `sdlc.py start <ticket>`")
+    return run
+
+
+def mine(db, ticket=None):
+    run = current(db, ticket)
+    if run["session"] != session():
+        raise Refused(f"{run['ticket']} belongs to another session; take it over with "
+                      f"`sdlc.py resume {run['ticket']}`")
+    return run
+
+
+def latest(db, run, step):
+    return db.execute("select * from attempt where run=? and step=? order by id desc limit 1",
+                      (run["id"], step)).fetchone()
+
+
+def interrupt(db, run, step=None):
+    """What runs has nobody left to finish it. The rows stay: an attempt is never rewritten."""
+    where, args = "run=? and state='running'", [run["id"]]
+    if step:
+        where, args = where + " and step=?", args + [step]
+    ids = [r["id"] for r in db.execute(f"select id from attempt where {where}", args)]
+    for attempt in ids:
+        db.execute("update report set state='interrupted', finished=? "
+                   "where attempt=? and state='running'", (now(), attempt))
+        db.execute("update attempt set state='interrupted', finished=? where id=?", (now(), attempt))
+    return len(ids)
+
+
+def add_attempt(db, run, step, source, state="running", **fields):
+    rounds = db.execute("select count(*) from attempt where run=? and step=? and state!='skipped'",
+                        (run["id"], step)).fetchone()[0]
+    fields = {"run": run["id"], "step": step, "source": source, "state": state,
+              "round": rounds + 1, "revision": run["revision"], "started": now(), **fields}
+    if state != "running":
+        fields["finished"] = now()
+    cursor = db.execute(f"insert into attempt({', '.join(fields)}) "
+                        f"values({', '.join('?' * len(fields))})", tuple(fields.values()))
+    return cursor.lastrowid
+
+
+def withdraw(db, run):
+    """A dialog closed without an answer sends no event; the next move is what tells."""
+    db.execute("update decision set withdrawn=? where run=? and answered is null "
+               "and withdrawn is null", (now(), run["id"]))
+
+
+def begin(db, run, step, source, validate=None):
+    """Opens an attempt, or refuses with the reason. `validate` says why the requirements of the
+    ticket cannot be worked from (it lives in sdlc.py, which knows the format)."""
+    running = db.execute("select * from attempt where run=? and state='running'",
+                         (run["id"],)).fetchall()
+    problems = []
+    if validate and step == "plan":
+        first = latest(db, run, "requirements")
+        if first and first["state"] != "done":
+            problems = validate(run, False)
+            if not problems:
+                db.execute("update attempt set state='done', finished=? where id=?",
+                           (now(), first["id"]))
+                running = [r for r in running if r["id"] != first["id"]]
+    if validate and step == "code":
+        problems = validate(run, True)
+    if problems:
+        raise Refused(f"{run['ticket']}: the requirements do not hold: {'; '.join(problems)}")
+    for other in running:
+        if other["step"] == step:
+            return other["id"], False
+        raise Refused(f"{run['ticket']}: step {other['step']} is still running. When nobody works "
+                      f"on it any more: `sdlc.py step interrupt {other['step']}`")
+    for previous in STEPS[:STEPS.index(step)]:
+        last = latest(db, run, previous)
+        if not last or last["state"] not in FINISHED:
+            what = f"ended as {last['state']}" if last else "has not run"
+            hint = " or was dropped at the approval" if previous in OPTIONAL else ""
+            raise Refused(f"{run['ticket']}: step {step} cannot start, step {previous} {what}. "
+                          f"It starts once {previous} has a saved result{hint}.")
+    withdraw(db, run)
+    touch(db, run, state="running")
+    return add_attempt(db, run, step, source), True
+
+
+def settle(db, attempt):
+    """A step that several agents worked on ends with the last of them."""
+    reports = db.execute("select * from report where attempt=?", (attempt,)).fetchall()
+    states = [r["state"] for r in reports]
+    if not reports or "running" in states:
+        return
+    state = next((s for s in ("failed", "interrupted", "question") if s in states), "done")
+    results = [json.loads(r["result"]) for r in reports if r["result"]]
+    db.execute("update attempt set state=?, verdict=?, summary=?, finished=? where id=?",
+               (state, report.worst([r["verdict"] for r in results if r.get("verdict")]),
+                " · ".join(r["summary"] for r in results) or None, now(), attempt))
+
+
+def start(db, ticket, title, base, flags):
+    root, worktree = place()
+    db.execute("insert or ignore into project(root, name) values(?,?)", (root, Path(root).name))
+    run = by_ticket(db, root, ticket)
+    if run:
+        raise Refused(f"{ticket} already has an unfinished run in {run['worktree']}: "
+                      f"`sdlc.py resume {ticket}` continues it, `sdlc.py drop {ticket}` ends it")
+    other = by_session(db, session())
+    if other:  # its state stays, only this session stops answering for it
+        interrupt(db, other)
+        touch(db, other, session=None, state="interrupted")
+    project = db.execute("select id from project where root=?", (root,)).fetchone()["id"]
+    base_commit = base and (git("merge-base", base, "HEAD") or
+                            git("merge-base", f"origin/{base}", "HEAD"))
+    cursor = db.execute(
+        "insert into run(project, ticket, title, state, session, worktree, branch, base_branch, "
+        "base_commit, flags, created, updated) values(?,?,?,'running',?,?,?,?,?,?,?,?)",
+        (project, ticket, title, session(), worktree, git("branch", "--show-current"), base,
+         base_commit, flags, now(), now()))
+    run = db.execute("select * from run where id=?", (cursor.lastrowid,)).fetchone()
+    add_attempt(db, run, "requirements", "agent")
+    return run, other
+
+
+def take(db, ticket, verb):
+    root, _ = place()
+    run = by_ticket(db, root, ticket)
+    if not run:
+        raise Refused(f"{ticket} has no unfinished run in this project")
+    if run["session"] != session() and alive(run["session"]):
+        raise Refused(f"cannot {verb} {ticket}: another session is working on it in "
+                      f"{run['worktree']}")
+    return run
+
+
+def resume(db, ticket):
+    run = take(db, ticket, "resume")
+    _, worktree = place()
+    if worktree != run["worktree"] and os.path.isdir(run["worktree"]):
+        raise Refused(f"{ticket} is worked on in {run['worktree']}, resume it from there")
+    branch = git("branch", "--show-current")
+    if branch != run["branch"]:
+        raise Refused(f"{ticket} is on the branch {run['branch']}, this checkout is on {branch}")
+    other = by_session(db, session())
+    if other and other["id"] != run["id"]:
+        interrupt(db, other)
+        touch(db, other, session=None, state="interrupted")
+    interrupt(db, run)
+    touch(db, run, session=session(), worktree=worktree, state="running")
+
+
+def drop(db, ticket):
+    run = take(db, ticket, "drop")
+    interrupt(db, run)
+    withdraw(db, run)
+    touch(db, run, state="dropped", finished=now())
+
+
+def finish(db):
+    run = mine(db)
+    last = latest(db, run, "consultation")
+    if not last or last["state"] != "done":
+        raise Refused(f"{run['ticket']}: the consultation has no saved result")
+    busy = db.execute("select step from attempt where run=? and state='running'",
+                      (run["id"],)).fetchone()
+    if busy:
+        raise Refused(f"{run['ticket']}: step {busy['step']} is still running")
+    withdraw(db, run)
+    touch(db, run, state="done", finished=now())
+    return run
+
+
+def step_start(db, step, source_step, reason, validate):
+    run = mine(db)
+    if step not in OWN and step not in report.STEP_AGENT:
+        raise Refused(f"step {step} is recorded by `start` and `approve`")
+    if step not in OWN and run["session"]:
+        raise Refused(f"step {step} is recorded by the hook when its agent starts; launch the agent")
+    if bool(source_step) != bool(reason):
+        raise Refused("a return needs both --from and --reason")
+    back = None
+    if source_step:
+        back = latest(db, run, source_step)
+        if not back or back["state"] != "done" or STEPS.index(source_step) <= STEPS.index(step):
+            raise Refused(f"{source_step} has no saved result to return to {step} with")
+    _, fresh = begin(db, run, step, "agent", validate)
+    if not fresh:
+        raise Refused(f"step {step} is already running; end it with `sdlc.py step end {step}`")
+    if back:
+        db.execute("update attempt set return_to=?, return_reason=? where id=?",
+                   (step, reason, back["id"]))
+    return run
+
+
+def step_end(db, step, summary, message):
+    run = mine(db)
+    attempt = latest(db, run, step)
+    if not attempt or attempt["state"] != "running":
+        raise Refused(f"step {step} is not running")
+    if step in OWN:
+        if not (summary or "").strip():
+            raise Refused("--summary is missing: one sentence on what the step produced")
+        db.execute("update attempt set state='done', summary=?, finished=? where id=?",
+                   (summary, now(), attempt["id"]))
+    elif step not in report.STEP_AGENT or run["session"]:
+        raise Refused(f"step {step} is not yours to end, its result is saved by the tool")
+    else:  # no hooks around this run (Codex): the same check, only the agent hands it over
+        agent = report.STEP_AGENT[step]
+        result, why = report.parse(agent, message, run["worktree"])
+        if why:
+            raise Refused(f"the report of {step} was not saved: {why}. Expected: "
+                          f"{report.shape(agent)}")
+        db.execute("insert into report(attempt, type, state, result, started, finished) "
+                   "values(?,?,?,?,?,?)", (attempt["id"], agent, result["status"],
+                                          json.dumps(result, ensure_ascii=False),
+                                          attempt["started"], now()))
+        settle(db, attempt["id"])
+    touch(db, run)
+
+
+def skip(db, run, step, reason):
+    if step not in OPTIONAL:
+        raise Refused(f"step {step} always runs")
+    if not reason.strip():
+        raise Refused(f"dropping {step} needs a reason")
+    if step == "security" and run["approved_by"] != "user":
+        raise Refused("only the user can drop the security review")
+    last = latest(db, run, step)
+    if last and last["state"] == "running":
+        raise Refused(f"step {step} is running")
+    add_attempt(db, run, step, "agent", "skipped", summary=reason)
+
+
+def approved(db, run, who, revision, skips):
+    """The gate of step 3: what was approved, by whom, and which steps are dropped with it."""
+    last = latest(db, run, "plan-review")
+    if not last or last["state"] != "done":
+        raise Refused(f"{run['ticket']}: the plan has no saved review yet")
+    touch(db, run, revision=revision, approved_by=who, state="running")
+    run = db.execute("select * from run where id=?", (run["id"],)).fetchone()
+    attempt = add_attempt(db, run, "approval", "tool", "done", summary=f"approved by {who}")
+    withdraw(db, run)
+    db.execute("insert into decision(run, attempt, kind, text, answer, answered_by, revision, "
+               "asked, answered) values(?,?,'approval','requirements, plan and steps',"
+               "'approved',?,?,?,?)", (run["id"], attempt, who, revision, now(), now()))
+    for step, reason in skips:
+        skip(db, run, step, reason)
+
+
+def ask(db, run, text, options, call=None):
+    withdraw(db, run)
+    attempt = db.execute("select id from attempt where run=? and state='running'",
+                         (run["id"],)).fetchone()
+    db.execute("insert into decision(run, attempt, kind, call, text, options, asked) "
+               "values(?,?,'question',?,?,?,?)",
+               (run["id"], attempt and attempt["id"], call, text,
+                json.dumps(options, ensure_ascii=False), now()))
+    touch(db, run, state="waiting")
+
+
+def answer(db, run, text, who="user", call=None, question=None):
+    where, args = "run=? and answered is null and withdrawn is null", [run["id"]]
+    for column, value in (("call", call), ("text", question)):
+        if value:
+            where, args = f"{where} and {column}=?", args + [value]
+    row = db.execute(f"select id from decision where {where} order by id desc limit 1",
+                     args).fetchone()
+    if not row:
+        raise Refused("there is no open question")
+    db.execute("update decision set answer=?, answered_by=?, answered=? where id=?",
+               (text, who, now(), row["id"]))
+    touch(db, run, state="running")
+
+
+def next_step(db, run):
+    for step in STEPS:
+        last = latest(db, run, step)
+        if not last or last["state"] not in FINISHED:
+            return step
+    return None

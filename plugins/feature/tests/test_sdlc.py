@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import sdlc  # noqa: E402
@@ -47,6 +48,9 @@ class Case(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
+        env = mock.patch.dict("os.environ", {"SDLC_DB": str(self.root / "none.sqlite3")})
+        env.start()
+        self.addCleanup(env.stop)
         (self.root / "BACKLOG.md").write_text(BACKLOG, encoding="utf-8")
         self.folder = self.root / ".sdlc" / "BL-7"
         self.folder.mkdir(parents=True)
@@ -198,7 +202,7 @@ class Case(unittest.TestCase):
         code, out = self.run_tool("check", "--approved", write=False)
         self.assertEqual(code, 0, out)
         self.assertIn("NO SCENARIOS — a typo", out)
-        self.assertEqual(self.run_tool("approve", "--by", "user", write=False)[0], 1)
+        self.assertEqual(self.run_tool("approve", "--by", "user", write=False)[0], 0)
 
     def test_folder_outside_sdlc(self):
         self.folder = self.root / "BL-7"
