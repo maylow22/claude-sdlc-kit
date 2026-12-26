@@ -123,7 +123,8 @@ naváže z uloženého stavu
 Při více ticketech naráz není z terminálu vidět, co běží, co čeká a na čem. Stránka Práce
 z prototypu: nahoře tlačítko pro nový ticket, dotaz v kartičce ticketu, pod nimi Ready a rám factory
 s ovládáním a prací uvnitř jako diagram závislostí nebo log, hotové v seznamu a detail ticketu
-s ovládáním, odpověďmi, zprávou agentovi a vstupem do jeho session. Vychází z vyhodnoceného prototypu (BL-12) a závisí na BL-17 a BL-18.
+s ovládáním, odpověďmi, zprávou agentovi a vstupem do jeho session. Pohled jen ke čtení (kartičky,
+log, hotové, detail s kroky a nálezy) už stojí z BL-26, tady přibude ovládání a diagram. Vychází z vyhodnoceného prototypu (BL-12) a závisí na BL-17 a BL-18.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P11.
 
 **Pozor:** stránka do databáze nezapisuje, jen předává pevnou sadu akcí programu factory; kontrola
@@ -184,4 +185,4 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P09.
 **Hotovo když:** druhý runner a druhý agent prokážou společný formát výsledků bez změny pravidel
 uzavření
 
-<!-- last-id: BL-25 -->
+<!-- last-id: BL-26 -->

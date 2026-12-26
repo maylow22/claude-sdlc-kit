@@ -235,9 +235,44 @@ min ago` and fell into whatever order the rewrite left them in.
   has finished, ○ when it has not finished and written nothing for 15 min (interrupted, or
   its session is gone)
 
+## The work view
+
+The `work` tab shows the tickets that [`/feature:start`](../feature) runs, read from its state
+database. The tab is there once a run has been recorded on the machine; every project with a run is
+offered, whether a session sits in it or not.
+
+- **a card per open ticket** — the step it is at, the round when a step is repeated, and how many
+  steps have a result that still counts. A ticket that needs you comes first and shows the question
+  right on the card
+- **the detail** on the right (a sheet from the bottom on a narrow window) — the open question on
+  top, then every step with its rounds: verdict, findings, why it was sent back, the commands that
+  were run and the end of their output
+- **`Log`** — what happened in the project, newest first, one line per event
+- **finished tickets** — a list with a search box
+
+The state is what the session is doing, not only what the database says, because a killed session
+never gets to write that it ended:
+
+| On the card | Means |
+|---|---|
+| a turning circle | the session, or an agent of it, is working right now. Nothing else on the page moves |
+| `?` | it waits for you: a question of the ticket, or a permission prompt of its session |
+| `–` | the session is open and idle |
+| `!` | the session is gone. The detail offers `/feature:start <ticket>`, which continues the run |
+
+A check that ran before the last change of the code is marked **before the last change** and does
+not count as done. Tokens nobody measured are said to be **not measured**, never zero.
+
+The view only reads. It opens the database read-only, cannot start, approve or answer anything, and
+the button in the detail only brings the session's window forward. A database with a schema this
+version does not know is not guessed at: the page asks for an update of the plugin instead.
+
+`python3 -m unittest discover plugins/claude-monitor/tests` runs the tests; they build the database
+from the schema in the `feature` plugin, so the two cannot drift apart unnoticed.
+
 ## The backlog board
 
-The second view, behind the `backlog` tab next to the title: the project's `BACKLOG.md` as a
+The view behind the `backlog` tab next to the title: the project's `BACKLOG.md` as a
 list to scan on the left — id and title, grouped by priority in the order the file has them,
 with the closed tickets from `BACKLOG.done.md` dimmed at the end — and the ticket you click open
 on the right, in full. A ticket is several paragraphs of prose, so cards side by side turn into
@@ -400,6 +435,7 @@ not run the dashboard (`CLAUDE_MONITOR_AUTOSTART=0`).
 | the reason for waiting on the user | `hooks/notification.py` → `~/.claude/monitor/notify/<sessionId>.json` |
 | per-project statistics | every `*.jsonl` under `~/.claude/projects` (the nested subagent and workflow transcripts included) → `.message.usage` by `.timestamp`, grouped by the repository root of `.cwd` |
 | worked time | session transcripts only → `system` lines with `subtype: turn_duration` (`.durationMs` ending at `.timestamp`) |
+| the work view | `~/.claude/sdlc/sdlc.sqlite3` (`CLAUDE_CONFIG_DIR` and `SDLC_DB` move it), written by the `feature` plugin and opened read-only; the session list above says whether a run is alive |
 | the backlog board | `BACKLOG.md` + `BACKLOG.done.md` in the repository root of an open session's `cwd` (parsed only when the file changes) |
 | which ticket is being worked on | `git branch --show-current` in each backlog project's root, matched against the ticket's field values (backticks stripped, compared whole) |
 | the app hosting a session | `ps -Ao pid,ppid,tty,command` — one call per refresh, the parent chain is walked in memory; where the process table is refused, no app is found and the button is simply not rendered |

@@ -1,8 +1,8 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "claude-monitor",
-  "version": "0.10.3",
-  "description": "Live dashboard of every Claude Code session on the machine — status, tokens, context, subagent tree and the project backlog.",
+  "version": "0.11.0",
+  "description": "Live dashboard of every Claude Code session on the machine — status, tokens, context, subagent tree, the tickets in progress and the project backlog.",
   "author": {
     "name": "Miloslav Marel",
     "email": "miloslav.marel@gem.cz"

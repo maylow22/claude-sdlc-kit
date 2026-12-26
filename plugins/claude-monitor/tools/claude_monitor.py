@@ -9,6 +9,7 @@ Data sources:
   - .../<sid>/subagents/agent-*      -> subagent tree (agentType, spawnDepth, tokens)
   - ~/.claude/monitor/notify/*.json  -> Notification hook: session is waiting on the user
   - every transcript under projects/  -> the statistics view: tokens per project per day
+  - ~/.claude/sdlc/sdlc.sqlite3      -> the work view: runs of the `feature` plugin, see work.py
 
 Nothing is registered at start-up and no state is kept between requests: every /api/state
 re-reads all of the above, so a session older than the server appears on the next poll
@@ -34,6 +35,9 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
+
+import work
 
 PROJECTS = Path.home() / ".claude" / "projects"
 SESSIONS = Path.home() / ".claude" / "sessions"
@@ -856,6 +860,8 @@ def build_state() -> dict:
             1 for r in {r for r in roots.values() if r}
             if read_backlog(Path(r) / "BACKLOG.md")
         ),
+        # the same question for the work view: did the `feature` plugin ever run here
+        "runs": work.count(),
     }
     return {
         "now": time.time(),
@@ -1241,6 +1247,7 @@ def build_backlog() -> dict:
     return {
         "now": time.time(),
         "waiting": waiting_count(sessions),
+        "runs": work.count(),
         "projects": sorted(projects, key=lambda p: p["name"]),
     }
 
@@ -1261,12 +1268,74 @@ def waiting_count(sessions: list[dict]) -> int:
     return k
 
 
+def pid_held(sid: str) -> dict | None:
+    """The session, when it is one registry() cannot see: a headless run (`claude -p`) has no
+    messaging socket, only a process. The confinement described there turns the signal down,
+    but a refusal still says that the process exists."""
+    for f in SESSIONS.glob("*.json"):
+        try:
+            s = json.loads(f.read_text())
+            if s.get("sessionId") != sid or s.get("messagingSocketPath"):
+                continue
+            os.kill(int(s["pid"]), 0)
+        except PermissionError:
+            pass
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+        return s
+    return None
+
+
+def session_lookup(sessions: list[dict]):
+    """What the work view asks about the session behind a run; None when it is gone. Answers
+    lazily, so the process table is read only when some run has a living session."""
+    known = {s["sessionId"]: s for s in sessions}
+    procs: dict | None = None
+
+    def look(sid: str) -> dict | None:
+        nonlocal procs
+        s = known.get(sid) or pid_held(sid)
+        if not s:
+            return None
+        if procs is None:
+            procs = proc_table()
+        path = transcript(sid)
+        try:
+            mtime = os.stat(path).st_mtime if path else 0
+        except OSError:
+            mtime = 0
+        busy = working(s.get("status")) or (
+            # the main agent sits idle while its agents work in the background; and a
+            # headless session has no prompt to sit at, being there is its work
+            not s.get("messagingSocketPath")
+            or any(a["state"] not in ("done", "stopped") for a in
+                   (subagents(path, sid) if path else [])))
+        return {"working": busy, "attention": attention(s, sid, mtime), "pid": s.get("pid"),
+                "cwd": s.get("cwd", ""), "host": (host(s.get("pid"), procs) or {}).get("app")}
+    return look
+
+
+def build_work() -> dict:
+    sessions = registry()
+    return {"now": time.time(), "waiting": waiting_count(sessions),
+            **work.overview(session_lookup(sessions))}
+
+
+def build_run(query: str) -> dict | None:
+    try:
+        run = int(parse_qs(query).get("id", [""])[0])
+    except ValueError:
+        return None
+    return work.detail(run, session_lookup(registry()))
+
+
 PAGE = r"""<!doctype html>
 <meta charset="utf-8"><title>Claudemon</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="icon" href="/icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="application-name" content="Claudemon">
 <meta name="apple-mobile-web-app-title" content="Claudemon">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#191817">
@@ -1502,6 +1571,132 @@ h1{font-size:16px;margin:0 0 16px;font-weight:650}
 .tip em{font-style:normal;font-variant-numeric:tabular-nums}
 .tip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
 .st-none{color:var(--dim);font-size:13px}
+/* --- the work view: the tickets of the `feature` plugin. Cards on the left, one ticket open on
+   the right; on a phone the detail is a sheet from the bottom. The frame of a card says what the
+   ticket needs, and only a ticket somebody is really working on moves. --- */
+#work{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+#work.open{grid-template-columns:minmax(0,1fr) 420px}
+.wk-main,#wk-side{min-width:0}
+.wk-top{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-bottom:12px}
+.wk-top .tabs{margin:0;flex-wrap:wrap}
+.wk-top .seg{margin-left:auto}
+.wk-top .tab i{width:7px;height:7px;border-radius:9px;background:var(--att)}
+.wk-cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr))}
+.wk-c{display:grid;grid-template-rows:auto 1fr auto auto;gap:4px;text-align:left;font:inherit;
+      color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;
+      padding:10px 12px 12px;cursor:pointer;min-height:124px;min-width:0}
+.wk-c:hover{border-color:var(--dim)}
+.wk-c.run{border-color:var(--busy-line)}
+.wk-c.ask{border-color:var(--att);background:var(--att-bg)}
+.wk-c.interrupted{border-style:dashed}
+.wk-c.on,.wk-c.on:hover{border-color:var(--fg)}
+.wk-c .top{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);min-height:18px}
+.wk-c .top b{color:var(--bar);font-weight:550;margin-right:auto;font-variant-numeric:tabular-nums;
+             white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk-c .top span{white-space:nowrap}
+.wk-c .ti{align-self:start;font-weight:560;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;
+          -webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.wk-c .say{font-size:12.5px;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;
+           -webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.wk-c.ask .say,.wk-q{color:var(--att-ink)}
+.wk-c .bar{height:3px;margin:4px 0 0}
+.wk-i{flex:none;width:16px;height:16px;display:grid;place-content:center;font-style:normal;
+      font-size:11px;font-weight:700;border-radius:99px;border:1.5px solid currentColor}
+.wk-i.run{border-top-color:transparent;color:var(--busy);animation:spin .9s linear infinite}
+.wk-i.ask{color:var(--att-ink)}
+.wk-i.idle,.wk-i.interrupted,.wk-i.dropped{color:var(--dim)}
+.wk-i.done{color:var(--idle)}
+.wk-none{color:var(--dim);padding:6px 0 10px;max-width:60ch}
+#wk-closed{margin-top:22px}
+.wk-ch{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-bottom:6px}
+.wk-ch h2{font-size:14px;margin:0;font-weight:620}
+.wk-ch h2 span{color:var(--dim);font-weight:400}
+#wk-q{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);
+      border-radius:7px;padding:4px 10px;width:min(260px,100%)}
+.wk-r{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;background:none;
+      border:1px solid transparent;border-radius:6px;padding:4px 7px;font:inherit;font-size:13px;
+      color:inherit;cursor:pointer}
+.wk-r:hover{background:var(--card)}
+.wk-r.on{background:var(--card);border-color:var(--bar)}
+.wk-r b{color:var(--bar);font-weight:500;flex:none;font-variant-numeric:tabular-nums}
+.wk-r span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-r small{color:var(--dim);flex:none}
+.wk-e{display:grid;grid-template-columns:86px 62px minmax(0,1fr);gap:0 10px;width:100%;padding:4px 7px;
+      font:inherit;font-size:13px;text-align:left;color:inherit;background:none;border:0;
+      border-radius:6px;cursor:pointer}
+.wk-e:hover{background:var(--card)}
+.wk-e time{color:var(--dim);font-variant-numeric:tabular-nums}
+.wk-e b{color:var(--bar);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-e p{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
+.wk-e em{font-style:normal;color:var(--fg)}
+.wk-e.bad em{color:var(--max)}.wk-e.q em{color:var(--att-ink)}.wk-e.ok em{color:var(--idle)}
+#wk-side{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px 18px;
+         position:sticky;top:18px;max-height:calc(100vh - 150px);overflow-y:auto;
+         overscroll-behavior:contain}
+.wk-h{display:flex;gap:10px;align-items:flex-start}
+.wk-h>div{flex:1;min-width:0}
+.wk-h small{color:var(--dim);font-size:12px}
+.wk-h h2{font-size:17px;line-height:1.3;margin:1px 0 3px;font-weight:620;overflow-wrap:anywhere}
+.wk-h code,.wk-b code{font-size:11.5px;overflow-wrap:anywhere;color:var(--dim)}
+.wk-x{background:none;border:0;color:var(--dim);font-size:20px;line-height:1;cursor:pointer;
+      padding:6px 8px;margin:-6px -8px 0 0;border-radius:6px}
+.wk-x:hover{color:var(--fg)}
+.wk-act{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.wk-act:empty{display:none}
+.wk-ask{background:var(--att-bg);border:1px solid var(--att);border-radius:9px;padding:10px 12px;
+        margin-top:12px;font-size:13px;overflow-wrap:anywhere}
+.wk-ask h3{color:var(--att-ink);font-size:13px;margin:0 0 4px;font-weight:620}
+.wk-ask p{margin:0;white-space:pre-line}
+.wk-ask ul{margin:6px 0 0;padding-left:18px}
+.wk-ask small{display:block;color:var(--dim);margin-top:7px}
+.wk-sum{display:flex;gap:26px;margin:16px 0 8px}
+.wk-sum b{display:block;font-size:18px;font-weight:550;font-variant-numeric:tabular-nums}
+.wk-sum span{font-size:12px;color:var(--dim)}
+.wk-s{border-top:1px solid var(--line)}
+.wk-s summary,.wk-s .sm{display:flex;align-items:center;gap:9px;padding:8px 0;cursor:pointer;list-style:none}
+.wk-s summary::-webkit-details-marker{display:none}
+.wk-s summary::after{content:"\203a";color:var(--dim);transition:transform .12s;width:8px}
+.wk-s[open] summary::after{transform:rotate(90deg)}
+.wk-s summary:hover b{color:var(--busy)}
+.wk-s .sm{cursor:default;color:var(--dim);padding-right:17px}
+.wk-s b{font-weight:550;font-size:13.5px}
+.wk-s .d{width:8px;height:8px;border-radius:9px;border:1px solid var(--rest);flex:none}
+.wk-s .d.done{background:var(--rest)}
+.wk-s .d.run{background:var(--busy);border-color:var(--busy)}
+.wk-s .d.ask{background:var(--att);border-color:var(--att)}
+.wk-s .d.bad{background:var(--max);border-color:var(--max)}
+.wk-s .m{margin-left:auto;color:var(--dim);font-size:12px;text-align:right}
+.wk-v{font-size:11px;font-weight:600;letter-spacing:.03em;color:var(--dim)}
+.wk-v.ok{color:var(--idle)}.wk-v.bad{color:var(--max)}.wk-v.q{color:var(--att-ink)}
+.wk-b{padding:0 0 10px 17px;font-size:13px;overflow-wrap:anywhere}
+.wk-t+.wk-t{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}
+.wk-t p{margin:3px 0}
+.wk-t .hd{display:flex;gap:8px;flex-wrap:wrap;color:var(--dim);font-size:12px}
+.wk-t .back{color:var(--max)}
+.wk-f{border-left:2px solid var(--line);padding:1px 0 1px 9px;margin:8px 0}
+.wk-f.bad{border-color:var(--max)}
+.wk-f small{color:var(--dim)}
+.wk-f p{margin:2px 0}
+.wk-nt{color:var(--dim);margin:6px 0 0;padding-left:16px}
+.wk-ev{margin:6px 0}
+.wk-ev summary{cursor:pointer;display:block;padding:2px 0}
+.wk-ev summary::after{content:none!important}
+.wk-ev pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;
+           font-size:11.5px;max-height:300px;overflow:auto;white-space:pre-wrap;margin:4px 0}
+#wk-veil{display:none}
+@media (max-width:900px){
+  #work.open{grid-template-columns:minmax(0,1fr)}
+  #wk-side{position:fixed;z-index:8;left:0;right:0;bottom:0;top:auto;max-height:86dvh;
+           border-radius:16px 16px 0 0;border-width:1px 0 0;padding-bottom:28px}
+  #work.open #wk-veil{display:block;position:fixed;inset:0;z-index:7;background:rgba(0,0,0,.5);border:0}
+  #wk-q{font-size:16px}  /* anything smaller makes iOS zoom the page in on focus */
+  .wk-x{padding:12px 14px;margin:-12px -14px 0 0}
+  .wk-e{grid-template-columns:86px minmax(0,1fr)}
+  .wk-e p{grid-column:1/3;white-space:normal}
+  .desc{display:none}
+  .tabs{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){.wk-i.run{animation:none;border-top-color:currentColor}}
 </style>
 <script>
 // The root has to carry the theme before the first paint, otherwise a light-mode reload
@@ -1522,11 +1717,28 @@ document.documentElement.dataset.theme = _th === "light" || _th === "dark" ? _th
 <h1>Claudemon</h1>
 <div class="tabs">
   <button class="tab on" data-v="sessions" onclick="setView('sessions')"><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect width="5" height="5" rx="1.2"/><rect x="7" width="5" height="5" rx="1.2"/><rect y="7" width="5" height="5" rx="1.2"/><rect x="7" y="7" width="5" height="5" rx="1.2"/></svg>sessions</button>
+  <button class="tab" data-v="work" onclick="setView('work')"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="2" cy="6" r="1.2"/><path d="M3.4 6h5.2"/><circle cx="10" cy="6" r="1.2"/></svg>work</button>
   <button class="tab" data-v="backlog" onclick="setView('backlog')"><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect y="1" width="3" height="3" rx="1"/><rect x="4.7" y="2" width="7.3" height="1.4" rx=".7"/><rect y="8" width="3" height="3" rx="1"/><rect x="4.7" y="9" width="7.3" height="1.4" rx=".7"/></svg>backlog</button>
   <button class="tab" data-v="stats" onclick="setView('stats')"><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect y="6" width="3" height="6" rx="1"/><rect x="4.5" y="2" width="3" height="10" rx="1"/><rect x="9" y="4" width="3" height="8" rx="1"/></svg>statistics</button>
 </div>
 <div class="kpis" id="kpis"></div>
 <div class="grid" id="grid"></div>
+<div id="work" hidden>
+  <div class="wk-main">
+    <div id="wk-top"></div>
+    <div id="wk-body"></div>
+    <!-- outside of what is repainted: a search box thrown away every three seconds cannot be
+         typed into -->
+    <section id="wk-closed" hidden>
+      <div class="wk-ch"><h2>Finished <span id="wk-n"></span></h2>
+        <input id="wk-q" type="search" placeholder="Search finished tickets"
+          aria-label="Search finished tickets"></div>
+      <div id="wk-list"></div>
+    </section>
+  </div>
+  <button id="wk-veil" aria-label="Close detail" hidden></button>
+  <aside id="wk-side" aria-label="Ticket detail" hidden></aside>
+</div>
 <div id="backlog" hidden></div>
 <div id="stats" hidden></div>
 <div class="tip" id="tip" hidden></div>
@@ -2278,9 +2490,301 @@ async function tickStats(force){
   paintStats();
 }
 
-// which view is painted; only one of the three shows at a time - with eight sessions the
+// --- the work view: tickets the `feature` plugin runs, read from its state database ---
+// Nothing here acts on a ticket. The page shows where a run is, what its checks found and what
+// it waits for; an answer is still typed in the session, which one button brings to the front.
+const WK_STEP = {requirements: "Requirements", plan: "Plan", "plan-review": "Plan review",
+  approval: "Approval", code: "Code", e2e: "E2E", lint: "Lint", review: "Review", docs: "Docs",
+  security: "Security", consultation: "Consultation"};
+const WK_STATE = {run: "Working", ask: "Needs you", idle: "Session is idle",
+  interrupted: "Interrupted", done: "Done", dropped: "Dropped"};
+const WK_ICON = {run: "", ask: "?", idle: "\u2013", interrupted: "!", done: "\u2713", dropped: "\u00d7"};
+const WK_GOOD = ["PASS", "CLEAN", "WRITTEN"], WK_BAD = ["CHANGES", "FAIL", "HANDBACK"];
+const WK_SERIOUS = ["critical", "high", "blocker", "major", "blocking", "change", "handback"];
+let wk = null, wkRun = null;  // the last overview, the last detail
+let wkProj = load("wk-proj", null), wkSel = load("wk-sel", null), wkLog = load("wk-log", false);
+let wkFold = {};              // step name -> open or closed by hand; anything else is the default
+
+const wkEl = id => document.getElementById(id);
+const wkTime = iso => Date.parse(iso) / 1000;
+const wkTok = t => t.tokens_in + t.tokens_out + t.cache_read + t.cache_write;
+const wkStep = s => WK_STEP[s] || s;
+const wkIcon = s => `<i class="wk-i ${s}" role="img" aria-label="${WK_STATE[s]}">${WK_ICON[s]}</i>`;
+const wkVerdict = v => v ? `<span class="wk-v ${WK_GOOD.includes(v) ? "ok"
+  : WK_BAD.includes(v) ? "bad" : ""}">${esc(v)}</span>` : "";
+
+// Written only when it changed, and with the focus put back: a repaint every three seconds
+// would otherwise take the keyboard, the scroll and a text selection away from the reader.
+function wkPut(el, html){
+  if(el._html === html) return;
+  el._html = html;
+  const key = el.contains(document.activeElement) && document.activeElement.dataset.k;
+  el.innerHTML = html;
+  if(key) el.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({preventScroll: true});
+}
+
+function wkWhen(iso, now){
+  const d = new Date(iso), p = x => String(x).padStart(2, "0");
+  const t = p(d.getHours()) + ":" + p(d.getMinutes());
+  return d.toDateString() === new Date(now * 1000).toDateString() ? t
+    : d.toLocaleDateString(undefined, {month: "short", day: "numeric"}) + " " + t;
+}
+
+function wkCard(r){
+  const say = r.question ? r.question.text
+    : r.state === "interrupted" ? "Interrupted, its session is gone"
+    : r.state === "idle" ? "Session is idle" : "";
+  return `<button class="wk-c ${r.state}${r.id === wkSel ? " on" : ""}" data-run="${r.id}"
+      data-k="c${r.id}"><span class="top"><b>${esc(r.ticket)}</b>${
+      r.round > 1 ? `<span>round ${r.round}</span>` : ""}${
+      r.step ? `<span>${esc(wkStep(r.step))}</span>` : ""}${wkIcon(r.state)}</span>
+    <span class="ti">${esc(r.title || r.ticket)}</span>
+    <span class="say">${esc(say)}</span>
+    <span class="bar" role="img" aria-label="${r.done} of ${r.steps} steps have a result"
+      ><i style="width:${Math.round(100 * r.done / r.steps)}%"></i></span></button>`;
+}
+
+// one line per event, newest first
+function wkEvent(e, now){
+  const step = e.step ? wkStep(e.step) + (e.round > 1 ? ` (round ${e.round})` : "") : "";
+  const [cls, what] =
+      e.kind === "return" ? ["bad", `${wkStep(e.step)} \u2192 ${wkStep(e.to)}`]
+    : e.kind === "asked" ? ["q", "Asked"]
+    : e.kind === "question" ? ["q", `${step} asks`]
+    : e.kind === "answered" ? ["", "Answered"]
+    : e.kind === "start" ? ["", "Started"]
+    : !e.step ? [e.kind === "done" ? "ok" : "", WK_STATE[e.kind] || e.kind]
+    : e.kind === "done" ? [WK_BAD.includes(e.verdict) ? "bad" : "", step + (e.verdict ? " " + e.verdict : "")]
+    : [e.kind === "failed" ? "bad" : "", `${step} ${e.kind}`];
+  const text = e.step || e.kind === "asked" || e.kind === "answered" ? e.text : "";
+  return `<button class="wk-e ${cls}" data-run="${e.run}" title="${esc(text)}"
+    ><time>${esc(wkWhen(e.at, now))}</time><b>${esc(e.ticket)}</b><p><em>${esc(what)}</em>${
+    text ? " &nbsp;" + esc(text) : ""}</p></button>`;
+}
+
+function wkPaint(){
+  const top = wkEl("wk-top"), main = wkEl("wk-body"), closed = wkEl("wk-closed");
+  if(wk.problem || !wk.projects.length){
+    wkPut(top, "");
+    wkPut(main, `<div class="wk-none">${wk.problem ? esc(wk.problem)
+      : "No ticket has been started yet. <code>/feature:start</code> begins one."}</div>`);
+    closed.hidden = true;
+    return;
+  }
+  let p = wk.projects.find(x => x.root === wkProj);
+  if(!p){  // one that needs the user first, then one with anything going on
+    p = wk.projects.find(x => x.runs.some(r => r.state === "ask"))
+      || wk.projects.find(x => x.runs.length) || wk.projects[0];
+    wkProj = p.root;
+  }
+  const picker = wk.projects.length > 1 ? `<div class="tabs">` + wk.projects.map(x =>
+      `<button class="tab${x === p ? " on" : ""}" data-proj="${esc(x.root)}"
+        data-k="p${esc(x.root)}" title="${esc(x.root)}">${esc(x.name)} &middot; ${x.runs.length}${
+        x.runs.some(r => r.state === "ask") ? `<i role="img" aria-label="needs you"></i>` : ""
+      }</button>`).join("") + `</div>` : `<span class="sub">${esc(p.name)}</span>`;
+  wkPut(top, `<div class="wk-top">${picker}<div class="seg">${[[false, "Tickets"], [true, "Log"]]
+    .map(([v, l]) => `<button class="${v === wkLog ? "on" : ""}" aria-pressed="${v === wkLog}"
+      data-log="${v}" data-k="l${v}">${l}</button>`).join("")}</div></div>`);
+  // whoever needs something comes first, the rest stays in the order it was started in
+  const rank = r => r.state === "ask" ? 0 : r.state === "run" ? 1 : 2;
+  const runs = [...p.runs].sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+  wkPut(main, wkLog ? p.log.map(e => wkEvent(e, wk.now)).join("")
+    : runs.length ? `<div class="wk-cards">${runs.map(wkCard).join("")}</div>`
+    : `<div class="wk-none">Nothing is in progress here.</div>`);
+  closed.hidden = wkLog || !p.closed.length;
+  wkEl("wk-n").textContent = p.closed.length;
+  const q = wkEl("wk-q").value.trim().toLowerCase();
+  const hits = p.closed.filter(r => !q || (r.ticket + " " + (r.title || "")).toLowerCase().includes(q));
+  wkPut(wkEl("wk-list"), hits.slice(0, 50).map(r => `<button class="wk-r${
+      r.id === wkSel ? " on" : ""}" data-run="${r.id}" data-k="r${r.id}"><b>${esc(r.ticket)}</b><span>${
+      esc(r.title || "")}</span><small>${r.state === "dropped" ? "dropped, " : ""}${
+      esc(wkWhen(r.finished, wk.now))}</small></button>`).join("")
+    + (hits.length > 50 ? `<div class="wk-none">${hits.length - 50} more, search to narrow it down.</div>`
+      : hits.length ? "" : `<div class="wk-none">No finished ticket matches.</div>`));
+}
+
+function wkFinding(f){
+  return `<div class="wk-f${WK_SERIOUS.includes(f.severity) ? " bad" : ""}"><small>${
+    esc(f.severity)} &middot; <code>${esc(f.where)}</code></small><p>${esc(f.what)}</p>${
+    f.fix ? `<p><small>Fix:</small> ${esc(f.fix)}</p>` : ""}</div>`;
+}
+
+function wkEvidence(e, key){
+  const sc = e.scenarios.length ? " &middot; " + esc(e.scenarios.join(", ")) : "";
+  return `<details class="wk-ev" data-fold="${esc(key)}"${wkFold[key] ? " open" : ""}
+    ><summary><span class="wk-v ${e.exit ? "bad" : "ok"}">${e.exit ? "exit " + e.exit : "passed"}</span>
+    <code>${esc(e.command)}</code> <small class="sub">${dur(e.seconds)}${sc}</small></summary
+    ><pre tabindex="0">${esc(e.output) || "no output"}</pre></details>`;
+}
+
+function wkTry(a, step, now){
+  const took = a.state === "running" ? "for " + ago(wkTime(a.started), now)
+    // an interrupted attempt is closed when somebody finds it, which may be days later
+    : a.finished && a.state !== "interrupted" && a.state !== "skipped"
+      ? dur(wkTime(a.finished) - wkTime(a.started)) : "";
+  const tok = a.reports.map(r => r.tokens).concat(a.tokens).filter(Boolean);
+  const bits = [`Round ${a.round}`, a.state === "done" ? "" : a.state, took,
+    tok.length ? n(tok.reduce((s, t) => s + wkTok(t), 0)) + " tokens" : ""].filter(Boolean);
+  const reports = a.reports.map(r => {
+    const x = r.result, many = a.reports.length > 1;
+    return (many ? `<p><b>${esc(r.type)}</b> ${wkVerdict(x.verdict)}</p>` : "")
+      + (x.summary && (many || x.summary !== a.summary) ? `<p>${esc(x.summary)}</p>` : "")
+      + (r.problem ? `<p class="back">Report refused: ${esc(r.problem)}</p>` : "")
+      + (x.question ? `<p class="wk-q">${esc(x.question)}</p>` : "")
+      + (x.findings || []).map(wkFinding).join("")
+      + (x.files && x.files.length ? `<p><small>Changed:</small> ${
+          x.files.map(f => `<code>${esc(f)}</code>`).join(", ")}</p>` : "")
+      + (x.notes && x.notes.length ? `<ul class="wk-nt">${
+          x.notes.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : "");
+  }).join("");
+  return `<div class="wk-t"><div class="hd"><span>${esc(bits.join(" \u00b7 "))}</span>${
+      wkVerdict(a.verdict)}</div>${a.summary ? `<p>${esc(a.summary)}</p>` : ""}${
+      a.returnTo ? `<p class="back">Sent back to ${esc(wkStep(a.returnTo))}: ${esc(a.returnReason)}</p>` : ""}${
+      reports}${a.evidence.map((e, i) => wkEvidence(e, `${step}/${a.round}/${i}`)).join("")}</div>`;
+}
+
+function wkStepRow(s, r){
+  const last = s.attempts[s.attempts.length - 1], cur = r.step === s.step;
+  if(!last) return `<div class="wk-s no"><div class="sm"><i class="d${
+    cur && (r.state === "run" || r.state === "ask") ? " " + r.state : ""}"></i><b>${
+    esc(wkStep(s.step))}</b>${cur ? `<span class="m">next</span>` : ""}</div></div>`;
+  const bad = last.state === "failed" || WK_BAD.includes(last.verdict);
+  const dot = last.state === "running" ? (r.state === "ask" ? "ask" : r.state === "run" ? "run" : "")
+    : last.state === "question" ? "ask" : bad ? "bad" : last.state === "done" ? "done" : "";
+  const found = last.reports.reduce((k, x) => k + (x.result.findings || []).length, 0);
+  // what the row says without being opened: how it ended, or why it does not count
+  const info = [s.outdated ? "before the last change" : "",
+    last.state !== "done" && last.state !== "running" ? last.state : "",
+    found ? found + (found > 1 ? " findings" : " finding") : "",
+    s.attempts.length > 1 ? s.attempts.length + " rounds" : ""].filter(Boolean);
+  const open = s.step in wkFold ? wkFold[s.step] : cur;
+  return `<details class="wk-s" data-fold="${esc(s.step)}"${open ? " open" : ""}
+    ><summary data-k="s${esc(s.step)}"><i class="d ${dot}"></i><b>${esc(wkStep(s.step))}</b>${
+    wkVerdict(last.verdict)}<span class="m">${esc(info.join(", "))}</span></summary><div class="wk-b">${
+    [...s.attempts].reverse().map(a => wkTry(a, s.step, r.now)).join("")}</div></details>`;
+}
+
+function wkDetail(r){
+  if(r.problem) return `<div class="wk-none">${esc(r.problem)}</div>`;
+  const all = r.list.flatMap(s => s.attempts), sess = r.session;
+  const tok = all.flatMap(a => a.reports.map(x => x.tokens).concat(a.tokens)).filter(Boolean);
+  // time inside steps that ended on their own; a gap between them belongs to nobody
+  const spent = all.filter(a => a.finished && !["interrupted", "skipped"].includes(a.state))
+    .reduce((s, a) => s + wkTime(a.finished) - wkTime(a.started), 0);
+  const cmd = "/feature:start " + r.ticket;
+  const act = [];
+  if(sess && sess.host) act.push(`<button class="go" data-focus="${esc(String(sess.pid))}"
+    data-cwd="${esc(sess.cwd)}" data-k="focus">${label("wk:focus", "\u2197 " + esc(sess.host))}</button>`);
+  if(r.state === "interrupted") act.push(`<button class="go" data-copy="${esc(cmd)}" data-k="copy"
+    >${label("wk:copy", "copy " + esc(cmd))}</button>`);
+  const q = r.question;
+  return `<div class="wk-h"><div><small>${esc(r.ticket)} &middot; <span class="${
+      r.state === "ask" ? "wk-q" : ""}">${WK_STATE[r.state]}${
+      r.step ? " &middot; " + esc(wkStep(r.step)) : ""}</span></small>
+      <h2>${esc(r.title || r.ticket)}</h2>${r.branch ? `<code>${esc(r.branch)}</code>` : ""}</div>
+      <button class="wk-x" data-shut data-k="shut" aria-label="Close detail">&times;</button></div>
+    <div class="wk-act">${act.join("")}</div>`
+    + (q ? `<section class="wk-ask" aria-label="Open question"><h3>${
+        r.state === "ask" ? "Waiting for your answer" : "Asked before the session ended"}${
+        q.asked ? ", " + ago(wkTime(q.asked), r.now) : ""}</h3><p>${esc(q.text)}</p>${
+        q.options.length ? `<ul>${q.options.map(o => `<li>${esc(o)}</li>`).join("")}</ul>` : ""}<small>${
+        r.state === "ask" ? "Answer it in the session."
+          : `Continue the ticket in <code>${esc(r.worktree)}</code>.`}</small></section>`
+      : r.state === "interrupted" ? `<section class="wk-ask"><h3>Interrupted</h3><p>Nothing saved is lost.`
+        + ` Run the command above in <code>${esc(r.worktree)}</code> to continue.</p></section>` : "")
+    + `<div class="wk-sum"><div><b>${spent ? dur(spent) : "\u2013"}</b><span>in finished steps</span></div><div><b>${
+        tok.length ? n(tok.reduce((s, t) => s + wkTok(t), 0)) : "\u2013"}</b><span>${
+        tok.length ? "tokens measured" : "tokens not measured"}</span></div></div>`
+    + r.list.map(s => wkStepRow(s, r)).join("")
+    + (r.evidence.length ? `<div class="wk-s"><div class="wk-b" style="padding-top:8px"><b>Runs outside a step</b>${
+        r.evidence.map((e, i) => wkEvidence(e, "out/" + i)).join("")}</div></div>` : "")
+    + (r.decisions.length ? `<div class="wk-s"><div class="wk-b" style="padding-top:8px"><b>Decisions</b>${
+        r.decisions.map(d => `<div class="wk-f"><small>${esc(wkWhen(d.answered, r.now))}, ${
+          esc(d.by || "")}</small><p>${esc(d.text)}</p><p>\u2192 ${esc(d.answer)}</p></div>`).join("")
+      }</div></div>` : "");
+}
+
+function wkSide(){
+  const side = wkEl("wk-side"), open = wkSel !== null && !!wkRun && wkRun.id === wkSel;
+  side.hidden = wkEl("wk-veil").hidden = !open;
+  wkEl("work").classList.toggle("open", open);
+  if(open) wkPut(side, wkDetail(wkRun));
+}
+
+function wkOpen(id){
+  if(id !== wkSel){ wkFold = {}; wkEl("wk-side").scrollTop = 0; }
+  wkSel = id;
+  save("wk-sel", id);
+  if(id === null){ wkRun = null; wkSide(); wkPaint(); return; }
+  tick();
+}
+
+async function tickWork(){
+  const d = await (await fetch("/api/work")).json();
+  let run = null, id = wkSel;
+  if(id !== null){
+    const r = await fetch("/api/work/run?id=" + encodeURIComponent(id));
+    // the stored ticket may be gone with its database; anything but 404 is a real failure
+    if(r.ok) run = {...await r.json(), id, now: d.now};
+    else if(r.status !== 404) throw new Error("HTTP " + r.status);
+  }
+  setWorkTab(d.projects.length > 0 || !!d.problem);
+  if(view !== "work") return;
+  wk = d;
+  if(id === wkSel){  // unless another ticket was opened while this one was on its way
+    wkRun = run;
+    if(!run) wkSel = null;
+  }
+  stamp();
+  wkPaint();
+  wkSide();
+  document.title = (d.waiting ? `(${d.waiting}) ` : "") + "Claudemon";
+}
+
+wkEl("wk-q").addEventListener("input", () => { if(wk) wkPaint(); });
+wkEl("wk-veil").addEventListener("click", () => wkOpen(null));
+addEventListener("keydown", e => {
+  if(e.key === "Escape" && view === "work" && wkSel !== null){
+    const back = wkSel;
+    wkOpen(null);
+    document.querySelector(`#work [data-run="${back}"]`)?.focus();
+  }
+});
+// The click and not `toggle`: that one fires for a repaint too, and a step opened only because
+// it is the current one would then stay open after the run has moved on.
+wkEl("wk-side").addEventListener("click", e => {
+  const box = e.target.closest("summary")?.parentElement;
+  if(box) wkFold[box.dataset.fold] = !box.open;
+});
+wkEl("work").addEventListener("click", async ev => {
+  const b = ev.target.closest("button");
+  if(!b) return;
+  const d = b.dataset;
+  if("run" in d) wkOpen(Number(d.run) === wkSel && !wkLog ? null : Number(d.run));
+  else if("shut" in d) wkOpen(null);
+  else if("log" in d){ wkLog = d.log === "true"; save("wk-log", wkLog); wkPaint(); }
+  else if("proj" in d){
+    wkProj = d.proj;
+    save("wk-proj", wkProj);
+    wkOpen(null);
+  } else if("copy" in d){
+    try { await navigator.clipboard.writeText(d.copy); flash("wk:copy", "\u2713 copied", 2500); }
+    catch (e) { flash("wk:copy", "\u2717 " + String(e.message || e).slice(0, 30), 4000); }
+  } else if("focus" in d){
+    try {
+      const r = await (await fetch("/api/focus", {method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({pid: Number(d.focus), cwd: d.cwd})})).json();
+      if(!r.ok) throw new Error(r.error || "failed");
+      flash("wk:focus", "\u2713", 2500);
+    } catch (e) { flash("wk:focus", "\u2717 " + String(e.message || e).slice(0, 30), 5000); }
+  }
+});
+
+
+// which view is painted; only one of them shows at a time - with eight sessions the
 // board would be a scroll away, which is not a board
-const VIEWS = ["sessions", "backlog", "stats"];
+const VIEWS = ["sessions", "work", "backlog", "stats"];
 let view = load("view", "sessions");
 if(!VIEWS.includes(view)) view = "sessions";
 
@@ -2302,6 +2806,20 @@ function setBacklogTab(on){
   paintBacklogTab();
   if(!on && view === "backlog") setView("sessions");  // the board just went away under it
 }
+
+// the same for the work view, which is there once the `feature` plugin has recorded a run
+let hasWork = load("has-work", true);
+if(view === "work" && !hasWork) view = "sessions";
+function paintWorkTab(){
+  document.querySelector('.tab[data-v="work"]').hidden = !hasWork;
+}
+function setWorkTab(on){
+  if(on === hasWork) return;
+  hasWork = on;
+  save("has-work", on);
+  paintWorkTab();
+  if(!on && view === "work") setView("sessions");
+}
 function setView(v){
   view = v;
   save("view", v);
@@ -2311,6 +2829,7 @@ function setView(v){
   document.querySelectorAll(".tab[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === v));
   document.getElementById("kpis").hidden = v !== "sessions";
   document.getElementById("grid").hidden = v !== "sessions";
+  document.getElementById("work").hidden = v !== "work";
   document.getElementById("backlog").hidden = v !== "backlog";
   document.getElementById("stats").hidden = v !== "stats";
   document.getElementById("tip").hidden = true;
@@ -2327,6 +2846,7 @@ function stamp(){
 async function tickBacklog(){
   const d = await (await fetch("/api/backlog")).json();
   setBacklogTab(d.projects.length > 0);
+  setWorkTab(d.runs > 0);
   stamp();
   document.getElementById("backlog").innerHTML = board(d);
   document.title = (d.waiting ? `(${d.waiting}) ` : "") + "Claudemon";
@@ -2334,11 +2854,13 @@ async function tickBacklog(){
 
 async function tick(){
   try {
+    if(view === "work"){ await tickWork(); return; }
     if(view === "backlog"){ await tickBacklog(); return; }
     if(view === "stats"){ await tickStats(); return; }
     const d = await (await fetch("/api/state")).json();
     const T = d.totals, now = d.now;
     setBacklogTab(T.backlogs > 0);
+    setWorkTab(T.runs > 0);
     const U = d.usage;
     stamp();
     // a tooltip is no use in the Dock app, which shows none - so it is said here as well
@@ -2382,6 +2904,7 @@ async function tick(){
 }
 applyTheme();  // the early script set the palette, this puts the choice on the button
 paintBacklogTab();
+paintWorkTab();
 setView(view);  // the markup ships with sessions open; a restored view has to take over
 arm();
 </script>
@@ -2438,6 +2961,17 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path.startswith("/api/backlog"):
             with _lock:
                 body = json.dumps(build_backlog()).encode()
+            ctype = "application/json"
+        elif self.path.startswith("/api/work/run?"):
+            with _lock:
+                run = build_run(self.path.partition("?")[2])
+            if run is None:
+                self.send_error(404)
+                return
+            body, ctype = json.dumps(run).encode(), "application/json"
+        elif self.path == "/api/work":
+            with _lock:
+                body = json.dumps(build_work()).encode()
             ctype = "application/json"
         elif self.path.startswith("/api/stats"):
             with _lock:

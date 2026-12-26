@@ -3,6 +3,25 @@
 Tickety, které opustily `BACKLOG.md`. Nejnovější nahoře. Nic z toho není práce,
 která by čekala na udělání.
 
+### BL-26 — Claudemon: tickety jen ke čtení
+**Closed:** 2026-12-26 · done · claude/eloquent-rubin-wdzqbd
+**Oblast:** UX · plugins/claude-monitor
+
+Databáze z BL-14 má uložené kroky, nálezy i dotazy, ale člověk je vidí jen příkazem v terminálu.
+Claudemon je ukáže hned, bez čekání na factory. Vyčleněno z BL-23, kterému zůstává ovládání.
+
+**Pozor:** stránka do databáze nezapisuje a neznámé schéma odmítne; animace jen u ticketu, na kterém
+session opravdu pracuje
+**Hotovo když:** stránka ukáže běžící tickety, kroky s koly a nálezy, čekající dotaz přímo v kartičce,
+log a hotové s hledáním; běh s mrtvou session je přerušený; na mobilu se nic neposouvá do strany
+
+**Řešení:** záložka `work`, čtení v `plugins/claude-monitor/tools/work.py`.
+
+- Vyzkoušeno v Chromiu na počítači i v rozměru iPhonu, světle i tmavě, nad databází ze skutečného běhu
+  doplněnou o vymyšlené tickety. Se skutečně běžící session a na macOS nezkoušeno.
+- Diagram závislostí tu není, závislosti přinese až BL-17. Cena v dolarech také ne, tokeny začne
+  sbírat BL-20.
+
 ### BL-14 — Uložený stav běhu a ověřený výsledek agentů
 **Closed:** 2026-12-26 · done · claude/eloquent-rubin-wdzqbd
 **Oblast:** workflow · plugins/feature

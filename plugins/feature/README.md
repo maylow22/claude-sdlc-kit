@@ -2,7 +2,7 @@
 
 A workflow for taking one feature from the task to the PR, plus the backlog it draws from.
 One namespace; what was agreed about a ticket lives in `.sdlc/<ticket>/`, how far its run got in a
-local database. The progress you see in the terminal and the subagents in [claude-monitor](../claude-monitor).
+local database. The progress you see in the terminal and in the `work` view of [claude-monitor](../claude-monitor).
 
 | Command | What it does |
 |---|---|
