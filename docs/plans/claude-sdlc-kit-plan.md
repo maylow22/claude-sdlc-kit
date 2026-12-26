@@ -117,7 +117,7 @@ Kontrolní agent kód neopravuje. Vydá verdikt CHANGES s nálezem a ticket se v
   | Testy | Nástroj, který je spustil |
   | Analýza v hlavním agentovi | Začíná spuštěním ticketu a končí uložením requirements.json přes CLI, které ho ověří |
 
-- **Kroky autora běží jako fork.** Dnes hlavní agent drží analýzu, plán, kód i opravy v jednom kontextu, ten roste a hranice kroků nejsou vidět. Fork je agent, který začne s celou dosavadní konverzací a s její už načtenou cache.
+- **Kroky autora běží jako fork (P13).** Dnes hlavní agent drží analýzu, plán, kód i opravy v jednom kontextu, ten roste a hranice kroků nejsou vidět. Fork je agent, který začne s celou dosavadní konverzací a s její už načtenou cache.
   - **Hlavní agent** načte zadání, udělá analýzu, mluví s člověkem a spouští kroky. Je to společný základ všech forků.
   - **Plán** napíše fork do souboru, schvaluje se v hlavní konverzaci. **Kód** píše další fork, který zná analýzu i schválený plán. Do hlavního kontextu se vrátí jen závěrečná zpráva.
   - **Opravy** dostane znovu agent, který psal kód. Když už není k dispozici, udělá je nový fork nad diffem a nálezy.
@@ -159,12 +159,13 @@ Kontrolní agent kód neopravuje. Vydá verdikt CHANGES s nálezem a ticket se v
 
 ## 6. Backlog v pořadí realizace
 
-Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim odpovídají tickety P01 = BL-13, P02 = BL-14, P12 = BL-24, P03 = BL-15, P04 = BL-16, P07 = BL-17, P11 = BL-23, P10 = BL-18, P08 = BL-19, P05 = BL-20, P06 = BL-21, P09 = BL-22. Před nimi se v BL-12 vyhodnotil [klikatelný prototyp UI](../prototypes/claudemon-ui.html). Co z něj plyne pro formát stavu, je zapsané u BL-12 v BACKLOG.done.md.
+Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim odpovídají tickety P01 = BL-13, P02 = BL-14, P13 = BL-25, P12 = BL-24, P03 = BL-15, P04 = BL-16, P07 = BL-17, P11 = BL-23, P10 = BL-18, P08 = BL-19, P05 = BL-20, P06 = BL-21, P09 = BL-22. Před nimi se v BL-12 vyhodnotil [klikatelný prototyp UI](../prototypes/claudemon-ui.html). Co z něj plyne pro formát stavu, je zapsané u BL-12 v BACKLOG.done.md.
 
 | Vydání | ID | Dodávka | Závisí na | Hotovo, když |
 |---|---|---|---|---|
 | 1 | P01 | Schéma FR/AC, složka ticketu, rozpad na požadavky a rozšíření plan review | — | Každý nový ticket měnící chování má nejméně jeden FR a AC. Nepokrytá část Done when i přidaný předpoklad jsou vidět. Změna textu projde bez scénářů. |
-| 1 | P02 | SQLite, revize, výsledky a CLI v pluginu feature | P01 | Dva worktrees stejného projektu se nepletou a po restartu lze obnovit běh. Plán, kód a opravy běží ve forku a jejich začátek i konec zapíše hook. Krok bez uloženého výsledku nepustí další a po konci běhu je přerušený. Každý pokus kroku má uložený výstup a důvod návratu. Schéma počítá s tokeny a otiskem diffu, jejich sběr přijde až s P05. |
+| 1 | P02 | SQLite, revize, výsledky a CLI v pluginu feature | P01 | Dva worktrees stejného projektu se nepletou a po restartu lze obnovit běh. Kontrolní agenti vracejí ověřený JSON, neplatný se neuloží. Krok bez uloženého výsledku nepustí další a po konci běhu je přerušený. Každý pokus kroku má uložený výstup a důvod návratu. Schéma počítá s tokeny a otiskem diffu, jejich sběr přijde až s P05. |
+| 1 | P13 | Plán, kód a opravy jako fork | P02 | Tyto kroky se zapíšou bez hlášení hlavního agenta. Fork bez názvu kroku nebo mimo pořadí se nespustí. Dotaz dojde k člověku a odpověď zpět témuž agentovi. Zabitý běh jde po obnovení dokončit. |
 | 1 | P12 | Založení projektu: audit se strukturovaným výsledkem a náprava | P02 | Na projektu bez testů a na projektu s rozbitými testy audit pozná obojí a doloží to. Položka ok bez důkazu skončí jako unknown. Druhé spuštění nezaloží stejný ticket znovu ani nepřepíše ruční úpravu. Přípravný příkaz z nastavení projde v čistém worktree. |
 | 1 | P03 | Výchozí běh v dočasném worktree a adaptér JUnit XML | P02, P12 | Pilotní chyba je RED, chybějící nová funkce MISSING, nedostupný runner BLOCKED a již funkční kontrola PASS. Výsledek je stejný před implementací i po ní. Na jednom skutečném projektu je změřeno, jak často skončí BLOCKED. |
 | 1 | P04 | Finální běh po security a podmínka uzavření v krocích 11 a 12 | P03 | Jediný neúspěšný, přeskočený nebo zastaralý scénář zabrání uzavření i s --yolo. Návrat spustí jen předepsaný okruh a po dvou kolech téhož kroku nebo při překročení cenového stropu se zastaví u člověka. |
@@ -176,7 +177,7 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 | později | P06 | Další akce z detailu ticketu: zopakování kontroly a vrácení s komentářem k řádku diffu | P05, P11 | Uživatel zopakuje jednu kontrolu a vrátí ticket s poznámkou přímo u řádku diffu. |
 | později | P09 | Další testovací a agentní adaptéry, historie a editor | P05, P07 | Druhý runner a druhý agent prokážou společný formát výsledků bez změny pravidel uzavření. |
 
-**Pořadí uvnitř prvního vydání.** P01 je užitečný sám a může vyjít samostatně. Pokus, jak program spustí ticket na pozadí, dozví se o jeho dotazu a předá mu odpověď, proběhl 2026-12-25 a vyšel. Zbývá ověřit dopad na předplatné na počítači uživatele. Zda jde stav kroku určit jen z hooků, ověřily pokusy z 2026-12-26 a vyšly, P02 na nich může stavět. P04 postaví zákaz uzavření na výchozím běhu teprve tehdy, když P03 na skutečném projektu nekončí většinou jako BLOCKED.
+**Pořadí uvnitř prvního vydání.** P01 je užitečný sám a může vyjít samostatně. Pokus, jak program spustí ticket na pozadí, dozví se o jeho dotazu a předá mu odpověď, proběhl 2026-12-25 a vyšel. Zbývá ověřit dopad na předplatné na počítači uživatele. Zda jde stav kroku určit jen z hooků, ověřily pokusy z 2026-12-26 a vyšly. P02 uloží stav a výsledky dnešních kontrolních agentů, P13 pak převede plán, kód a opravy na forky. Jdou tak vydat i vrátit zvlášť. Mezi nimi hlásí kroky autora hlavní agent přes CLI a hlídá je pojistka. P04 postaví zákaz uzavření na výchozím běhu teprve tehdy, když P03 na skutečném projektu nekončí většinou jako BLOCKED.
 
 **Orchestrace ve druhém vydání.** Jednotkou je ticket ve vlastním worktree, který projde celým /feature:start v jednom vlákně. Factory nad ním tickety pouze rozdává, sleduje a slévá. Seznam ticketů dodá uživatel nebo rozpad story, dál je postup stejný. Analýza proběhne jednou za story, ne znovu u každého podticketu. Nevracíme se k řetězu samostatných agentů, kde každý četl repo od začátku a commitoval vlastní artefakt.
 

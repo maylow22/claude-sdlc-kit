@@ -16,30 +16,39 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P01.
 **Hotovo když:** každý nový ticket měnící chování má nejméně jeden FR a AC, nepokrytá část
 `Done when` i přidaný předpoklad jsou vidět a změna textu projde bez scénářů
 
-### BL-14 — Uložený stav běhu a CLI
+### BL-14 — Uložený stav běhu a ověřený výsledek agentů
 **Oblast:** workflow · plugins/feature
 
 Stav běhu žije jen v konverzaci. Po pádu session se nedá navázat a factory ani GUI nemají
-co číst. Patří sem SQLite mimo git, revize, výsledky a CLI jako jediný zapisovatel. Závisí na
-BL-13. Pokus s programem bez LLM vyšel (`docs/experiments/README.md`). Do stavu z něj patří ID
-session, dotaz s možnostmi a zámek ticketu.
+co číst. Patří sem SQLite mimo git, revize, výsledky a CLI jako jediný zapisovatel. Do stavu patří
+i ID session, dotaz s možnostmi a zámek ticketu. Závisí na BL-13.
 
-Hlavní agent dnes drží analýzu, plán, kód i opravy v jednom kontextu a hranice kroků nejsou vidět.
-Plán, kód a opravy proto poběží jako fork: začne s dosavadní konverzací i její cache a začátek
-i konec zapíše hook. Hlavní agent udělá analýzu, mluví s člověkem a kroky spouští. Kontroly zůstávají
-čistí agenti. Testy zapíše nástroj, který je spustil. Hlavní agent může zapomenout krok spustit, proto
-další nezačne, dokud předchozí nemá uložený výsledek.
+Dnešní kontrolní agenti vrátí výsledek jako JSON, hook ho ověří a uloží. Testy zapíše nástroj, který
+je spustil. Kroky hlavního agenta (plán, kód, opravy) tady ještě hlásí sám přes CLI, spolehlivě je
+zachytí až BL-25. Další krok nezačne, dokud předchozí nemá uložený výsledek.
+Pokusy jsou v `docs/experiments/README.md`, podrobnosti v `docs/plans/claude-sdlc-kit-plan.md` pod P02.
 
-Pokusy v `docs/experiments/README.md` ověřily, že stav jde určit jen z hooků: pořadí kroků, dotaz, návrat
-k forku, vynechané hlášení i pád. Každý agent vrátí výsledek jako JSON, hook ho ověří a uloží. Na malém ticketu forky neušetřily, důvodem je spolehlivý stav.
-Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P02.
+**Pozor:** stav zapisuje nástroj, ne agent; claude-monitor databázi jen čte. Pokusy zkoušely hook jen
+na forcích, u čistých agentů je potřeba ho ověřit
+**Hotovo když:** každý kontrolní agent vrací ověřený JSON a neplatný výsledek se neuloží, dva worktrees
+stejného projektu se nepletou, po restartu lze běh obnovit, krok bez uloženého výsledku nepustí další
+a po konci běhu je přerušený a každý pokus kroku má uložený výstup a důvod návratu; schéma počítá
+s tokeny a otiskem diffu, jejich sběr přijde až s BL-20
 
-**Pozor:** stav zapisuje nástroj, ne agent; claude-monitor databázi jen čte
-**Hotovo když:** plán, kód a opravy běží ve forku, každý agent vrací ověřený JSON a neplatný výsledek
-se neuloží, dva worktrees stejného projektu
-se nepletou, po restartu lze běh obnovit, krok bez uloženého výsledku nepustí další a po konci běhu
-je přerušený a každý pokus kroku má uložený výstup a důvod návratu; schéma počítá s tokeny a otiskem diffu, jejich
-sběr přijde až s BL-20
+### BL-25 — Plán, kód a opravy jako fork
+**Oblast:** workflow · plugins/feature
+
+Hlavní agent drží analýzu, plán, kód i opravy v jednom kontextu. Hranice těchto kroků zná jen z toho,
+co sám nahlásí, a hlášení může zapomenout. Plán, kód a opravy proto poběží jako fork: začne s dosavadní
+konverzací i její cache a začátek i konec zapíše stejný hook jako u kontrolních agentů. Hlavní agent
+udělá analýzu, mluví s člověkem a kroky spouští. Opravy dostane agent, který psal kód. Závisí na BL-14.
+Pokusy jsou v `docs/experiments/README.md`, podrobnosti v `docs/plans/claude-sdlc-kit-plan.md` pod P13.
+
+**Pozor:** kontroly forkem být nesmí, zdědily by důvody autora. Na malém ticketu forky neušetřily,
+důvodem je spolehlivý stav
+**Hotovo když:** plán, kód a opravy běží ve forku a zapíšou se bez hlášení hlavního agenta, fork bez názvu
+kroku nebo mimo pořadí se nespustí, dotaz z forku dojde k člověku a odpověď zpět témuž agentovi
+a zabitý běh jde po obnovení dokončit
 
 ### BL-24 — Založení projektu: audit a náprava
 **Oblast:** workflow · plugins/feature
