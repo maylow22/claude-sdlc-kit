@@ -10,7 +10,7 @@ export const meta = {
 
 const LENSES = [
   ['input', 'Untrusted input and access: validation and escaping, SQL/command/template injection, authentication and authorization, missing ownership checks, IDOR, roles.'],
-  ['exposure', 'What leaks out: secrets in code, logs, error messages or the commit itself, data in API responses beyond what is intended, dependencies added in the diff, path traversal, uploads.'],
+  ['exposure', 'What leaks out: secrets in code, logs, error messages or the commit itself, sensitive data in the ticket record under .sdlc/, data in API responses beyond what is intended, dependencies added in the diff, path traversal, uploads.'],
   ['docs', 'Documentation in the diff (*.md, README, docs, wiki, comments in config samples): real secrets in examples, internal addresses and account names, a procedure that walks the reader into something unsafe, a missing step without which the result is insecure, a description promising more security than the code delivers.'],
 ]
 

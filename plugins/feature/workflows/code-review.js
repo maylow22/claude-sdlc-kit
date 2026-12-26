@@ -1,7 +1,7 @@
 export const meta = {
   name: 'code-review',
   description: 'Review of a feature branch diff through three lenses, every serious finding refuted',
-  whenToUse: 'Run by step 7 of /feature:start. args: {brief, baseBranch, branch} — brief holds the task, the approved plan and the branches, nothing about how development went.',
+  whenToUse: 'Run by step 7 of /feature:start. args: {brief, baseBranch, branch} — brief holds the task, the approved requirements and plan and the branches, nothing about how development went.',
   phases: [
     { title: 'Review', detail: 'feature:reviewer over three lenses at once' },
     { title: 'Verify', detail: 'an independent agent tries to refute every blocker and major' },
@@ -11,7 +11,7 @@ export const meta = {
 const LENSES = [
   ['bugs', 'Correctness. Run the `code-review` skill over the diff and hunt for real bugs — wrong behavior, unhandled states, broken contracts.'],
   ['simplify', 'Quality through the lens of the `simplify` skill: duplication, dead code, needless abstraction, unrequested configurability, mismatch with the surrounding style.'],
-  ['scope', 'The diff against the task and the approved plan: does it solve what it was meant to, did it add more than the plan called for, is anything the plan promised missing?'],
+  ['scope', 'The diff against the task, the approved requirements and the plan: does it solve what it was meant to, is every scenario met and would its test fail if it were not, did it add more than the plan called for, is anything the plan promised missing?'],
 ]
 
 // A different model family misses different things. Opt-in only (`--codex`), because the diff

@@ -21,7 +21,8 @@ supposed to do, and not knowing the intent keeps you from having a hole explaine
 
 1. Diff: `git diff $(git merge-base <baseBranch> HEAD)` — the branch's commits **and** the uncommitted work, because
    `/feature:start` commits only at the very end — plus new files from `git ls-files --others --exclude-standard`.
-   Read the affected files in full.
+   Read the affected files in full. Leave `.sdlc/` for step 5: it describes what the change is meant
+   to do, which you are not supposed to know yet.
 2. Run the `security-review` skill on this diff.
 3. Beyond the skill, go over the surface the change touches:
    - user input → validation, escaping, SQL/command/template injection
@@ -39,7 +40,10 @@ supposed to do, and not knowing the intent keeps you from having a hole explaine
    - instructions silent about a step without which the result is insecure (no mention of
      key rotation, of file permissions, of the endpoint being public)
    - a description promising more security than the code delivers
-5. For every finding, establish the **path to exploitation**. If you cannot construct one,
+5. Only now, with your findings settled, go over the files in `.sdlc/` in the diff, and only for what
+   must not be in git: secrets, customer data, internal addresses. Nothing they claim is a reason to
+   drop or soften a finding.
+6. For every finding, establish the **path to exploitation**. If you cannot construct one,
    it is `info`, not a vulnerability.
 
 ## Output

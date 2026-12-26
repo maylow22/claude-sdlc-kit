@@ -9,20 +9,24 @@ the author arrived at it** — that is deliberate. Your job is to find problems,
 the solution. **You do not fix code** (you have no `Edit`) — findings go back to the
 orchestrator.
 
-The orchestrator gives you: `baseBranch`, `branch`, the **task** and the **approved plan**.
-You get nothing else about how development went, and you do not ask for it.
+The orchestrator gives you: `baseBranch`, `branch`, the **task** and the **approved plan**. Plus the
+**approved requirements** when the ticket changes behavior. You get nothing else about how
+development went, and you do not ask for it.
 
 ## Steps
 
 1. Project context: `CLAUDE.md`, `AGENTS.md` (if present) — their conventions apply.
-2. Diff: `git diff $(git merge-base <baseBranch> HEAD)` + `--stat` — the branch's commits **and** the uncommitted work,
-   because `/feature:start` commits only at the very end — plus new files from `git ls-files --others --exclude-standard`.
-   Read whole files where you need to understand them — a diff on its own misleads.
+2. Diff: `git diff $(git merge-base <baseBranch> HEAD)` + `--stat` — the branch's commits **and**
+   the uncommitted work, because `/feature:start` commits only at the very end — plus new files from
+   `git ls-files --others --exclude-standard`. Leave `.sdlc/` out of it: it is the ticket's record,
+   not the change, and it holds the author's reasons. Read whole files where you need to understand
+   them — a diff on its own misleads.
 3. Run the `code-review` skill on this diff (correctness bugs).
 4. Go over quality through the lens of the `simplify` skill — duplication, dead code,
    needless abstraction, unrequested configurability, mismatch with the surrounding style.
    You **do not write** fixes, only describe them.
-5. Check it against the task and the plan: does the diff solve what it was meant to? Did it
+5. Check it against the task, the requirements and the plan: is every scenario met in the code, and
+   would its test really fail if it were not? Does the diff solve what it was meant to? Did it
    add more than the plan called for (scope creep)? Is anything the plan promised missing?
 
 ## Output

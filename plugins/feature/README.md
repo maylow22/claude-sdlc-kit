@@ -1,12 +1,12 @@
 # feature
 
 A workflow for taking one feature from the task to the PR, plus the backlog it draws from.
-One namespace, no state file and no tracking of its own — you see the progress in the terminal
-and the subagents in [claude-monitor](../claude-monitor).
+One namespace; what was agreed about a ticket lives in `.sdlc/<ticket>/`, the progress you see in the
+terminal and the subagents in [claude-monitor](../claude-monitor).
 
 | Command | What it does |
 |---|---|
-| `/feature:start <issue key \| URL \| BL-<n> \| description> [--fast\|--full] [--yolo] [--base <branch>] [--codex]` | the whole run: task → branch → plan → implementation → E2E → lint → review → fixes → docs → consultation → commit & PR. Which of the checking steps actually run is decided at the plan gate; `--yolo` answers that gate and the others with the workflow's own proposal, so a ticket with a task and `Done when` set in advance runs unattended to the consultation; `--base` starts the feature from a long-lived branch other than `develop`; `--codex` adds the Codex CLI as a fourth code-review lens |
+| `/feature:start <issue key \| URL \| BL-<n> \| description> [--fast\|--full] [--yolo] [--base <branch>] [--codex]` | the whole run: task → branch → requirements → plan → implementation → E2E → lint → review → fixes → docs → consultation → commit & PR. Which of the checking steps actually run is decided at the plan gate; `--yolo` answers that gate and the others with the workflow's own proposal, so a ticket with a task and `Done when` set in advance runs unattended to the consultation; `--base` starts the feature from a long-lived branch other than `develop`; `--codex` adds the Codex CLI as a fourth code-review lens |
 | `/feature:codex <what /feature:start takes>` | hands the whole `/feature:start` run over to Codex — a new cmux tab with an interactive Codex next to this session; the diff can come back here for review |
 | `/feature:plan-review [path to plan]` | adversarial review of the plan against the real code, before anything gets written |
 | `/feature:commit` | git commit, no emoji and no Co-Authored-By, in the language of the repo's history |
@@ -60,6 +60,39 @@ implementation straight onto `main`.
 If the project already has a live tracker (Jira, GitHub Issues, `TODO.md`), the skill uses that
 one and does not create a second file.
 
+## Requirements and scenarios
+
+`Done when` is one sentence, and part of it can get lost between the plan and the code. So in step 3
+`/feature:start` first breaks the task down: **every ticket that changes behavior has at least one
+requirement (FR) and every requirement at least one given / when / then scenario (AC)**, `--fast`
+included. A small ticket has one or two.
+
+It all lives in a versioned folder on the feature branch, `.sdlc/<ticket>/`: `requirements.json`,
+`plan.md`, `decisions.md` and at the end `summary.md`. The `requirements` **skill** holds the format.
+Once you approve the plan, the folder is committed on its own (not with `--yolo`); the gate says so.
+
+Whether nothing fell out is not left to the model that wrote it. `tools/sdlc.py` checks it:
+
+```bash
+python3 plugins/feature/tools/sdlc.py check .sdlc/BL-7              # print it, exit 1 when invalid
+python3 plugins/feature/tools/sdlc.py check .sdlc/BL-7 --approved   # and when it changed since the approval
+```
+
+- The `Done when` is compared with the backlog word for word, and every word of it has to belong to
+  a clause, every clause to a requirement. What does not is printed as `NOT COVERED`.
+- What the agent **added** to the task is listed separately as an assumption for you to confirm, and
+  a part that will **not** be done stays visible with the reason. `--yolo` can approve neither.
+- The approval is bound to the content. Change a scenario later and the ticket cannot be closed until
+  you approve the new revision.
+
+The script cannot tell whether a scenario really proves its requirement; that is what the fourth
+lens of the plan review is for. It does not run the tests either: the results at the consultation
+are still reported by the agent.
+
+A change with **no effect on behavior** — a typo, a text, styling — has no requirements, only a
+line `Scenarios: none — <reason>` in `decisions.md`, approved at the same gate. If the diff turns
+out to change behavior after all, the exemption falls.
+
 ## How the context is split
 
 The **main agent** holds the core of the workflow, because it needs one thread from the task
@@ -69,9 +102,10 @@ to the code:
 |---|---|---|---|---|
 | 1 · Task | main context | one thread from the task to the code; the user confirms the agent's summary | — | always · **gate** |
 | 2 · Branch | main context | needs the base branch and the naming convention it just discovered | — | always |
+| 3 · Requirements | main context | every part of the task gets a requirement and a scenario before there is a plan to lose it in; a script checks the coverage | — | always, except a change with no effect on behavior |
 | 3 · Plan | main context | the plan is the thread, not a deliverable to hand off | — | always |
-| 3 · Plan review | `feature:plan-reviewer` | reviewing your own plan is not a review; a clean context has nothing to defend | **`feature:plan-review` workflow** — 3 lenses (step order · reuse · edge cases), every Blocking finding then refuted by an independent verifier | always |
-| 3 · Gate | main context | the user approves the plan and which of the optional steps run, in one click | — | always · **gate** |
+| 3 · Plan review | `feature:plan-reviewer` | reviewing your own plan is not a review; a clean context has nothing to defend | **`feature:plan-review` workflow** — 3 lenses (step order · reuse · edge cases), a 4th for the coverage of requirements, every Blocking finding then refuted by an independent verifier | always |
+| 3 · Gate | main context | the user approves the requirements, the plan and which of the optional steps run, in one click | — | always · **gate** |
 | 4 · Code | main context | the code comes out of the plan the same agent wrote | — | always |
 | 5 · E2E | `feature:e2e-tester` | the author tests the path they built; a stranger tests the path the user walks — and the runner output stays out of the main window. Writes tests, never source | — | optional |
 | 6 · Lint | `feature:linter` | formatter/lint/typecheck output is the longest and least interesting thing in the run. Gets no task at all — you can lint without knowing the intent | — | always |
@@ -99,8 +133,8 @@ documentation is the diff complete, and docs are a full security surface — an 
 token, an internal URL, or an instruction that has the reader turn verification off is a finding
 just as much as a hole in the code.
 
-The checking agents get **at most the task, the branch and the diff** — never the course of
-development. They do not know what you weighed, what you discarded or what the user already
+The checking agents get **at most the task with its requirements, the plan, the branch and the
+diff** — never the course of development, which is why they leave `.sdlc/` out of the diff. They do not know what you weighed, what you discarded or what the user already
 approved, so they have nothing to latch onto and their findings carry weight. `feature:linter`
 and `feature:security-reviewer` do not even get the task: cleanup does not need it, and a
 security review must have nothing available to talk it into believing a hole is the design. The
@@ -120,10 +154,10 @@ subagents.
 
 | Agent | Context | Tools | Output |
 |---|---|---|---|
-| `feature:plan-reviewer` | task, plan | read-only | verdict + Blocking/Should-fix findings against the real code |
-| `feature:e2e-tester` | task, diff | + Write/Edit | PASS/FAIL/SKIPPED + what it wrote, findings when red |
+| `feature:plan-reviewer` | task, requirements, plan | read-only | verdict + Blocking/Should-fix findings against the real code |
+| `feature:e2e-tester` | task, e2e scenarios, diff | + Write/Edit | PASS/FAIL/SKIPPED + what it wrote, findings when red |
 | `feature:linter` | branch + diff only | + Edit | what the formatter/lint/typecheck fixed and what is left for the author |
-| `feature:reviewer` | task, plan, diff | read-only + Skill | PASS/CHANGES verdict + findings by severity |
+| `feature:reviewer` | task, requirements, plan, diff | read-only + Skill | PASS/CHANGES verdict + findings by severity |
 | `feature:security-reviewer` | branch + diff only (code **and** docs) | read-only + Skill | verdict + findings with a path to exploitation |
 | `feature:doc-writer` | task, diff | + Write/Edit | what it wrote, what it did not and why, wiki status |
 
@@ -143,7 +177,7 @@ single agent — the fan-out is for changes where one reviewer's one angle is a 
 
 | Script | Name | Lenses | Called from |
 |---|---|---|---|
-| `workflows/plan-review.js` | `feature:plan-review` | step order · reuse · edge cases | `/feature:plan-review`, step 3 |
+| `workflows/plan-review.js` | `feature:plan-review` | step order · reuse · edge cases (+ coverage when the ticket has requirements) | `/feature:plan-review`, step 3 |
 | `workflows/code-review.js` | `feature:code-review` | bugs · simplify · scope (+ codex with `--codex`) | step 7 |
 | `workflows/security-review.js` | `feature:security-review` | input & access · exposure · docs | step 10 |
 
@@ -203,7 +237,7 @@ re-check is what catches a disqualifier that only surfaces in the diff, `--yolo`
 
 ## The gates that wait for you
 
-The task, the **reviewed** plan together with the composition of steps, the consultation,
+The task, the requirements and the **reviewed** plan together with the composition of steps, the consultation,
 commit & push. Without explicit approval the workflow does not commit, does not push and does
 not create a PR (the PR is only generated as a link — `gh` is not used). `--yolo` answers the
 task and the plan/composition gate itself and publishes what it approved in the reply, but ends
