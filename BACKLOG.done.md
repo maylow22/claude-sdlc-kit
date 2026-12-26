@@ -3,6 +3,27 @@
 Tickety, které opustily `BACKLOG.md`. Nejnovější nahoře. Nic z toho není práce,
 která by čekala na udělání.
 
+### BL-13 — Požadavky a scénáře u každého ticketu
+**Closed:** 2026-12-26 · done · claude/eloquent-rubin-wdzqbd
+**Oblast:** workflow · plugins/feature
+
+`Done when` je dnes jedna věta, kterou nikdo nerozpadá. Část zadání se může ztratit mezi plánem
+a kódem a přijde se na to až po merge. Patří sem schéma FR/AC, složka `.sdlc/<ticket>/`, rozpad
+zadání a kontrola pokrytí v plan review.
+Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P01.
+
+**Hotovo když:** každý nový ticket měnící chování má nejméně jeden FR a AC, nepokrytá část
+`Done when` i přidaný předpoklad jsou vidět a změna textu projde bez scénářů
+
+**Řešení:** formát drží skill `requirements`, pokrytí kontroluje `plugins/feature/tools/sdlc.py`.
+`Done when` porovná s backlogem doslova, každé jeho slovo musí patřit k požadavku a schválení je
+vázané na obsah. Plan review má čtvrtý pohled na pokrytí.
+
+- Vyzkoušeno se sonnetem na dvou cvičných ticketech s `--fast --yolo`: změna chování skončila se třemi
+  požadavky, šesti scénáři a testem ke každému, překlep prošel bez scénářů.
+- Nezkoušeno: samostatný commit složky ticketu po schválení v dialogu, ruční scénář, E2E a Codex.
+- Výsledky testů u konzultace pořád hlásí agent, strojově je zachytí až BL-15 a BL-16.
+
 ### BL-12 — Claudemon: vyhodnotit klikatelný prototyp UI
 **Closed:** 2026-12-24 · done · claude/eloquent-rubin-wdzqbd
 **Oblast:** UX · docs/prototypes/claudemon-ui.html

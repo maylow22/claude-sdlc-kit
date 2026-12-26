@@ -5,23 +5,12 @@ Práce, která se zrovna nedělá. Priorita je pořadí sekcí; uzavřený ticke
 
 ## Vysoká priorita
 
-### BL-13 — Požadavky a scénáře u každého ticketu
-**Oblast:** workflow · plugins/feature
-
-`Done when` je dnes jedna věta, kterou nikdo nerozpadá. Část zadání se může ztratit mezi plánem
-a kódem a přijde se na to až po merge. Patří sem schéma FR/AC, složka `.sdlc/<ticket>/`, rozpad
-zadání a kontrola pokrytí v plan review.
-Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P01.
-
-**Hotovo když:** každý nový ticket měnící chování má nejméně jeden FR a AC, nepokrytá část
-`Done when` i přidaný předpoklad jsou vidět a změna textu projde bez scénářů
-
 ### BL-14 — Uložený stav běhu a ověřený výsledek agentů
 **Oblast:** workflow · plugins/feature
 
 Stav běhu žije jen v konverzaci. Po pádu session se nedá navázat a factory ani GUI nemají
 co číst. Patří sem SQLite mimo git, revize, výsledky a CLI jako jediný zapisovatel. Do stavu patří
-i ID session, dotaz s možnostmi a zámek ticketu. Závisí na BL-13.
+i ID session, dotaz s možnostmi a zámek ticketu.
 
 Dnešní kontrolní agenti vrátí výsledek jako JSON, hook ho ověří a uloží. Testy zapíše nástroj, který
 je spustil. Kroky hlavního agenta (plán, kód, opravy) tady ještě hlásí sám přes CLI, spolehlivě je
@@ -214,4 +203,4 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P09.
 **Hotovo když:** druhý runner a druhý agent prokážou společný formát výsledků bez změny pravidel
 uzavření
 
-<!-- last-id: BL-23 -->
+<!-- last-id: BL-25 -->
