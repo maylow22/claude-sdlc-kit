@@ -164,6 +164,12 @@ def fork_start(db, run, event):
 
 
 def after_tool(db, run, event):
+    if event["tool_name"] == "SendMessage":
+        # An agent that cannot be reached is not a failed call, the tool only says so in its answer.
+        response = event.get("tool_response")
+        if isinstance(response, dict) and response.get("success") is False:
+            tool_failed(db, run, event)
+        return
     if event["tool_name"] != "AskUserQuestion":
         return
     answers = (event.get("tool_response") or {}).get("answers") or {}

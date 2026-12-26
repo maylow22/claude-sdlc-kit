@@ -9,7 +9,8 @@ Práce, která se zrovna nedělá. Priorita je pořadí sekcí; uzavřený ticke
 **Oblast:** workflow · plugins/feature
 **Branch:** claude/eloquent-rubin-wdzqbd
 **Stav:** napsané a pokryté testy s napodobenými událostmi hooku. Zbývá živý běh se skutečnými forky:
-celý ticket, dotaz a odpověď témuž agentovi, oprava přes `SendMessage` a zabitý běh.
+celý ticket, dotaz a odpověď témuž agentovi, oprava přes `SendMessage` a zabitý běh. Události
+hooku u forku a u zprávy jsou ověřené, viz `docs/experiments/README.md`.
 
 Hlavní agent drží analýzu, plán, kód i opravy v jednom kontextu. Hranice těchto kroků zná jen z toho,
 co sám nahlásí, a hlášení může zapomenout. Plán, kód a opravy proto poběží jako fork: začne s dosavadní

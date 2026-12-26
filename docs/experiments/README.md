@@ -110,3 +110,13 @@ Jednorázová zkouška před BL-14, 2026-12-26, haiku, skript uložený není. `
 se spustí i u čistých agentů z pluginu, samostatně i uvnitř `Workflow`. Kontext ze startu k agentovi
 dorazí, odmítnutý výsledek agent opraví a skript workflow dostane až ten opravený. Výjimka: agent se
 schématem ve workflow vrací výsledek nástrojem `StructuredOutput` a hook konce jeho text nevidí.
+
+# Pokus: hooky u pokračujícího forku
+
+Jednorázová zkouška k BL-25, 2026-12-26, Claude Code 2.1.358, haiku, skript uložený není.
+
+- Zpráva přes `SendMessage` spustí u téhož agenta znovu `SubagentStart` i `SubagentStop`, ID zůstává
+  stejné. Platí to i v novém procesu po `--resume`.
+- Hook před `SendMessage` vidí adresáta v `to` a text v `message`.
+- Zpráva nedosažitelnému agentovi není selhání nástroje: přijde běžný `PostToolUse` a v odpovědi je
+  `success: false`. `PostToolUseFailure` se nespustí.

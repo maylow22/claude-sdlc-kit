@@ -525,7 +525,11 @@ class Fork(Case):
         self.fork("plan", "p")
         self.agent("feature:plan-reviewer", "r")
         self.assertEqual(self.tell("p", "step:plan from plan-review: a gap")[0], 0)
-        self.hook("PostToolUseFailure", tool_name="SendMessage", tool_input={"to": "p"})
+        self.hook("PostToolUse", tool_name="SendMessage", tool_input={"to": "p"},
+                  tool_response={"success": True})
+        self.assertEqual(self.steps()[-1], ("plan", 3, "running"))
+        self.hook("PostToolUse", tool_name="SendMessage", tool_input={"to": "p"},
+                  tool_response={"success": False, "message": "No transcript found"})
         self.assertEqual(self.steps()[-1], ("plan", 3, "interrupted"))
 
     def test_with_forks_switched_off_the_main_agent_reports(self):
