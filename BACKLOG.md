@@ -37,12 +37,27 @@ se nepletou, po restartu lze běh obnovit, krok bez uloženého výsledku nepust
 je přerušený a každý pokus kroku má uložený výstup a důvod návratu; schéma počítá s tokeny a otiskem diffu, jejich
 sběr přijde až s BL-20
 
+### BL-24 — Založení projektu: audit a náprava
+**Oblast:** workflow · plugins/feature
+
+Kit dnes předpokládá, že projekt má testy, pravidla a dokumentaci, a nikdo to neověří. Když chybí,
+E2E se potichu přeskočí a výchozí běh z BL-15 by končil jako BLOCKED, protože přípravný příkaz nemá
+kdo zjistit. Patří sem skill `/feature:setup` (pracovní název), agent pro audit a schéma výsledku:
+agent zjišťuje, skill se ptá, drobnosti udělá hned a větší práci založí jako tickety. Závisí na
+BL-14.
+Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P12.
+
+**Pozor:** schéma hlídá tvar, ne pravdivost; stav `ok` bez důkazu se ukládá jako `unknown`. Ticket,
+který testy teprve zavádí, potřebuje vlastní pravidlo dokončení
+**Hotovo když:** audit rozezná a doloží projekt bez testů i projekt s rozbitými testy, druhé spuštění
+nezaloží stejný ticket znovu ani nepřepíše ruční úpravu a přípravný příkaz projde v čistém worktree
+
 ### BL-15 — Výchozí běh testů nad původní verzí
 **Oblast:** testy · plugins/feature
 
 Test napsaný až po kódu nedokazuje, že změnu opravdu hlídá: mohl by projít i před ní. Nástroj
 spustí nové testy v dočasném worktree z výchozího commitu a výsledky přečte z JUnit XML.
-Závisí na BL-14.
+Závisí na BL-14 a BL-24.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P03.
 
 **Pozor:** dočasný worktree nemá závislosti; bez přípravného příkazu je výsledek BLOCKED, nikdy RED
