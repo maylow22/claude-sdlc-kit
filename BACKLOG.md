@@ -5,32 +5,13 @@ Práce, která se zrovna nedělá. Priorita je pořadí sekcí; uzavřený ticke
 
 ## Vysoká priorita
 
-### BL-14 — Uložený stav běhu a ověřený výsledek agentů
-**Oblast:** workflow · plugins/feature
-
-Stav běhu žije jen v konverzaci. Po pádu session se nedá navázat a factory ani GUI nemají
-co číst. Patří sem SQLite mimo git, revize, výsledky a CLI jako jediný zapisovatel. Do stavu patří
-i ID session, dotaz s možnostmi a zámek ticketu.
-
-Dnešní kontrolní agenti vrátí výsledek jako JSON, hook ho ověří a uloží. Testy zapíše nástroj, který
-je spustil. Kroky hlavního agenta (plán, kód, opravy) tady ještě hlásí sám přes CLI, spolehlivě je
-zachytí až BL-25. Další krok nezačne, dokud předchozí nemá uložený výsledek.
-Pokusy jsou v `docs/experiments/README.md`, podrobnosti v `docs/plans/claude-sdlc-kit-plan.md` pod P02.
-
-**Pozor:** stav zapisuje nástroj, ne agent; claude-monitor databázi jen čte. Pokusy zkoušely hook jen
-na forcích, u čistých agentů je potřeba ho ověřit
-**Hotovo když:** každý kontrolní agent vrací ověřený JSON a neplatný výsledek se neuloží, dva worktrees
-stejného projektu se nepletou, po restartu lze běh obnovit, krok bez uloženého výsledku nepustí další
-a po konci běhu je přerušený a každý pokus kroku má uložený výstup a důvod návratu; schéma počítá
-s tokeny a otiskem diffu, jejich sběr přijde až s BL-20
-
 ### BL-25 — Plán, kód a opravy jako fork
 **Oblast:** workflow · plugins/feature
 
 Hlavní agent drží analýzu, plán, kód i opravy v jednom kontextu. Hranice těchto kroků zná jen z toho,
 co sám nahlásí, a hlášení může zapomenout. Plán, kód a opravy proto poběží jako fork: začne s dosavadní
 konverzací i její cache a začátek i konec zapíše stejný hook jako u kontrolních agentů. Hlavní agent
-udělá analýzu, mluví s člověkem a kroky spouští. Opravy dostane agent, který psal kód. Závisí na BL-14.
+udělá analýzu, mluví s člověkem a kroky spouští. Opravy dostane agent, který psal kód.
 Pokusy jsou v `docs/experiments/README.md`, podrobnosti v `docs/plans/claude-sdlc-kit-plan.md` pod P13.
 
 **Pozor:** kontroly forkem být nesmí, zdědily by důvody autora. Na malém ticketu forky neušetřily,

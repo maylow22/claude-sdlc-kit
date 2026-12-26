@@ -103,3 +103,10 @@ V obou bězích s forky se všechny tři kroky zapsaly správně.
 - Důvod pro forky je tedy zatím spolehlivý stav, ne cena.
 
 Skripty tohoto porovnání uložené nejsou.
+
+# Pokus: hooky u čistých agentů
+
+Jednorázová zkouška před BL-14, 2026-12-26, haiku, skript uložený není. `SubagentStart` a `SubagentStop`
+se spustí i u čistých agentů z pluginu, samostatně i uvnitř `Workflow`. Kontext ze startu k agentovi
+dorazí, odmítnutý výsledek agent opraví a skript workflow dostane až ten opravený. Výjimka: agent se
+schématem ve workflow vrací výsledek nástrojem `StructuredOutput` a hook konce jeho text nevidí.

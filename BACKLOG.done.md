@@ -3,6 +3,38 @@
 Tickety, které opustily `BACKLOG.md`. Nejnovější nahoře. Nic z toho není práce,
 která by čekala na udělání.
 
+### BL-14 — Uložený stav běhu a ověřený výsledek agentů
+**Closed:** 2026-12-26 · done · claude/eloquent-rubin-wdzqbd
+**Oblast:** workflow · plugins/feature
+
+Stav běhu žije jen v konverzaci. Po pádu session se nedá navázat a factory ani GUI nemají
+co číst. Patří sem SQLite mimo git, revize, výsledky a CLI jako jediný zapisovatel. Do stavu patří
+i ID session, dotaz s možnostmi a zámek ticketu.
+
+Dnešní kontrolní agenti vrátí výsledek jako JSON, hook ho ověří a uloží. Testy zapíše nástroj, který
+je spustil. Kroky hlavního agenta (plán, kód, opravy) tady ještě hlásí sám přes CLI, spolehlivě je
+zachytí až BL-25. Další krok nezačne, dokud předchozí nemá uložený výsledek.
+Pokusy jsou v `docs/experiments/README.md`, podrobnosti v `docs/plans/claude-sdlc-kit-plan.md` pod P02.
+
+**Pozor:** stav zapisuje nástroj, ne agent; claude-monitor databázi jen čte. Pokusy zkoušely hook jen
+na forcích, u čistých agentů je potřeba ho ověřit
+**Hotovo když:** každý kontrolní agent vrací ověřený JSON a neplatný výsledek se neuloží, dva worktrees
+stejného projektu se nepletou, po restartu lze běh obnovit, krok bez uloženého výsledku nepustí další
+a po konci běhu je přerušený a každý pokus kroku má uložený výstup a důvod návratu; schéma počítá
+s tokeny a otiskem diffu, jejich sběr přijde až s BL-20
+
+**Řešení:** stav je v `~/.claude/sdlc/sdlc.sqlite3`, zapisuje ho `plugins/feature/tools/sdlc.py`
+a `hooks/sdlc_hook.py`, tvar výsledků agentů drží `tools/report.py`.
+
+- Vyzkoušeno se sonnetem: celý běh BL-1 na cvičném repu se schválením, běh zabitý uprostřed review
+  plánu a převzatý jinou session, review plánu přes `Workflow` se čtyřmi pohledy. Všechny výsledky
+  agentů prošly napoprvé, odmítnutí a vyčerpání tří pokusů ověřují jen testy.
+- Nezkoušeno se skutečným agentem: dialog s možnostmi (`claude -p` ho nemá), dva souběžné worktrees,
+  Codex a macOS.
+- V jednom běhu hlavní agent ohlásil kolo oprav až zpětně, začátek i konec v téže vteřině. Přesně to
+  má odstranit BL-25.
+- Po návratu ke kódu nástroj sám nevynutí zopakování kontrol, to patří do BL-16.
+
 ### BL-13 — Požadavky a scénáře u každého ticketu
 **Closed:** 2026-12-26 · done · claude/eloquent-rubin-wdzqbd
 **Oblast:** workflow · plugins/feature
@@ -21,7 +53,8 @@ vázané na obsah. Plan review má čtvrtý pohled na pokrytí.
 
 - Vyzkoušeno se sonnetem na dvou cvičných ticketech s `--fast --yolo`: změna chování skončila se třemi
   požadavky, šesti scénáři a testem ke každému, překlep prošel bez scénářů.
-- Nezkoušeno: samostatný commit složky ticketu po schválení v dialogu, ruční scénář, E2E a Codex.
+- Samostatný commit složky ticketu po schválení prošel až ve zkoušce BL-14. Nezkoušeno: ruční
+  scénář, E2E a Codex.
 - Výsledky testů u konzultace pořád hlásí agent, strojově je zachytí až BL-15 a BL-16.
 
 ### BL-12 — Claudemon: vyhodnotit klikatelný prototyp UI
