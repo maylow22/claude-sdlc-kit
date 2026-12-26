@@ -31,11 +31,12 @@ i konec zapíše hook. Hlavní agent udělá analýzu, mluví s člověkem a kro
 další nezačne, dokud předchozí nemá uložený výsledek.
 
 Pokusy v `docs/experiments/README.md` ověřily, že stav jde určit jen z hooků: pořadí kroků, dotaz, návrat
-k forku, vynechané hlášení i pád. Na malém ticketu forky neušetřily, důvodem je spolehlivý stav.
+k forku, vynechané hlášení i pád. Každý agent vrátí výsledek jako JSON, hook ho ověří a uloží. Na malém ticketu forky neušetřily, důvodem je spolehlivý stav.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P02.
 
 **Pozor:** stav zapisuje nástroj, ne agent; claude-monitor databázi jen čte
-**Hotovo když:** plán, kód a opravy běží ve forku, dva worktrees stejného projektu
+**Hotovo když:** plán, kód a opravy běží ve forku, každý agent vrací ověřený JSON a neplatný výsledek
+se neuloží, dva worktrees stejného projektu
 se nepletou, po restartu lze běh obnovit, krok bez uloženého výsledku nepustí další a po konci běhu
 je přerušený a každý pokus kroku má uložený výstup a důvod návratu; schéma počítá s tokeny a otiskem diffu, jejich
 sběr přijde až s BL-20

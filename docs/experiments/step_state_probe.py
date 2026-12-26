@@ -15,6 +15,26 @@ ENV = {k: v for k, v in os.environ.items() if k not in (
     "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN")}
 
 
+SHAPE = ('{"status": "done"|"question", "summary": "...", "files": ["path you created or changed"], '
+         '"question": null|"...", "options": ["..."]}')
+
+
+def problem(text, cwd):
+    """Why the report cannot be saved, or None. The shape first, then what can be checked as a fact."""
+    try:
+        r = json.loads(re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip()))
+    except ValueError as e:
+        return None, f"not JSON ({e})"
+    if not isinstance(r, dict) or r.get("status") not in ("done", "question"):
+        return None, "status must be done or question"
+    if not isinstance(r.get("summary"), str) or not isinstance(r.get("files"), list):
+        return None, "summary must be a string and files a list"
+    if r["status"] == "question" and not (r.get("question") and isinstance(r.get("options"), list)):
+        return None, "a question needs its text and options"
+    gone = [p for p in r["files"] if not os.path.exists(os.path.join(cwd, str(p)))]
+    return (None, f"these files do not exist: {gone}") if gone else (r, None)
+
+
 def deny(why):
     print(why, file=sys.stderr)  # exit code 2 refuses the call and shows the reason to the agent
     sys.exit(2)
@@ -47,13 +67,17 @@ def hook(db):
                       (sid, r[0], m[1] if m else r[1], inp["to"]))
     elif ev == "SubagentStart" and d["agent_type"] == "fork":
         c.execute("update step set agent=? where id=(select min(id) from step where agent is null and state='running' and session=?)", (d["agent_id"], sid))
+        # told up front, so that the refusal at the end stays an exception
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": ev, "additionalContext":
+              f"Your whole last message must be one JSON object, nothing around it: {SHAPE}"}}))
     elif ev == "SubagentStop" and d["agent_type"] == "fork":
-        text = d.get("last_assistant_message") or ""
-        m = re.search(r"RESULT: (done|question)", text)
-        if not m and not d.get("stop_hook_active"):
-            c.execute("update step set nudged=1 where agent=? and state='running'", (d["agent_id"],))
-            deny("End your report with a line 'RESULT: done' or 'RESULT: question'.")
-        c.execute("update step set state=?, result=? where agent=? and state='running'", (m[1] if m else "failed", text[-200:], d["agent_id"]))
+        res, why = problem(d.get("last_assistant_message") or "", d["cwd"])
+        tries = c.execute("select nudged from step where agent=? and state='running'", (d["agent_id"],)).fetchone()
+        if why and tries and tries[0] < 3:  # an agent that never gets it right must not loop forever
+            c.execute("update step set nudged=nudged+1, result=? where agent=? and state='running'", (why, d["agent_id"]))
+            deny(f"The report was not saved: {why}. Your whole last message must be one JSON object: {SHAPE}")
+        c.execute("update step set state=?, result=? where agent=? and state='running'",
+                  (res["status"] if res else "failed", json.dumps(res) if res else why, d["agent_id"]))
 
 
 def cmd(*extra):
@@ -67,7 +91,7 @@ def run(repo, text, *extra):
 
 
 def rows(repo):
-    return [list(r) for r in sqlite3.connect(repo / "state.db").execute("select step,state,nudged from step order by id")]
+    return [list(r) for r in sqlite3.connect(repo / "state.db").execute("select step,state,nudged,result from step order by id")]
 
 
 def fork(step, prompt):
@@ -96,6 +120,17 @@ def question_answer_fixes(repo):
         'the message starting with "step:fixes". Wait for it, reply DONE.', "--resume", s)
     got = [r[:2] for r in rows(repo)]
     return got == [["plan", "done"], ["code", "question"], ["code", "done"], ["fixes", "done"]], rows(repo)
+
+
+def report_check(repo):
+    """No agent here: the check itself, so that a refusal has exactly one possible reason."""
+    (repo / "a.txt").write_text("1")
+    good = {"status": "done", "summary": "s", "files": ["a.txt"], "question": None, "options": []}
+    cases = {"good": good, "fenced": good, "missing file": {**good, "files": ["ghost.txt"]},
+             "unknown status": {**good, "status": "finished"}, "question without text": {**good, "status": "question"}}
+    got = {k: problem(("```json\n%s\n```" if k == "fenced" else "%s") % json.dumps(v), str(repo))[1] for k, v in cases.items()}
+    got["prose"] = problem("Done, all good.", str(repo))[1]
+    return [k for k, why in got.items() if not why] == ["good", "fenced"], got
 
 
 def killed(repo):
@@ -129,7 +164,7 @@ def main():
         except Exception as e:
             return False, repr(e)[:300]
 
-    checks = [out_of_order, without_a_name, question_answer_fixes, killed]
+    checks = [out_of_order, without_a_name, question_answer_fixes, report_check, killed]
     try:
         with cf.ThreadPoolExecutor() as ex:
             res = list(ex.map(one, checks))

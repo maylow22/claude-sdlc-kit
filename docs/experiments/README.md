@@ -60,7 +60,7 @@ a odmítá špatné pořadí, agent databázi nevidí.
 
     python3 docs/experiments/step_state_probe.py         # model haiku, řádově centy
 
-Spuštěno 2026-12-26, Claude Code 2.1.358, jednou s haiku a jednou se sonnet, vše prošlo.
+Spuštěno 2026-12-26, Claude Code 2.1.358, výsledná podoba jednou s haiku a jednou se sonnet, vše prošlo.
 
 | Zkouška | Výsledek |
 |---|---|
@@ -68,13 +68,15 @@ Spuštěno 2026-12-26, Claude Code 2.1.358, jednou s haiku a jednou se sonnet, v
 | Fork bez názvu kroku | Hook ho odmítne. |
 | Dotaz z forku | Uloží se `question`, ne `done`. Po odpovědi pokračuje týž agent, i v novém procesu. |
 | Opravy | Dostane je agent, který psal kód. Název kroku nese zpráva. |
-| Agent vynechá závěrečný řádek `RESULT:` | Hook ho nepustí skončit a vyžádá si ho. |
+| Výsledek kroku jako JSON | Ano. Tvar dostane fork na začátku od hooku `SubagentStart`, `SubagentStop` ho ověří. Všechny čtyři výsledky v obou modelech vyšly napoprvé. |
+| Agent vrátí text místo JSON | Hook ho nepustí skončit a řekne proč, nejvýš třikrát, pak je krok `failed`. První odmítnutí stačilo, vyčerpání pokusů se nezkoušelo. |
+| Výsledek uvádí soubor, který neexistuje | Kontrola ho odmítne (zkoušená přímo, bez agenta). |
 | Zabitý proces | Hook konce nepřijde, krok zůstane `running` a další start session ho označí `interrupted`. |
 | Dva forky naráz | Přiřadí se správně (jednorázová zkouška s haiku, ve skriptu není). |
 
 Na co si dát pozor:
 
-- **Konec forku neznamená hotovo.** Rozhoduje až závěrečný řádek, konec s dotazem vypadá stejně.
+- **Konec forku neznamená hotovo.** Rozhoduje až `status` v JSON, konec s dotazem vypadá stejně.
 - **Dokud session po pádu nikdo neobnoví, krok vypadá jako běžící.** Čtenář stavu musí ověřit i to, že
   proces žije.
 - Po `SendMessage` běží fork na pozadí a hlavní agent mezitím ohlásí `Stop`. Ten konec kroku neznamená.
