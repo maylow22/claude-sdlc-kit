@@ -50,5 +50,54 @@ Spuštěno 2026-12-26 v cloudové session, Claude Code 2.1.358, dvakrát s model
 Co z toho plyne: plán, kód a opravy mohou běžet jako fork a stav nemusí hlásit agent. Název kroku je
 potřeba předat při spuštění.
 
-Neověřeno: souběžný a spadlý fork, návrat k dokončenému forku, dotaz z forku, ve které složce fork
-session z jiného worktree opravdu pracuje, a úspora na skutečném ticketu.
+Neověřeno: ve které složce fork session z jiného worktree opravdu pracuje. Zbytek ověřují další dva
+pokusy.
+
+# Pokus: stav kroku jen z hooků
+
+`step_state_probe.py` zkouší, jestli jde z hooků jednoznačně určit krok ticketu. Hook zapisuje do SQLite
+a odmítá špatné pořadí, agent databázi nevidí.
+
+    python3 docs/experiments/step_state_probe.py         # model haiku, řádově centy
+
+Spuštěno 2026-12-26, Claude Code 2.1.358, jednou s haiku a jednou se sonnet, vše prošlo.
+
+| Zkouška | Výsledek |
+|---|---|
+| Kód bez hotového plánu | Hook ho odmítne a agent dostane důvod. |
+| Fork bez názvu kroku | Hook ho odmítne. |
+| Dotaz z forku | Uloží se `question`, ne `done`. Po odpovědi pokračuje týž agent, i v novém procesu. |
+| Opravy | Dostane je agent, který psal kód. Název kroku nese zpráva. |
+| Agent vynechá závěrečný řádek `RESULT:` | Hook ho nepustí skončit a vyžádá si ho. |
+| Zabitý proces | Hook konce nepřijde, krok zůstane `running` a další start session ho označí `interrupted`. |
+| Dva forky naráz | Přiřadí se správně (jednorázová zkouška s haiku, ve skriptu není). |
+
+Na co si dát pozor:
+
+- **Konec forku neznamená hotovo.** Rozhoduje až závěrečný řádek, konec s dotazem vypadá stejně.
+- **Dokud session po pádu nikdo neobnoví, krok vypadá jako běžící.** Čtenář stavu musí ověřit i to, že
+  proces žije.
+- Po `SendMessage` běží fork na pozadí a hlavní agent mezitím ohlásí `Stop`. Ten konec kroku neznamená.
+
+# Pokus: jeden kontext proti forkům na skutečném ticketu
+
+Hotový ticket BL-3 (rozdělaný pohled přežije refresh) se v kopii repa z doby před ním udělal znovu,
+2026-12-26, model sonnet, dvakrát po dnešku v jednom kontextu a dvakrát s forky. Zadání kroků bylo
+stejné: analýza, plán, kód, nezávislé review a opravy. Nešlo o celý `/feature:start`. Jednotky jsou
+tisíce vstupních tokenů po přepočtu na ceny (zápis do cache 1,25 nebo 2, čtení 0,1, výstup 5), bez review.
+
+| Běh | Jednotky | Největší hlavní kontext | Čas s review | Zkouška v prohlížeči |
+|---|---|---|---|---|
+| Jeden kontext 1 | 444 | 98 tisíc | 323 s | 8 z 8 |
+| Jeden kontext 2 | 398 | 94 tisíc | 253 s | 8 z 8 |
+| Forky 1 | 406 | 61 tisíc | 280 s | 8 z 8 |
+| Forky 2 | 486 | 71 tisíc | 281 s | 8 z 8 |
+
+Původní kód v téže zkoušce neprošel v pěti ze sedmi tehdejších bodů, osmý (sbalení dlaždic) přibyl až pak.
+V obou bězích s forky se všechny tři kroky zapsaly správně.
+
+- **Forky na malém ticketu neušetřily.** Rozdíl je v rozptylu mezi běhy. Kvalita vyšla stejně.
+- **Hlavní kontext byl asi o třetinu menší.** U většího ticketu to může znamenat i úsporu, změřeno to není.
+- Důvod pro forky je tedy zatím spolehlivý stav, ne cena.
+
+Skripty tohoto porovnání uložené nejsou.

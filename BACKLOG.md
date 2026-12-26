@@ -30,14 +30,12 @@ i konec zapíše hook. Hlavní agent udělá analýzu, mluví s člověkem a kro
 čistí agenti. Testy zapíše nástroj, který je spustil. Hlavní agent může zapomenout krok spustit, proto
 další nezačne, dokud předchozí nemá uložený výsledek.
 
-Teplý start forku a jeho hooky už pokus ověřil. Začít dalším: souběžný a spadlý fork, návrat k forku,
-který psal kód, dotaz z forku a pojistka. Když to nevyjde, záložní řešení je samostatný běh pro
-každý krok.
+Pokusy v `docs/experiments/README.md` ověřily, že stav jde určit jen z hooků: pořadí kroků, dotaz, návrat
+k forku, vynechané hlášení i pád. Na malém ticketu forky neušetřily, důvodem je spolehlivý stav.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P02.
 
 **Pozor:** stav zapisuje nástroj, ne agent; claude-monitor databázi jen čte
-**Hotovo když:** výsledek pokusu je zapsaný v `docs/experiments/` i s porovnáním forků a dnešního
-`/feature:start` na jednom skutečném ticketu, plán, kód a opravy běží ve forku, dva worktrees stejného projektu
+**Hotovo když:** plán, kód a opravy běží ve forku, dva worktrees stejného projektu
 se nepletou, po restartu lze běh obnovit, krok bez uloženého výsledku nepustí další a po konci běhu
 je přerušený a každý pokus kroku má uložený výstup a důvod návratu; schéma počítá s tokeny a otiskem diffu, jejich
 sběr přijde až s BL-20
