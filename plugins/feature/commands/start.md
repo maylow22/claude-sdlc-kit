@@ -1,5 +1,5 @@
 ---
-description: Runs the workflow for a new feature — branch, plan and implementation in the main context; plan review, E2E, lint, code review, security and docs in isolated subagents
+description: Runs the workflow for a new feature — branch and requirements in the main context, plan and implementation in forks of it; plan review, E2E, lint, code review, security and docs in isolated subagents
 argument-hint: <issue key | issue URL | BL-<n> | task description> [--fast | --full] [--yolo] [--base <branch>] [--codex]
 ---
 
@@ -79,8 +79,11 @@ step-3 gate answered under the flag, whatever it says about itself.
 
 ## How the context is split
 
-- **Main context (you)** — task, plan, implementation, fixing findings, consultation, commit
-  and PR. All of this holds a single thread and you stay with it.
+- **Main context (you)** — task, analysis, requirements, talking to the user, triage of findings,
+  consultation, commit and PR. You launch the steps and stay with the ticket from start to end.
+- **Forks (the plan, the code, the fixes)** — a fork starts with this whole conversation, so it knows
+  what you know and needs no brief. It writes, you get its one-sentence result. Do not write the
+  plan or the code yourself: the state of the run comes from watching the fork.
 - **Isolated subagents (steps 3, 5, 6, 7, 9 and 10)** — plan review, E2E, cleanup, code
   review, documentation and finally security. Each gets a **clean context** holding at most the task,
   the plan and the branch — never the course of development. They do not know how you arrived
@@ -93,9 +96,10 @@ step-3 gate answered under the flag, whatever it says about itself.
   need the task, and a security review must have nothing available to talk it into believing
   a hole is actually the design.
 - **Do not write** explanations, defenses or "we already dealt with this" into a subagent's
-  prompt. Whoever judges the code must not know the author's argument.
-- Subagents **do not commit** and the reviewers **do not fix code** — you triage and fix the
-  findings in steps 8 and 10. Documentation is written by the doc-writer, because that is work
+  prompt. Whoever judges the code must not know the author's argument. That is also why a check is
+  **never a fork**.
+- Subagents **do not commit** and the reviewers **do not fix code** — you triage the findings in
+  steps 8 and 10 and the author of the code fixes them. Documentation is written by the doc-writer, because that is work
   of its own, not a fix.
 - **Security goes last**, after documentation — so it sees the docs in the diff too.
 - Mechanical cleanup (formatter, lint, typecheck) is a subagent as well — its output tends to
@@ -116,17 +120,39 @@ stands for it) and the plugin's hook. **Never touch the database yourself.**
 | When | What you run |
 |---|---|
 | step 2, the branch exists | `sdlc.py start <ticket> --title "<title>" --base <baseBranch> --flags "<flags>"` |
-| you write the plan, code, or hold the consultation | `sdlc.py step start plan` … `sdlc.py step end plan --summary "<one sentence>"`, the same for `code` and `consultation` |
-| findings send you back to the code or the plan | `sdlc.py step start code --from review --reason "<what is being fixed>"` — a new round of the same step, ended the same way |
+| you hold the consultation | `sdlc.py step start consultation` … `sdlc.py step end consultation --summary "<one sentence>"` |
 | the gate of step 3 | `sdlc.py approve …`, see there |
 | any test run whose result you will report | `sdlc.py test --scenario AC-01 -- <command>` — the result is what the command returned |
 | you ask something in plain text, not in a dialog | `sdlc.py ask "<question>" --option "<a>"`, then `sdlc.py answer "<reply>"` |
 | after the commit | `sdlc.py finish` |
 
-- **The checking steps record themselves.** The hook opens the step when you launch its agent or
-  workflow, checks the JSON the agent returns and saves it. You do not report them and cannot.
+- **Every step an agent does records itself.** The hook opens the step when you launch its fork,
+  agent or workflow, checks the JSON it returns and saves it. You do not report them and cannot.
+- **The plan and the code are forks**, `Agent` with `subagent_type: "fork"`. The **first line of the
+  prompt names the step**, the rest says what to do; without that line the fork is refused:
+
+  ```
+  step:plan
+  Write the implementation plan into .sdlc/BL-7/plan.md, the way step 3 describes it.
+  ```
+
+  Remember the agent ID it comes back with. Wait for its result before you do anything else in the
+  repository, two of you in one worktree would overwrite each other.
+- **Findings go back to the agent that wrote it**, with `SendMessage` to its ID. The first line says
+  what sent the work back and why, the findings to fix follow:
+
+  ```
+  step:code from review: the last day of the period is missing
+  Fix app/services/export.py:42 …
+  ```
+
+  When that agent is gone (another session, a refusal), launch a new fork with the same first line.
+- **A fork that ends with a question** has not finished. Ask the user — in a dialog with its options,
+  or in plain text and then `sdlc.py answer "<reply>"` — and send the reply to the same agent with
+  `SendMessage`. Never answer it yourself, `--yolo` or not: until the user's answer is recorded, the
+  agent is not let go on.
 - **A step does not start until the one before it has a saved result.** The refusal says what is
-  missing; do what it says. When an agent died or was stopped: `sdlc.py step interrupt <step>`, then
+  missing; do what it says. When an agent or a fork died or was stopped: `sdlc.py step interrupt <step>`, then
   launch it again. A step the project has nothing for (no linter) is `sdlc.py step skip lint --reason
   "…"`.
 - **The agents return JSON.** The user reads text: tell them the result in your own words, never
@@ -136,8 +162,11 @@ stands for it) and the plugin's hook. **Never touch the database yourself.**
   (`sdlc.py resume <ticket>`, in its worktree and on its branch) or to `drop` it. Before continuing,
   look at the diff: an interrupted step may have left half of its work there. A run another live
   session holds is a catch stop.
-- Where no hook runs (Codex), `start` says so. There, wrap every checking step yourself: `sdlc.py step
-  start review`, then `sdlc.py step end review --report <file>` with the agent's JSON.
+- Where no hook runs (Codex) or forks are switched off, `start` says so. There you write the plan and
+  the code yourself and report it: `sdlc.py step start code`, for a return with `--from review
+  --reason "<why>"`, then `sdlc.py step end code --summary "<one sentence>"`. Without a hook wrap
+  every checking step too: `sdlc.py step start review`, then `sdlc.py step end review --report
+  <file>` with the agent's JSON.
 - If the tool itself fails (no `python3`, a read-only disk), say so and go on without the state.
 
 ## The composition of steps (fast track)
@@ -254,8 +283,9 @@ Never skip a step silently and never skip one that was not in the table at the g
 - **A change with no effect on behavior** (a typo, a text, styling, a comment) has no
   `requirements.json`; propose the exemption the way the skill describes and put it in the
   composition table as a row of its own — `scenarios · none · reason`.
-- Put together an **implementation plan** — brief steps (what/where/how), key files, risks.
-  Write it to `.sdlc/<ticket>/plan.md` so both the review and the user have something to read.
+- Have a **fork** (`step:plan`) put together the **implementation plan** — brief steps
+  (what/where/how), key files, risks. It writes it to `.sdlc/<ticket>/plan.md` so both the review and
+  the user have something to read.
   Each step names the requirements it serves (`FR-01`).
 - **Have it reviewed before you present it:** `/feature:plan-review .sdlc/<ticket>/plan.md`,
   i.e. `feature:plan-reviewer` with a clean context — as a `Workflow` over three lenses, the way
@@ -263,8 +293,9 @@ Never skip a step silently and never skip one that was not in the table at the g
   the real code — that the named files and symbols exist, that the step order holds, that
   nothing already in the repo is being reinvented, that the requirements cover the task and
   nothing beyond it, and that the plan covers the requirements.
-- **Fold blocking findings into the plan and the requirements** (then `check` again), should-fix at
-  your discretion (say what you left out and why).
+- **Fold blocking findings into the plan and the requirements**, should-fix at your discretion (say
+  what you left out and why). The requirements you edit yourself (then `check` again), the plan goes
+  back to the fork that wrote it (`step:plan from plan-review: …`).
 - Present the user **only the reviewed plan** plus three lines on what the review found and
   what changed in the plan because of it. The first draft is not what gets approved.
 - **Show the requirements with it**, from the output of `check`: each requirement with its scenarios
@@ -292,7 +323,7 @@ Never skip a step silently and never skip one that was not in the table at the g
   your recommendation in each label (`E2E — proposed: skip`) and the reason in the
   `description`. The tool **cannot pre-tick boxes**, which is exactly why the proposal is the
   one-click option above and the list is only the detour — do not open it by default.
-- If the user wants changes, adjust the plan; on a substantial change run the review **again**
+- If the user wants changes, have the plan adjusted the same way; on a substantial change run the review **again**
   (a new agent, not a continuation of the old one) — and propose the composition again, because
   a bigger plan may deserve more steps.
 - **Once approved**, record it before writing any code: `sdlc.py approve .sdlc/<ticket> --by user`
@@ -304,6 +335,8 @@ Never skip a step silently and never skip one that was not in the table at the g
   tree. **With `--yolo` do not commit** — they go into the final commit.
 
 ### 4. Implementation
+- A **fork** (`step:code`) writes it, by the rules below. It ends with a question instead of
+  guessing, and it runs the tests through `sdlc.py test`. You check the result in the last point.
 - Implement the minimal change that solves the task, following the approved plan. No
   unrequested refactoring and no speculative abstractions.
 - **Every scenario that is not `manual` gets a test** at its agreed level, in the project's own
@@ -312,10 +345,10 @@ Never skip a step silently and never skip one that was not in the table at the g
   level are left to step 5, unless the composition dropped it — then they are yours. A project with
   no runner gets none installed; say which scenarios stay without a test.
 - **An approved requirement or scenario is not yours to change.** If the code shows that one is
-  wrong, stop, show the user the change and why, and record the new approval as the `requirements`
+  wrong, the fork stops with a question. Show the user the change and why, and record the new approval as the `requirements`
   skill describes. A catch stop: `--yolo` does not approve a changed scope.
 - For a UI change, verify it in the browser (dev server + a manual pass).
-- **Then check the agreed composition against the real diff.** It was proposed over the plan,
+- **Once the fork has returned, check the agreed composition against the real diff.** It was proposed over the plan,
   not over the code. If the diff came out substantially bigger than the plan assumed, or it
   touches one of the disqualifiers, **put the dropped step back** and say so in one line.
   Putting a step back needs no approval — only dropping one does. Under `--yolo` a disqualifier
@@ -336,7 +369,7 @@ Never skip a step silently and never skip one that was not in the table at the g
 - Do not send it the course of development. It needs the task to know what to test, and
   nothing else — least of all your account of why the code looks the way it does.
 - A `FAIL` verdict is a finding, not a failed step: the agent does not repair source code.
-  Fix it yourself and launch a **new** agent (never a continuation of the old one). A
+  Send it to the author of the code (`step:code from e2e: …`) and then launch a **new** agent (never a continuation of the old one). A
   `pre-existing` finding that has nothing to do with the task goes to the user in step 11 —
   do not chase somebody else's bug on this branch.
   A `FAIL` you cannot pin on the task is a catch stop — you ask, `--yolo` or not.
@@ -349,8 +382,8 @@ Never skip a step silently and never skip one that was not in the table at the g
   output stay with it.
 - Do not send it the task. It does not need one for mechanical cleanup and has nothing to be
   swayed by.
-- Whatever it returns as a `handback` finding you fix yourself — those are exactly the
-  errors where knowing the intent matters. Then run the linter again, or verify the project's
+- Whatever it returns as a `handback` finding goes to the author of the code
+  (`step:code from lint: …`) — those are exactly the errors where knowing the intent matters. Then run the linter again, or verify the project's
   lint and typecheck commands yourself.
 - **Skip** the step if the project has no formatter, no linter and no typecheck.
 
@@ -394,7 +427,7 @@ it would only confirm you.
 
 **Do not handle security here** — that comes in step 10, so it sees the documentation too.
 
-### 8. Fixing the findings (main context)
+### 8. Fixing the findings (triage here, fixes by the author of the code)
 - **Triage** the findings: what you will fix, what is a false alarm (say why), what is out of
   scope (belongs in a ticket, not in this branch).
 - **Anything out of scope goes into the backlog through `/feature:backlog-add`, not into the reply.** A
@@ -406,7 +439,8 @@ it would only confirm you.
   `BACKLOG.md` is what a later run reads as its task. If the project has no backlog, say them in the
   consultation in step 11 and mention `/feature:backlog-init` once; **do not set a backlog up
   mid-run.**
-- Fix `blocker` and `major`. `minor` at your discretion.
+- Send `blocker` and `major` to the agent that wrote the code (`step:code from review: …`), all of
+  them in one message. `minor` at your discretion.
 - After the fixes, launch `feature:e2e-tester` again (if step 5 was not skipped) — a new
   agent with a clean context, not a continuation. Verify lint and
   typecheck yourself; if a lot piled up, rerun `feature:linter` instead.
@@ -452,7 +486,7 @@ reader disable a check or commit their `.env`.
   code nor the documentation** touches a security surface — just tell the user why. The
   disqualifier list guards both: a diff that reaches a security surface gets this step back
   even if the gate dropped it.
-- Fix the findings in the main context, with the same triage as step 8: `critical` and `high`
+- Have the findings fixed (`step:code from security: …`), with the same triage as step 8: `critical` and `high`
   always, `medium` and `low` at your discretion.
 - If a fix touched documentation, rerun **`feature:doc-writer`** rather than hand-patching —
   docs are its job.
@@ -477,8 +511,9 @@ reader disable a check or commit their `.env`.
   year. No sensitive data: it is written after the security review.
 - **Wait** for feedback. With `--yolo` this is where the run ends: write the summary, hand over
   the finished diff, and leave step 12 — closing the ticket, the commit, the push and the PR — to
-  the user. The flag buys an unattended run up to here, not past it. If the user has comments,
-  fix them and go back to step 6 (cleanup) and through the checking steps of the agreed
+  the user. The flag buys an unattended run up to here, not past it. If the user has comments, end
+  the consultation (`step end consultation`), have them fixed (`step:code from consultation: …`) and
+  go back to step 6 (cleanup) and through the checking steps of the agreed
   composition again, security included —
   always run the reviewers **again with a clean context**, never as a continuation of the previous
   agent. If the fixes grew the change beyond what the gate assumed, put the dropped steps back

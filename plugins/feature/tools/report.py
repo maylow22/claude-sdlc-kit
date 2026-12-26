@@ -21,6 +21,7 @@ AGENTS = {
     "feature:security-reviewer": ("security", {"PASS": False, "CHANGES": True},
                                   ("critical", "high"), ("medium", "low", "info")),
 }
+FORK = "fork"  # writes the plan and the code; it judges nothing, so it has no verdict
 STEP_AGENT = {spec[0]: agent for agent, spec in AGENTS.items()}
 WORKFLOWS = {"feature:plan-review": "plan-review", "feature:code-review": "review",
              "feature:security-review": "security"}
@@ -31,6 +32,11 @@ WEIGHT = ("FAIL", "CHANGES", "HANDBACK", "WRITTEN", "PASS", "CLEAN", "SKIPPED", 
 
 
 def shape(agent):
+    if agent == FORK:
+        return ('{"status": "done", "summary": "<one sentence>", "files": ["<path you created or '
+                'changed>"], "notes": ["<text>"]}, or when you cannot go on without a decision '
+                '{"status": "question", "summary": "<how far you got>", "question": "<text>", '
+                '"options": ["<answer>"]}')
     _, verdicts, serious, other = AGENTS[agent]
     return ('{"status": "done", "verdict": "%s", "summary": "<one sentence>", "findings": '
             '[{"severity": "%s", "where": "<file:line>", "what": "<what is wrong>", '
@@ -48,7 +54,6 @@ def text(value):
 
 def parse(agent, message, root):
     """Returns (report, None), or (None, why it cannot be saved)."""
-    _, verdicts, serious, other = AGENTS[agent]
     try:
         data = json.loads(re.sub(r"\A```(?:json)?\s*|\s*```\Z", "", (message or "").strip()))
     except ValueError as error:
@@ -66,6 +71,11 @@ def parse(agent, message, root):
         return data, None
     if data.get("status") != "done":
         return None, "status must be done or question"
+    if agent == FORK:
+        if data.get("verdict") or data.get("findings"):
+            return None, "a verdict and findings belong to the checks, not to the author"
+        return facts(data, root)
+    _, verdicts, serious, other = AGENTS[agent]
     verdict = data.get("verdict")
     if not isinstance(verdict, str) or verdict not in verdicts:
         return None, f"verdict must be one of {', '.join(verdicts)}"
@@ -86,14 +96,18 @@ def parse(agent, message, root):
         return None, f"{verdict} needs a finding of severity {' or '.join(serious)}"
     if grave and not verdicts[verdict]:
         return None, f"{verdict} contradicts a finding of severity {grave[0]}"
+    if (verdict == "WRITTEN") != bool(data.get("files")) and verdict in ("WRITTEN", "NOTHING"):
+        return None, f"{verdict} does not agree with files"
+    return facts(data, root)
+
+
+def facts(data, root):
     files, notes = data.get("files", []), data.get("notes", [])
     if not strings(files) or not strings(notes):
         return None, "files and notes must be lists of non-empty strings"
-    if (verdict == "WRITTEN") != bool(files) and verdict in ("WRITTEN", "NOTHING"):
-        return None, f"{verdict} does not agree with files"
     gone = [f for f in files if not os.path.exists(os.path.join(root, f))]
     if gone:
-        return None, f"these files do not exist: {gone}"
+        return None, f"these files do not exist: {gone} (name a deleted one in notes)"
     return data, None
 
 

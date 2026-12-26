@@ -1,5 +1,5 @@
 {
-  "description": "Saves the results of the checking agents into the state of the run and refuses a step whose predecessor has none.",
+  "description": "Saves what the agents of a run did into its state and refuses a step whose predecessor has no result.",
   "hooks": {
     "SessionStart": [
       {
@@ -15,7 +15,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Agent|Workflow|AskUserQuestion",
+        "matcher": "Agent|Workflow|AskUserQuestion|SendMessage",
         "hooks": [
           {
             "type": "command",
@@ -37,9 +37,21 @@
         ]
       }
     ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Agent|SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/sdlc_hook.py\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
     "SubagentStart": [
       {
-        "matcher": "feature:.*",
+        "matcher": "fork|feature:.*",
         "hooks": [
           {
             "type": "command",
@@ -51,7 +63,7 @@
     ],
     "SubagentStop": [
       {
-        "matcher": "feature:.*",
+        "matcher": "fork|feature:.*",
         "hooks": [
           {
             "type": "command",

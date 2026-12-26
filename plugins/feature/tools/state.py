@@ -18,7 +18,8 @@ import report
 VERSION = 1
 STEPS = ("requirements", "plan", "plan-review", "approval", "code", "e2e", "lint", "review", "docs",
          "security", "consultation")
-OWN = ("plan", "code", "consultation")  # done by the main agent, which reports them itself
+FORKS = ("plan", "code")  # written by a fork of the main agent, recorded by the hook
+OWN = ("consultation",)  # held by the main agent, which reports it itself
 OPTIONAL = ("e2e", "lint", "review", "docs", "security")
 FINISHED = ("done", "skipped")
 OPEN = "('running','waiting','interrupted')"
@@ -40,10 +41,11 @@ create table attempt(id integer primary key, run integer not null references run
   cache_read integer, cache_write integer, started text not null, finished text);
 create index attempt_run on attempt(run, step);
 create table report(id integer primary key, attempt integer not null references attempt,
-  agent text unique, type text not null, state text not null, result text, problem text,
+  agent text, type text not null, state text not null, result text, problem text,
   rejected integer not null default 0, transcript text, model text, tokens_in integer,
   tokens_out integer, cache_read integer, cache_write integer, started text not null,
   finished text);
+create index report_agent on report(agent);
 create table decision(id integer primary key, run integer not null references run,
   attempt integer references attempt, kind text not null, call text, text text not null,
   options text, answer text, answered_by text, revision integer, asked text not null,
@@ -121,6 +123,13 @@ def place(cwd=None):
 
 def session():
     return os.environ.get("CLAUDE_CODE_SESSION_ID") or None
+
+
+def by_hand(run, step):
+    """Who reports the step: the agent through the CLI, or the hook that sees its agent run?"""
+    # A session with forks switched off has nothing the hook could watch.
+    forks = os.environ.get("CLAUDE_CODE_FORK_SUBAGENT") != "0"
+    return step in OWN or not run["session"] or (step in FORKS and not forks)
 
 
 def alive(sid):
@@ -217,6 +226,22 @@ def add_attempt(db, run, step, source, state="running", **fields):
     return cursor.lastrowid
 
 
+def open_question(db, run):
+    return db.execute("select * from decision where run=? and answered is null and withdrawn is "
+                      "null order by id desc limit 1", (run["id"],)).fetchone()
+
+
+def need_answer(db, run, attempt):
+    """An agent that ended with a question goes on only with the user's answer. The open question
+    can be its own, or the dialog the main agent opened over it."""
+    asked = attempt and attempt["state"] == "question" and open_question(db, run)
+    if asked:
+        raise Refused(f"{run['ticket']}: {attempt['step']} waits for the user's answer to "
+                      f"\"{asked['text']}\". Ask them, never answer it yourself. A dialog records "
+                      f"the answer on its own, one given in plain text you record with "
+                      f"`sdlc.py answer \"<reply>\"`")
+
+
 def withdraw(db, run):
     """A dialog closed without an answer sends no event; the next move is what tells."""
     db.execute("update decision set withdrawn=? where run=? and answered is null "
@@ -246,6 +271,7 @@ def begin(db, run, step, source, validate=None):
             return other["id"], False
         raise Refused(f"{run['ticket']}: step {other['step']} is still running. When nobody works "
                       f"on it any more: `sdlc.py step interrupt {other['step']}`")
+    need_answer(db, run, latest(db, run, step))
     for previous in STEPS[:STEPS.index(step)]:
         last = latest(db, run, previous)
         if not last or last["state"] not in FINISHED:
@@ -319,7 +345,8 @@ def resume(db, ticket):
         interrupt(db, other)
         touch(db, other, session=None, state="interrupted")
     interrupt(db, run)
-    touch(db, run, session=session(), worktree=worktree, state="running")
+    touch(db, run, session=session(), worktree=worktree,
+          state="waiting" if open_question(db, run) else "running")
 
 
 def drop(db, ticket):
@@ -345,24 +372,32 @@ def finish(db):
 
 def step_start(db, step, source_step, reason, validate):
     run = mine(db)
-    if step not in OWN and step not in report.STEP_AGENT:
+    if step not in OWN + FORKS and step not in report.STEP_AGENT:
         raise Refused(f"step {step} is recorded by `start` and `approve`")
-    if step not in OWN and run["session"]:
-        raise Refused(f"step {step} is recorded by the hook when its agent starts; launch the agent")
+    if not by_hand(run, step):
+        raise Refused(f"step {step} is recorded by the hook when its agent starts; launch the "
+                      + ("fork" if step in FORKS else "agent"))
     if bool(source_step) != bool(reason):
         raise Refused("a return needs both --from and --reason")
+    enter(db, run, step, "agent", source_step, reason, validate,
+          f"end it with `sdlc.py step end {step}`")
+    return run
+
+
+def enter(db, run, step, source, source_step, reason, validate, running):
+    """A round of a step that one author does: the first one, or a return with what sent it back."""
     back = None
     if source_step:
         back = latest(db, run, source_step)
         if not back or back["state"] != "done" or STEPS.index(source_step) <= STEPS.index(step):
             raise Refused(f"{source_step} has no saved result to return to {step} with")
-    _, fresh = begin(db, run, step, "agent", validate)
+    attempt, fresh = begin(db, run, step, source, validate)
     if not fresh:
-        raise Refused(f"step {step} is already running; end it with `sdlc.py step end {step}`")
+        raise Refused(f"step {step} is already running; {running}")
     if back:
         db.execute("update attempt set return_to=?, return_reason=? where id=?",
                    (step, reason, back["id"]))
-    return run
+    return attempt
 
 
 def step_end(db, step, summary, message):
@@ -370,7 +405,7 @@ def step_end(db, step, summary, message):
     attempt = latest(db, run, step)
     if not attempt or attempt["state"] != "running":
         raise Refused(f"step {step} is not running")
-    if step in OWN:
+    if step in OWN or (step in FORKS and by_hand(run, step)):
         if not (summary or "").strip():
             raise Refused("--summary is missing: one sentence on what the step produced")
         db.execute("update attempt set state='done', summary=?, finished=? where id=?",
@@ -422,8 +457,8 @@ def approved(db, run, who, revision, skips):
 
 def ask(db, run, text, options, call=None):
     withdraw(db, run)
-    attempt = db.execute("select id from attempt where run=? and state='running'",
-                         (run["id"],)).fetchone()
+    attempt = db.execute("select id from attempt where run=? and state in ('running','question') "
+                         "order by id desc limit 1", (run["id"],)).fetchone()
     db.execute("insert into decision(run, attempt, kind, call, text, options, asked) "
                "values(?,?,'question',?,?,?,?)",
                (run["id"], attempt and attempt["id"], call, text,

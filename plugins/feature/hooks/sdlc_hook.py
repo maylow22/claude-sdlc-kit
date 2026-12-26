@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
-"""Records what the checking agents do, and refuses a step out of order.
+"""Records what the agents of a run do, and refuses a step out of order.
 
 The only witness that does not depend on a model remembering to report. Outside a run it keeps to
 the shape of the reports and saves nothing. Anything unexpected lets the session go on: a broken
 hook must not stop somebody's work, and a missing record shows at the next step anyway.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import report  # noqa: E402
+import sdlc  # noqa: E402
 import state  # noqa: E402
 
 ATTEMPTS = 3
+# A hook cannot see which step a fork is for, so the first line of its prompt has to say it.
+TAG = re.compile(r"step:(\w+)(?: +from +([\w-]+) *: *(\S.*))?")
+FORMAT = ("The first line of its prompt or message must be `step:<plan|code>`, and when a check "
+          "sent the work back `step:<plan|code> from <that step>: <what is being fixed>`")
 
 
 def deny(why):
@@ -21,8 +27,86 @@ def deny(why):
     return 2
 
 
+def tag(text):
+    """(step, the step that sent it back, why), or None when the text does not name one."""
+    found = TAG.fullmatch((text or "").lstrip().partition("\n")[0].strip())
+    return found.groups() if found and found[1] in state.FORKS else None
+
+
+def fork_begin(db, run, named):
+    step, source, reason = named
+    last = state.latest(db, run, step)
+    if last and last["state"] == "done" and not source:
+        raise state.Refused(f"{run['ticket']}: {step} already has a saved result. {FORMAT}")
+    return state.enter(db, run, step, "hook", source, reason, sdlc.validate,
+                       "when nobody works on it any more: "
+                       f"`sdlc.py step interrupt {step}`")
+
+
+def add_report(db, attempt, event_agent, kind):
+    db.execute("insert into report(attempt, agent, type, state, started) "
+               "values(?,?,?,'running',?)", (attempt, event_agent, kind, state.now()))
+
+
+def before_message(db, run, given):
+    """A message to an agent that wrote a step continues that step, or starts another round."""
+    agent, text = given.get("to"), given.get("message")
+    text = text if isinstance(text, str) else ""
+    row = db.execute("select report.*, attempt.step from report join attempt on "
+                     "attempt.id=report.attempt where agent=? and run=? order by report.id desc",
+                     (agent, run["id"])).fetchone()
+    named = tag(text)
+    if not row or row["type"] != report.FORK:
+        if named:
+            raise state.Refused(f"{agent} wrote no step of {run['ticket']}. Address the agent by "
+                                "its ID, or launch a new fork")
+        return
+    if row["state"] == "running":
+        return
+    if row["transcript"] and f"/{run['session']}/" not in row["transcript"]:
+        raise state.Refused(f"{agent} belonged to a session that is gone, launch a new fork")
+    attempt = db.execute("select * from attempt where id=?", (row["attempt"],)).fetchone()
+    if attempt["state"] == "question" and \
+            state.latest(db, run, attempt["step"])["id"] == attempt["id"]:
+        state.need_answer(db, run, attempt)
+        busy = db.execute("select step from attempt where run=? and state='running'",
+                          (run["id"],)).fetchone()
+        if busy:
+            raise state.Refused(f"{run['ticket']}: step {busy['step']} is still running")
+        # The same work goes on, so it stays one attempt; the question is kept as a decision.
+        db.execute("update attempt set state='running', finished=null where id=?", (attempt["id"],))
+        db.execute("update report set state='running', finished=null, rejected=0, problem=null "
+                   "where id=?", (row["id"],))
+        state.touch(db, run, state="running")
+        return
+    if not named:
+        raise state.Refused(f"{agent} has finished its step, the message starts another round. "
+                            f"{FORMAT}")
+    add_report(db, fork_begin(db, run, named), agent, report.FORK)
+
+
+def inside_fork(event):
+    """A fork inherits the instructions of the whole workflow and may want to carry on with them."""
+    given = event.get("tool_input") or {}
+    if event["tool_name"] == "AskUserQuestion":
+        raise state.Refused("This step does not talk to the user. End with status question, the "
+                            "main agent asks and comes back to you with the answer")
+    if given.get("subagent_type") in report.AGENTS or given.get("name") in report.WORKFLOWS:
+        raise state.Refused("Do only your own step. The checks are launched by the main agent, "
+                            "after you return")
+
+
 def before_tool(db, run, event):
     given = event.get("tool_input") or {}
+    if event["tool_name"] == "SendMessage":
+        before_message(db, run, given)
+        return
+    if event["tool_name"] == "Agent" and given.get("subagent_type") == report.FORK:
+        named = tag(given.get("prompt"))
+        if not named:
+            raise state.Refused(f"A fork inside a run writes one of its steps. {FORMAT}")
+        fork_begin(db, run, named)
+        return
     if event["tool_name"] == "AskUserQuestion":
         for i, item in enumerate(given.get("questions") or []):
             options = [o.get("label") for o in item.get("options") or []]
@@ -42,6 +126,43 @@ def before_tool(db, run, event):
         state.begin(db, run, step, "hook")
 
 
+def tool_failed(db, run, event):
+    """The agent never started, or could not be reached: nobody is going to end that step."""
+    given = event.get("tool_input") or {}
+    if event["tool_name"] == "Agent" and given.get("subagent_type") == report.FORK:
+        lost = waiting_for_fork(db, run)
+    elif event["tool_name"] == "SendMessage":
+        lost = db.execute("select attempt.* from attempt join report on report.attempt=attempt.id "
+                          "where run=? and agent=? and type=? and report.state='running'",
+                          (run["id"], given.get("to"), report.FORK)).fetchone()
+    else:
+        return
+    if lost:
+        state.interrupt(db, run, lost["step"])
+
+
+def waiting_for_fork(db, run):
+    """A step that was let through and whose agent has not reported in yet."""
+    return db.execute("select * from attempt where run=? and state='running' and source='hook' and "
+                      "step in ('plan','code') and not exists (select 1 from report where "
+                      "attempt=attempt.id)", (run["id"],)).fetchone()
+
+
+def fork_start(db, run, event):
+    known = db.execute("select 1 from report where agent=? and state='running'",
+                       (event["agent_id"],)).fetchone()
+    attempt = None if known else waiting_for_fork(db, run)
+    if attempt:
+        add_report(db, attempt["id"], event["agent_id"], report.FORK)
+        # told up front, so that the refusal at the end stays an exception
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "SubagentStart", "additionalContext":
+                f"You do the step {attempt['step']} of {run['ticket']} and nothing after it: no "
+                "checks, no commit, no reporting of steps. A decision that is not yours you do not "
+                "guess, you end with it as a question. Your whole last message must be one JSON "
+                f"object with nothing around it: {report.shape(report.FORK)}"}}))
+
+
 def after_tool(db, run, event):
     if event["tool_name"] != "AskUserQuestion":
         return
@@ -55,6 +176,9 @@ def after_tool(db, run, event):
 
 
 def agent_start(db, run, event):
+    if event["agent_type"] == report.FORK:
+        fork_start(db, run, event)
+        return
     step = report.AGENTS[event["agent_type"]][0]
     last = state.latest(db, run, step)
     if last and last["state"] == "done":
@@ -66,15 +190,16 @@ def agent_start(db, run, event):
             last = state.latest(db, run, step)
     attempt = last["id"] if last and last["state"] == "running" else \
         state.add_attempt(db, run, step, "hook")
-    db.execute("insert or replace into report(attempt, agent, type, state, started) "
-               "values(?,?,?,'running',?)",
-               (attempt, event["agent_id"], event["agent_type"], state.now()))
+    db.execute("delete from report where agent=?", (event["agent_id"],))
+    add_report(db, attempt, event["agent_id"], event["agent_type"])
 
 
 def agent_stop(db, run, event):
     kind = event["agent_type"]
     row = run and db.execute("select * from report where agent=? and state='running'",
                              (event["agent_id"],)).fetchone()
+    if kind == report.FORK and not row:
+        return None  # somebody's own fork, not a step
     root = run["worktree"] if run else event.get("cwd", ".")
     result, why = report.parse(kind, event.get("last_assistant_message"), root)
     again = row["rejected"] < ATTEMPTS if row else not event.get("stop_hook_active")
@@ -92,6 +217,8 @@ def agent_stop(db, run, event):
                     event.get("agent_transcript_path"), event.get("model"), state.now(),
                     row["id"]))
         state.settle(db, row["attempt"])
+        if result and result["status"] == "question":
+            state.ask(db, run, result["question"], result.get("options", []), event["agent_id"])
     return None
 
 
@@ -99,7 +226,7 @@ def session_start(db, run, event):
     if event.get("source") not in ("startup", "resume"):  # compaction happens mid-work
         return
     state.interrupt(db, run)
-    state.touch(db, run, state="running")
+    state.touch(db, run, state="waiting" if state.open_question(db, run) else "running")
     tool = Path(__file__).resolve().parent.parent / "tools" / "sdlc.py"
     print(f"This session has an unfinished /feature:start run of {run['ticket']}, next step: "
           f"{state.next_step(db, run)}. Before continuing it, read `python3 \"{tool}\" status`.")
@@ -113,18 +240,22 @@ def session_end(db, run, event):
 
 def handle(event):
     name = event["hook_event_name"]
-    ours = event.get("agent_type") in report.AGENTS
+    ours = event.get("agent_type") in (report.FORK, *report.AGENTS)
     if name in ("SubagentStart", "SubagentStop") and not ours:
         return 0
-    if name in ("PreToolUse", "PostToolUse") and event.get("agent_id"):
-        return 0  # what a subagent launches is a part of its own step
-    refusal = None
+    refusal, nested = None, name.endswith(("ToolUse", "Failure")) and event.get("agent_id")
     with state.opened(create=False) as db:
         run = db and state.by_session(db, event.get("session_id"))
-        if name == "SubagentStop":
+        if nested:  # what a subagent launches is a part of its own step
+            if run and name == "PreToolUse" and db.execute(
+                    "select 1 from report where agent=? and type=? and state='running'",
+                    (nested, report.FORK)).fetchone():
+                inside_fork(event)
+        elif name == "SubagentStop":
             refusal = agent_stop(db, run, event)
         elif run:
-            {"PreToolUse": before_tool, "PostToolUse": after_tool, "SubagentStart": agent_start,
+            {"PreToolUse": before_tool, "PostToolUse": after_tool,
+             "PostToolUseFailure": tool_failed, "SubagentStart": agent_start,
              "SessionStart": session_start, "SessionEnd": session_end}[name](db, run, event)
     return deny(refusal) if refusal else 0
 

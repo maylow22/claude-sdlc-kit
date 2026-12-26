@@ -6,8 +6,8 @@
 
     sdlc.py start BL-7 --title "..." --base main [--flags "--fast"]
     sdlc.py status | resume BL-7 | drop BL-7 | finish
-    sdlc.py step start plan|code|consultation [--from <step> --reason "..."]
-    sdlc.py step end plan|code|consultation --summary "..."
+    sdlc.py step start consultation
+    sdlc.py step end consultation --summary "..."
     sdlc.py step skip <step> --reason "..." | step interrupt <step>
     sdlc.py ask "..." [--option "..."] | answer "..."
     sdlc.py test [--scenario AC-01] -- <command>
@@ -468,10 +468,14 @@ def on_run(args):
         if args.command == "start":
             if not TICKET.fullmatch(args.ticket):
                 return fail([f"{line(args.ticket)!r} cannot name a folder"])
-            _, other = runs.start(db, args.ticket, args.title, args.base, args.flags)
+            run, other = runs.start(db, args.ticket, args.title, args.base, args.flags)
             if other:
                 print(f"note: {other['ticket']} was left unfinished in this session, "
                       f"`sdlc.py resume {other['ticket']}` picks it up")
+            if runs.session() and runs.by_hand(run, "plan"):
+                print("note: forks are switched off, so write the plan and the code yourself: "
+                      "`step start plan`, then `step end plan --summary`, a return with --from "
+                      "and --reason")
             if not runs.session():
                 print("note: no Claude Code session, so no hook: hand the reports over with "
                       "`step start` and `step end --report`")

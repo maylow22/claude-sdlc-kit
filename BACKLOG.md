@@ -7,6 +7,9 @@ Práce, která se zrovna nedělá. Priorita je pořadí sekcí; uzavřený ticke
 
 ### BL-25 — Plán, kód a opravy jako fork
 **Oblast:** workflow · plugins/feature
+**Branch:** claude/eloquent-rubin-wdzqbd
+**Stav:** napsané a pokryté testy s napodobenými událostmi hooku. Zbývá živý běh se skutečnými forky:
+celý ticket, dotaz a odpověď témuž agentovi, oprava přes `SendMessage` a zabitý běh.
 
 Hlavní agent drží analýzu, plán, kód i opravy v jednom kontextu. Hranice těchto kroků zná jen z toho,
 co sám nahlásí, a hlášení může zapomenout. Plán, kód a opravy proto poběží jako fork: začne s dosavadní

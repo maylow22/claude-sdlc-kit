@@ -186,7 +186,7 @@ def log(db, project: int) -> list[dict]:
                         "kind": "return", "step": r["step"], "to": r["return_to"],
                         "text": r["return_reason"] or "", "seq": r["id"] + .5})
     for r in rows("select d.*, run.ticket from decision d join run on run.id=d.run "
-                  "where project=? and d.kind='question' order by d.id desc"):
+                  "where project=? and d.kind='question' and withdrawn is null order by d.id desc"):
         out.append({"at": r["asked"], "run": r["run"], "ticket": r["ticket"], "kind": "asked",
                     "step": None, "text": r["text"], "seq": (r["attempt"] or 0) - .5})
         if r["answered"]:

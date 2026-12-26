@@ -40,7 +40,8 @@ argumentation.
    found as one, and order by severity. Then list them for the user: blocking first, each with
    where it is and what the fix is.
 4. Fold the **Blocking** findings into the plan. **Should-fix** at your discretion — write down what
-   you did not fold in, with the reason. If the plan lives in a file, edit that file; a finding
+   you did not fold in, with the reason. If the plan lives in a file, edit that file — in a `/feature:start` run
+   its author does (`step:plan from plan-review: …`); a finding
    about coverage is fixed in `requirements.json` the way the `requirements` skill describes.
 5. Show what changed in the plan (briefly, not a full diff), and **only then** hand this plan
    to the user for approval.

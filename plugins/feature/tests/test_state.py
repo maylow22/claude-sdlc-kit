@@ -28,6 +28,10 @@ def good(agent, **extra):
     return json.dumps({"status": "done", "verdict": PASS[agent], "summary": "fine", **extra})
 
 
+def author(**result):
+    return json.dumps({"status": "done", "summary": "written", **result})
+
+
 class Case(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -86,6 +90,21 @@ class Case(unittest.TestCase):
         self.hook("SubagentStart", agent_type=agent, agent_id=name)
         self.assertEqual(self.stop(agent, name, message or good(agent))[0], 0)
 
+    def launch_fork(self, first_line):
+        return self.hook("PreToolUse", tool_name="Agent", tool_input={
+            "subagent_type": "fork", "prompt": first_line + "\nDo it."})
+
+    def tell(self, agent, text, **extra):
+        return self.hook("PreToolUse", tool_name="SendMessage",
+                         tool_input={"to": agent, "message": text}, **extra)
+
+    def fork(self, step, name, **result):
+        code, out = self.launch_fork(f"step:{step}")
+        self.assertEqual(code, 0, out)
+        self.assertIn("one JSON object", self.hook("SubagentStart", agent_type="fork",
+                                                   agent_id=name)[1])
+        self.assertEqual(self.stop("fork", name, author(**result)), (0, ""))
+
     def rows(self, sql, *args):
         with contextlib.closing(sqlite3.connect(os.environ["SDLC_DB"])) as db:
             return db.execute(sql, args).fetchall()
@@ -101,15 +120,13 @@ class Case(unittest.TestCase):
     def to_plan_review(self):
         self.ok("start", "BL-7", "--title", "T", "--base", "main")
         self.exempt()
-        self.ok("step", "start", "plan")
-        self.ok("step", "end", "plan", "--summary", "p")
+        self.fork("plan", "plan1")
         self.agent("feature:plan-reviewer", "p1")
 
     def to_code(self, *skips, by="user"):
         self.to_plan_review()
         self.ok("approve", ".sdlc/BL-7", "--by", by, *skips)
-        self.ok("step", "start", "code")
-        self.ok("step", "end", "code", "--summary", "c")
+        self.fork("code", "code1")
 
 
 class Run(Case):
@@ -127,12 +144,12 @@ class Run(Case):
 
     def test_plan_waits_for_valid_requirements(self):
         self.ok("start", "BL-7", "--title", "T", "--base", "main")
-        self.refused("requirements do not hold", "step", "start", "plan")
+        self.assertIn("requirements do not hold", self.launch_fork("step:plan")[1])
         self.assertEqual(self.steps(), [("requirements", 1, "running")])
 
     def test_step_out_of_order_is_refused_in_both_ways(self):
         self.to_plan_review()
-        self.refused("step approval has not run", "step", "start", "code")
+        self.assertIn("step approval has not run", self.launch_fork("step:code")[1])
         code, out = self.launch("feature:linter")
         self.assertEqual(code, 2)
         self.assertIn("step approval has not run", out)
@@ -143,7 +160,9 @@ class Run(Case):
 
     def test_step_without_a_result_stops_the_next_one(self):
         self.to_code()
-        self.ok("step", "start", "code")
+        self.assertEqual(self.launch_fork("step:code from consultation: x")[0], 2)
+        self.agent("feature:e2e-tester", "e")
+        self.assertEqual(self.launch_fork("step:code from e2e: x")[0], 0)
         self.assertIn("step code is still running", self.launch("feature:e2e-tester")[1])
         self.ok("step", "interrupt", "code")
         self.assertIn("code ended as interrupted", self.launch("feature:e2e-tester")[1])
@@ -159,7 +178,8 @@ class Run(Case):
         self.to_code("--skip", "e2e=x")
         self.agent("feature:linter", "l", good("feature:linter", verdict="HANDBACK", findings=[
             {"severity": "handback", "where": "a:1", "what": "type"}]))
-        self.ok("step", "start", "code", "--from", "lint", "--reason", "a type error")
+        self.assertIn("already has a saved result", self.launch_fork("step:code")[1])
+        self.assertEqual(self.launch_fork("step:code from lint: a type error")[0], 0)
         self.assertEqual(self.rows("select verdict, return_to, return_reason from attempt "
                                    "where step='lint'"), [("HANDBACK", "code", "a type error")])
         self.assertEqual(self.steps()[-1], ("code", 2, "running"))
@@ -186,15 +206,14 @@ class Run(Case):
                  "check": {"level": "unit", "how": "h"}}]}]}), encoding="utf-8")
         self.refused("no saved review", "approve", ".sdlc/X-1", "--by", "user")
         self.assertNotIn("approved", json.loads((folder / "requirements.json").read_text()))
-        self.ok("step", "start", "plan")
-        self.ok("step", "end", "plan", "--summary", "p")
+        self.fork("plan", "plan1")
         self.agent("feature:plan-reviewer", "p")
         self.ok("approve", ".sdlc/X-1", "--by", "user")
         self.assertEqual(self.rows("select revision, approved_by from run"), [(1, "user")])
         doc = json.loads((folder / "requirements.json").read_text())
         doc["title"] = "other"
         (folder / "requirements.json").write_text(json.dumps(doc))
-        self.refused("CHANGED since revision 1", "step", "start", "code")
+        self.assertIn("CHANGED since revision 1", self.launch_fork("step:code")[1])
 
     def test_test_result_comes_from_the_command(self):
         self.to_code()
@@ -243,7 +262,7 @@ class Sessions(Case):
             self.refused("unfinished run", "start", "BL-7", "--title", "T", "--base", "main")
             self.refused("another session is working", "resume", "BL-7")
             self.refused("another session is working", "drop", "BL-7")
-        self.refused("belongs to another session", "step", "start", "plan")
+        self.refused("belongs to another session", "step", "start", "consultation")
 
     def test_killed_run_is_picked_up_by_another_session(self):
         self.to_code()
@@ -271,7 +290,7 @@ class Sessions(Case):
         self.assertEqual(self.steps()[-1][2], "interrupted")
         self.assertIn("next step: requirements", self.hook("SessionStart", source="resume")[1])
         self.exempt()
-        self.ok("step", "start", "plan")
+        self.assertEqual(self.launch_fork("step:plan")[0], 0)
 
     def test_second_ticket_in_one_session_leaves_the_first_resumable(self):
         self.ok("start", "BL-7", "--title", "T", "--base", "main")
@@ -376,6 +395,148 @@ class Hook(Case):
             with mock.patch("sys.stdin", io.StringIO(text)), \
                     contextlib.redirect_stderr(io.StringIO()):
                 self.assertNotEqual(sdlc_hook.main(), 2)
+
+
+class Fork(Case):
+    def test_a_fork_has_to_say_its_step_and_report_nothing_itself(self):
+        self.ok("start", "BL-7", "--title", "T", "--base", "main")
+        self.exempt()
+        for line in ("write the plan", "step:review", "step:plan from review", "step:plan BL-7",
+                     "please\nstep:plan"):
+            code, out = self.launch_fork(line)
+            self.assertEqual((code, "first line" in out), (2, True), line)
+        self.refused("launch the fork", "step", "start", "plan")
+        self.assertEqual(self.launch_fork("step:plan")[0], 0)
+        self.assertIn("already running", self.launch_fork("step:plan")[1])
+        self.refused("not yours to end", "step", "end", "plan", "--summary", "p")
+
+    def test_forks_outside_a_run_and_below_a_step_are_left_alone(self):
+        self.assertEqual(self.launch_fork("anything"), (0, ""))
+        self.assertEqual(self.hook("SubagentStart", agent_type="fork", agent_id="x"), (0, ""))
+        self.assertEqual(self.stop("fork", "x", "prose"), (0, ""))
+        self.assertFalse(Path(os.environ["SDLC_DB"]).exists())
+        self.ok("start", "BL-7", "--title", "T", "--base", "main")
+        self.exempt()
+        self.launch_fork("step:plan")
+        self.hook("SubagentStart", agent_type="fork", agent_id="mine")
+        self.assertEqual(self.hook("SubagentStart", agent_type="fork", agent_id="its"), (0, ""))
+        self.assertEqual(self.stop("fork", "its", "prose"), (0, ""))
+        self.assertEqual(self.rows("select agent, state from report"), [("mine", "running")])
+
+    def test_a_fork_does_only_its_own_step(self):
+        self.to_plan_review()
+        self.ok("approve", ".sdlc/BL-7", "--by", "user")
+        self.launch_fork("step:code")
+        self.hook("SubagentStart", agent_type="fork", agent_id="c")
+        for tool, given in (("Agent", {"subagent_type": "feature:reviewer"}),
+                            ("Workflow", {"name": "feature:code-review"}),
+                            ("AskUserQuestion", {"questions": [{"question": "?"}]})):
+            self.assertEqual(self.hook("PreToolUse", tool_name=tool, tool_input=given,
+                                       agent_id="c")[0], 2, tool)
+        self.assertEqual(self.hook("PreToolUse", tool_name="Agent", agent_id="c",
+                                   tool_input={"subagent_type": "Explore"})[0], 0)
+        self.assertEqual(self.steps()[-1], ("code", 1, "running"))
+
+    def test_report_of_a_fork_is_checked(self):
+        self.ok("start", "BL-7", "--title", "T", "--base", "main")
+        self.exempt()
+        self.launch_fork("step:plan")
+        self.hook("SubagentStart", agent_type="fork", agent_id="p")
+        self.assertIn("not one JSON object", self.stop("fork", "p", "Done!")[1])
+        self.assertIn("do not exist", self.stop("fork", "p", author(files=["ghost.md"]))[1])
+        self.assertIn("belong to the checks", self.stop("fork", "p", author(verdict="PASS"))[1])
+        self.assertEqual(self.stop("fork", "p", author(files=[".sdlc/BL-7/decisions.md"])), (0, ""))
+        self.assertEqual(self.steps()[-1], ("plan", 1, "done"))
+
+    def question(self):
+        self.to_plan_review()
+        self.ok("approve", ".sdlc/BL-7", "--by", "user", "--skip", "e2e=x")
+        self.fork("code", "c", status="question", question="Which language?",
+                  options=["Czech", "English"])
+
+    def test_question_waits_for_the_user_and_goes_back_to_the_same_agent(self):
+        self.question()
+        self.assertEqual(self.rows("select state from run"), [("waiting",)])
+        self.assertEqual(self.steps()[-1], ("code", 1, "question"))
+        for refusal in (self.tell("c", "Czech"), self.launch_fork("step:code")):
+            self.assertEqual(refusal[0], 2)
+            self.assertIn("Which language?", refusal[1])
+        self.hook("SessionStart", source="resume")  # every `claude -p --resume` is one
+        self.assertEqual(self.rows("select state from run"), [("waiting",)])
+        self.ok("answer", "Czech")
+        self.assertEqual(self.tell("c", "The user says Czech"), (0, ""))
+        self.hook("SubagentStart", agent_type="fork", agent_id="c")  # if a continuation sends it
+        self.assertEqual(self.stop("fork", "c", author()), (0, ""))
+        self.assertEqual(self.steps()[-1], ("code", 1, "done"))
+        self.assertEqual(self.rows("select text, answer from decision where kind='question'"),
+                         [("Which language?", "Czech")])
+
+    def test_answer_from_a_dialog_over_the_question_counts(self):
+        self.question()
+        dialog = {"tool_name": "AskUserQuestion", "tool_use_id": "t", "tool_input": {
+            "questions": [{"question": "Jazyk?", "options": [{"label": "Czech"}]}]}}
+        self.hook("PreToolUse", **dialog)
+        self.assertEqual(self.tell("c", "Czech")[0], 2)
+        self.hook("PostToolUse", **dialog, tool_response={"answers": {"Jazyk?": "Czech"}})
+        self.assertEqual(self.tell("c", "Czech")[0], 0)
+
+    def test_question_of_a_check_waits_for_the_user_too(self):
+        self.to_code()
+        self.launch("feature:e2e-tester")
+        self.hook("SubagentStart", agent_type="feature:e2e-tester", agent_id="e")
+        self.stop("feature:e2e-tester", "e", author(status="question", question="Which env?"))
+        self.assertIn("Which env?", self.launch("feature:e2e-tester")[1])
+        self.ok("answer", "staging")
+        self.agent("feature:e2e-tester", "e2")
+
+    def test_fixes_go_to_the_agent_that_wrote_the_code(self):
+        self.to_code("--skip", "e2e=x")
+        self.agent("feature:linter", "l")
+        self.assertIn("starts another round", self.tell("code1", "fix it")[1])
+        self.assertIn("wrote no step", self.tell("l", "step:code from lint: a type")[1])
+        self.assertEqual(self.tell("somebody", "hello")[0], 0)
+        self.assertEqual(self.tell("code1", "step:code from lint: a type\nFix a.py:1.")[0], 0)
+        self.assertEqual(self.stop("fork", "code1", author(summary="fixed")), (0, ""))
+        self.assertEqual(self.steps()[-1], ("code", 2, "done"))
+        self.assertEqual(self.rows("select return_reason from attempt where step='lint'"),
+                         [("a type",)])
+        self.assertEqual(self.rows("select count(*) from report where agent='code1'"), [(2,)])
+
+    def test_killed_fork_is_replaced_in_another_session(self):
+        self.to_code("--skip", "e2e=x")
+        self.agent("feature:linter", "l")
+        with contextlib.closing(sqlite3.connect(os.environ["SDLC_DB"])) as db, db:
+            db.execute("update report set transcript='/p/one/subagents/agent-code1.jsonl'")
+        self.tell("code1", "step:code from lint: a type")
+        os.environ["CLAUDE_CODE_SESSION_ID"] = "two"
+        self.assertIn("next: code", self.ok("resume", "BL-7"))
+        with contextlib.closing(sqlite3.connect(os.environ["SDLC_DB"])) as db, db:
+            db.execute("update report set transcript='/p/one/subagents/agent-code1.jsonl'")
+        self.assertIn("launch a new fork", self.tell("code1", "step:code from lint: a type")[1])
+        self.fork("code", "code2")
+        self.assertEqual(self.steps()[-2:], [("code", 2, "interrupted"), ("code", 3, "done")])
+
+    def test_a_fork_that_never_started_does_not_block_the_run(self):
+        self.ok("start", "BL-7", "--title", "T", "--base", "main")
+        self.exempt()
+        self.launch_fork("step:plan")
+        self.hook("PostToolUseFailure", tool_name="Agent", tool_input={"subagent_type": "fork"})
+        self.assertEqual(self.steps()[-1], ("plan", 1, "interrupted"))
+        self.fork("plan", "p")
+        self.agent("feature:plan-reviewer", "r")
+        self.assertEqual(self.tell("p", "step:plan from plan-review: a gap")[0], 0)
+        self.hook("PostToolUseFailure", tool_name="SendMessage", tool_input={"to": "p"})
+        self.assertEqual(self.steps()[-1], ("plan", 3, "interrupted"))
+
+    def test_with_forks_switched_off_the_main_agent_reports(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_FORK_SUBAGENT": "0"}):
+            self.assertIn("forks are switched off",
+                          self.ok("start", "BL-7", "--title", "T", "--base", "main"))
+            self.exempt()
+            self.ok("step", "start", "plan")
+            self.ok("step", "end", "plan", "--summary", "p")
+            self.agent("feature:plan-reviewer", "r")
+            self.ok("step", "start", "plan", "--from", "plan-review", "--reason", "a gap")
 
 
 class Report(unittest.TestCase):
