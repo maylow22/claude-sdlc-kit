@@ -28,3 +28,27 @@ Co z toho plyne:
 
 Neověřeno: jak se běhy počítají do předplatného, otevření session v cmuxu a skutečný `/feature:start`
 místo cvičného ticketu.
+
+# Pokus: krok jako fork
+
+`fork_probe.py` zkouší, jestli krok může provést jiný agent, aniž by začínal bez kontextu, a jestli
+jeho začátek a konec pozná hook. Fork je agent, který zdědí celou dosavadní konverzaci.
+
+    python3 docs/experiments/fork_probe.py               # model haiku, řádově centy
+
+Spuštěno 2026-12-26 v cloudové session, Claude Code 2.1.358, dvakrát s modelem haiku a kontextem asi
+41 000 tokenů. Čísla jsou z druhého běhu.
+
+| Zkouška | Výsledek |
+|---|---|
+| Fork uvnitř běhu (`Agent`, typ `fork`) | Ano, i v `claude -p`. Znal obsah souboru bez čtení. První požadavek vzal z cache 41 838 tokenů a zapsal 521. |
+| Fork session (`--resume <id> --fork-session`) | Ano. Z cache 41 776, zapsáno 154. |
+| Totéž z jiného worktree | Ano. Z cache 41 776, zapsáno 461. |
+| Studená session pro srovnání | Soubor musela přečíst znovu, zapsala 24 487. |
+| Hooky `SubagentStart` a `SubagentStop` | Spustí se oba s `agent_type: fork`. Který krok to je, z nich nevyplývá. |
+
+Co z toho plyne: plán, kód a opravy mohou běžet jako fork a stav nemusí hlásit agent. Název kroku je
+potřeba předat při spuštění.
+
+Neověřeno: souběžný a spadlý fork, návrat k dokončenému forku, dotaz z forku, ve které složce fork
+session z jiného worktree opravdu pracuje, a úspora na skutečném ticketu.
