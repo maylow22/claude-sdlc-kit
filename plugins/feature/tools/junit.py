@@ -74,6 +74,18 @@ def named(cases, link):
     return [c for c in cases if c.state == "failed" and at(c.name, file)], True
 
 
+def unmatched(cases, scenarios):
+    """What to tell when a link of a scenario found no test: how to write it, and what there is."""
+    lost = [link for s in scenarios for link in s.get("tests", []) if not named(cases, link)[0]]
+    if not lost:
+        return []
+    wanted = [link.rpartition("::")[2].strip() for link in lost]
+    near = sorted(cases, key=lambda c: not any(name and name in c.name for name in wanted))
+    return ["a link in `tests` is <file>::<the whole name of the test>; the runner reported:",
+            *(f"  {c.name}" for c in near[:20]),
+            *([f"  and {len(near) - 20} more"] if len(near) > 20 else [])]
+
+
 def same(shown, name):
     plain = re.sub(r"\[.*\]$", "", shown)
     return any(s == name or re.search(r"(?:>|›|\s)\s*" + re.escape(name) + "$", s)

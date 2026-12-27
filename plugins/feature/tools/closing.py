@@ -66,7 +66,7 @@ def before(run, config, timeout):
     return None if cases is None else {(c.place, c.name) for c in cases if c.state == "failed"}
 
 
-def final(doc, timeout, command=None):
+def final(doc, timeout, command=None, prepare=None):
     """Runs everything over the current content and saves what each scenario showed."""
     with runs.opened() as db:
         run = runs.mine(db)
@@ -75,7 +75,8 @@ def final(doc, timeout, command=None):
             raise Refused("the final run is already running; when it is not any more: "
                           "`sdlc.py step interrupt final`")
     try:
-        config = {**project.load()["commands"], **({"junit": command} if command else {})}
+        config = {**project.load()["commands"], **({"junit": command} if command else {}),
+                  **({} if prepare is None else {"prepare": prepare})}
         scenarios = [s for r in doc["requirements"] for s in r["scenarios"]
                      if s["check"]["level"] != "manual"] if doc else []
         started = content.tree(run["worktree"])
@@ -106,6 +107,8 @@ def final(doc, timeout, command=None):
         raise
     for key, (state, reason) in results.items():
         print(f"  {line(key)} {state} · {line(reason)}")
+    for text in junit.unmatched(cases, scenarios) if cases else ():
+        print(line(text))
     for c in broken:
         print(f"  FAILING {line(c.place)} {line(c.name)} · {line(c.message)}")
     for c in old:

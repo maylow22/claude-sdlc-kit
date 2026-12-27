@@ -474,7 +474,8 @@ def run_baseline(args):
     doc, errors, _ = load(folder)
     if errors:
         return fail(errors)
-    return baseline.baseline(run, doc, args.extra, args.junit, args.timeout, args.scenario)
+    return baseline.baseline(run, doc, args.extra, args.junit, args.timeout, args.scenario,
+                             args.prepare)
 
 
 runs.validate = validate
@@ -550,7 +551,7 @@ def on_run(args):
     if args.command == "final":
         with runs.opened() as db:
             doc = scenarios_of(runs.mine(db))
-        return closing.final(doc, args.timeout, args.junit)
+        return closing.final(doc, args.timeout, args.junit, args.prepare)
     with runs.opened() as db:
         if args.command == "status":
             return status(db, args.ticket)
@@ -642,6 +643,9 @@ def run_commands(commands):
                         help="a changed file the tests need and that is not a test itself")
     before.add_argument("--scenario", action="append", default=[], help="only this one")
     before.add_argument("--junit", help="use this command instead of the one in project.json")
+    for running in (last, before):
+        running.add_argument("--prepare", help="the same for what a clean checkout needs first, "
+                                               "\"\" for nothing")
     before.add_argument("--timeout", type=float, default=540, help="seconds for each command")
     actions = commands.add_parser("step", help="drop a step, end a dead one").add_subparsers(
         dest="action", required=True)

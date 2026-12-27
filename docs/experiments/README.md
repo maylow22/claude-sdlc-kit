@@ -216,3 +216,13 @@ opravě, takže **ceny M obsahují i druhé kolo review, když k němu došlo**.
   druhé kolo), opravenou a ověřenou testem.
 - Nezávislé zkoušky BL-1 a BL-90 prošly. BL-3 se liší v týchž dvou bodech, které ticket neurčuje.
 - V jednom běhu BL-90 skončilo poslední review závažným nálezem v README. Opravil ho krok dokumentace a review už znovu neběželo, agent to v souhrnu přiznal.
+
+### Proč má nová verze víc volání
+
+Volání hlavního agenta po jednom, jeden běh A a jeden M na ticketech BL-1 a BL-3. Většinu rozdílu dělá oprava po review s druhým kolem, finální běh a
+souhrn. Zbytek bylo zakopávání o nástroj: `--flags "--yolo"` příkaz odmítl, nespárovaný test neřekl, jak se má zapsat, a
+testy nad původním kódem se v projektu bez `/feature:setup` nespustily **ani v jednom ze čtyř běhů, které je zkusily**. Přípravný příkaz nebylo kam zadat.
+
+Po opravě (`--prepare`, výpis nalezených testů, `--flags=`) prošly tři běhy: oba s testy došly k `RED` na původním kódu a k `GREEN` ve finálním
+běhu. BL-3 stál 1,21 a 1,26 USD a 222 a 270 s, BL-1 1,24 USD a 263 s, vždy i s druhým kolem, protože se opravují i drobné nálezy.
+Druhé review stojí zhruba polovinu prvního, 4 až 6 % běhu. Úspora z oprav nástroje se v rozptylu běhů nepozná.

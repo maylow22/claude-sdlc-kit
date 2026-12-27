@@ -98,9 +98,9 @@ def weigh(scenario, case, whole):
                        f"behavior: {case.message}")
 
 
-def measure(run, scenarios, extra, command, timeout):
+def measure(run, scenarios, extra, command, prepare, timeout):
     """({scenario: (state, why)}, note, command, digest)"""
-    config = project.load()["commands"]
+    config = {**project.load()["commands"], **({} if prepare is None else {"prepare": prepare})}
     worktree, base = run["worktree"], run["base_commit"]
     paths = carried(worktree, base, extra)
     mark = digest(worktree, paths)
@@ -110,6 +110,10 @@ def measure(run, scenarios, extra, command, timeout):
     def blocked(why):
         return {s["id"]: ("BLOCKED", why) for s in scenarios}, "", command or "", mark
 
+    if not command or "prepare" not in config:
+        print("not saved for this project, so name both: `sdlc.py baseline --junit \"<the tests, with "
+              "{report} where the JUnit XML goes>\" --prepare \"<what installs a clean checkout>\"`; "
+              "--prepare \"\" when nothing has to be installed")
     if not command or "{report}" not in command and "{unittest}" not in command:
         return blocked("no `junit` command in .sdlc/project.json, /feature:setup finds one")
     if "prepare" not in config:
@@ -127,6 +131,8 @@ def measure(run, scenarios, extra, command, timeout):
             print(tail)
             return blocked(f"the runner reported no tests (exit {code})")
         results = {s["id"]: judge(s, cases) for s in scenarios}
+        for text in junit.unmatched(cases, scenarios):
+            print(line(text))
         note = ""
         # A test that did not load says the same whether the feature or the environment is missing.
         if any(state == "MISSING" for state, _ in results.values()) and \
@@ -141,7 +147,7 @@ def measure(run, scenarios, extra, command, timeout):
     return results, note, command, mark
 
 
-def baseline(db_run, doc, extra, command, timeout, only=()):
+def baseline(db_run, doc, extra, command, timeout, only=(), prepare=None):
     if not db_run["base_commit"]:
         raise Refused(f"{db_run['ticket']} has no base commit, there is nothing to compare with")
     scenarios = [s for r in doc["requirements"] for s in r["scenarios"]]
@@ -157,7 +163,7 @@ def baseline(db_run, doc, extra, command, timeout, only=()):
             print(f"left out, e2e: {', '.join(map(line, later))}; run them with --scenario and "
                   "--junit \"<the E2E command with {report}>\"")
     automatic = [s for s in scenarios if s["check"]["level"] != "manual"]
-    results, note, used, mark = measure(db_run, automatic, extra, command, timeout) \
+    results, note, used, mark = measure(db_run, automatic, extra, command, prepare, timeout) \
         if automatic else ({}, "", "", "")
     for s in scenarios:
         results.setdefault(s["id"], ("MANUAL", "observed by a person"))

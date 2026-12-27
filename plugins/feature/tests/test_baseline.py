@@ -89,6 +89,9 @@ class Baseline(test_project.ProjectCase):
         self.assertIn("not marked as new", out)
 
     def test_whatever_keeps_the_tests_from_running_is_blocked(self):
+        self.settings_file()
+        self.assertIn('--prepare ""', self.tool("baseline", "--junit", UNIT)[1])
+        self.assertIn("AC-01 RED", self.tool("baseline", "--junit", UNIT, "--prepare", "")[1])
         for commands, why in (({}, "no `junit`"), ({"junit": UNIT}, "no `prepare`"),
                               ({"junit": UNIT, "prepare": "exit 4"}, "exit 4"),
                               ({"junit": "no-such-runner {report}", "prepare": ""}, "exit 127"),
@@ -98,6 +101,14 @@ class Baseline(test_project.ProjectCase):
                 states, out = self.states(1)
                 self.assertEqual(set(states.values()), {"BLOCKED"})
                 self.assertIn(why, out)
+
+    def test_a_link_that_found_nothing_is_told_what_there_is(self):
+        self.write("tests/test_new.py", NEW.replace("ac01", "ac01_the_sum"))
+        self.scenarios({"AC-01": False})
+        states, out = self.states(1)
+        self.assertEqual(states, {"AC-01": "BLOCKED"})
+        self.assertIn("whole name of the test", out)
+        self.assertLess(out.index("test_bl7_ac01_the_sum"), out.index("test_exists"))
 
     def test_a_file_that_does_not_load_speaks_for_its_tests(self):
         self.write("tests/test_new.py", "from shop import mean\n" + NEW)

@@ -116,7 +116,7 @@ stands for it) and the plugin's hook. **Never touch the database yourself.**
 
 | When | What you run |
 |---|---|
-| step 2, the branch exists | `sdlc.py start <ticket> --title "<title>" --base <baseBranch> --flags "<flags>"` |
+| step 2, the branch exists | `sdlc.py start <ticket> --title "<title>" --base <baseBranch> --flags="<flags>"` |
 | the gate of step 3 | `sdlc.py approve …`, see there |
 | any test run whose result you will report | `sdlc.py test --scenario AC-01 -- <command>` — the result is what the command returned |
 | you ask something in plain text, not in a dialog | `sdlc.py ask "<question>" --option "<a>"`, then `sdlc.py answer "<reply>"` |
@@ -342,7 +342,8 @@ Never skip a step silently and never skip one that was not in the table at the g
   unrequested refactoring and no speculative abstractions.
 - **Every scenario that is not `manual` gets a test** at its agreed level, in the project's own
   runner and style, with the ticket and the scenario ID in the test's name (`BL-7 AC-02`, or
-  `bl7_ac02` where names are identifiers). List it in the scenario's `tests`. Those at the `e2e`
+  `bl7_ac02` where names are identifiers). List it in the scenario's `tests` as
+  `<file>::<the whole name of the test>`, not only its ID. Those at the `e2e`
   level are left to step 5, unless the composition dropped it — then they are yours. A project with
   no runner gets none installed; say which scenarios stay without a test.
 - **An approved requirement or scenario is not yours to change.** If the code shows that one is
@@ -362,7 +363,8 @@ Never skip a step silently and never skip one that was not in the table at the g
 
   Never make a `BLOCKED` go away by marking a scenario as `new_behavior`; that is an approved text.
   A changed file that the tests need and that is not a test (a schema, a list of dependencies) goes with
-  `--with <file>`; never carry product code that way. With changed tests run it again, `status` says when.
+  `--with <file>`; never carry product code that way. A project with no commands
+  saved gets them with `--junit "<the tests, with {report}>" --prepare "<what installs it>"`, `""` when nothing has to be installed. With changed tests run it again, `status` says when.
 - **Then check the agreed composition against the real diff.** It was proposed over the plan,
   not over the code. If the diff came out substantially bigger than the plan assumed, or it
   touches one of the disqualifiers, **put the dropped step back** and say so in one line.
@@ -454,8 +456,7 @@ it would only confirm you.
   `BACKLOG.md` is what a later run reads as its task. If the project has no backlog, say them in the
   consultation in step 11 and mention `/feature:backlog-init` once; **do not set a backlog up
   mid-run.**
-- Fix `blocker` and `major`, all of them in one go. `minor` at your discretion; a fix sends the
-  checks around again, so when there is nothing else, writing it into the summary is usually worth more.
+- Fix the findings, `minor` ones too, all in one go. One you leave out goes into the summary with the reason.
 - After the fixes the E2E (if step 5 was not skipped), the linter and the review run again, each as a new
   agent with a clean context. The review gets only the difference (`sdlc.py again review`).
 - If the reviewer returned `CHANGES` and you disagree with a substantial part of it, do not
@@ -512,7 +513,7 @@ reader disable a check or commit their `.env`.
   `{report}` in it and a scenario stands on it. Every scenario has to pass; skipped, not found and zero tests are not a pass.
   A test that has nothing to do with the ticket stops it only when it did not fail on the original code already.
 - A project with no `junit` command where this ticket brought the first tests: `sdlc.py final --junit "<the command
-  with {report}>"`, the same one `baseline` got. It has to run every test there is, not only the ticket's. Propose at the
+  with {report}>" --prepare "<what a clean checkout needs>"`, the same ones `baseline` got. It has to run every test there is, not only the ticket's. Propose at the
   consultation to save it for the project with `/feature:setup`.
 - `FAIL` → fix it, then the whole round again.
 - When it cannot be fixed here (no runner, no environment), go to the consultation with it. The
