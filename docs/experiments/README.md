@@ -178,3 +178,21 @@ Kontroly byly všem předepsané stejně: review plánu, review kódu, dokumenta
   okno, zkoušené nejsou. Právě u posledních by rozdělení mohlo mít smysl.
 
 V `authors/` je záznam událostí, odvození stavu, výroba variant, zadání BL-90 a jeho kontrola. Cesty v nich odpovídají zkušebnímu adresáři.
+
+## Dodatek: kolik stojí samotné forky
+
+Stejné podmínky, tentýž den. P je `feature` 0.10.0 těsně před forky (BL-13 a BL-14), N je 0.11.0 s forky a X je
+táž 0.11.0 s forky vypnutými (`CLAUDE_CODE_FORK_SUBAGENT=0`). Průměr z běhů BL-3 1, BL-3 2 a BL-1 2, A je původní 0.8.0.
+
+| Verze | Cena | Čas |
+|---|---|---|
+| A · 0.8.0 | 0,94 USD | 186 s |
+| P · 0.10.0 před forky | 1,14 USD | 303 s |
+| N · 0.11.0 s forky | 1,30 USD | 285 s |
+| X · 0.11.0 bez forků | 1,08 USD | 230 s |
+
+- **Zdražují forky, ne to, co přišlo po nich.** Bez nich stojí dnešní verze asi o 15 % víc než původní, s nimi asi o 40 %.
+- Mezi P a X je rozdíl v rozptylu běhů, neplyne z něj, že by X byla levnější.
+- První běh BL-1 se nepočítá u žádné verze: v N a X ho po opravě zastavilo zadání pokusu („review neopakuj“) proti pravidlu, že
+  změněný kód musí review vidět. Druhé kolo review tedy v těchto cenách není.
+- Plán a kód hlásí v P i X agent sám. Plán přitom často zapsal až dodatečně, s nulovou délkou. Stav je proto lepší odvodit z událostí.

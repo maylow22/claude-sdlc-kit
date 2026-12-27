@@ -43,3 +43,9 @@ whatever language the user writes in.
 - Work that is not being done now goes to `BACKLOG.md` (`/feature:backlog-add`), not into a
   comment in the code.
 - A comment says **why**, not what — the surrounding code is written that way throughout.
+
+## Proposals are not decisions
+
+The owner's ideas are there to be weighed, not carried out automatically. Before building one, say
+whether it helps, what it costs and what would be simpler, and say so plainly when it does not pay
+off. When that can be measured cheaply, measure it before the change goes in, not after.
