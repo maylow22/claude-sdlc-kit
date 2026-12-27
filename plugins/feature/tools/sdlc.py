@@ -558,6 +558,10 @@ def on_run(args):
         if args.command == "start":
             if not TICKET.fullmatch(args.ticket):
                 return fail([f"{line(args.ticket)!r} cannot name a folder"])
+            if not runs.git("rev-parse", "HEAD"):
+                return fail(["the repository has no commit yet, so there is nothing to branch from or to "
+                             "compare with. Ask the user for the first one, empty is enough: "
+                             "`git commit --allow-empty -m \"init\"` on the base branch"])
             run, other = runs.start(db, args.ticket, args.title, args.base, args.flags)
             if other:
                 print(f"note: {other['ticket']} was left unfinished in this session, "

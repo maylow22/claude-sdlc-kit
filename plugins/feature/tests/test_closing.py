@@ -147,12 +147,14 @@ class Close(ClosingCase):
         self.agree()
         self.implement()
         self.settings_file()
+        self.ok("project", "searched", "no tests")
         named = ("--junit", test_baseline.UNIT, "--prepare", "true")
         self.ok("baseline", *named)
         self.checks()
         self.ok("final", *named)
         self.assertEqual(json.loads((self.repo / ".sdlc/project.json").read_text())["commands"],
                          {"prepare": "true", "junit": test_baseline.UNIT})
+        self.assertNotIn("searched", self.ok("project", "show"))
         self.ok("close")
 
     def test_a_manual_scenario_needs_what_the_user_saw_over_this_content(self):

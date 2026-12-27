@@ -55,7 +55,10 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P07.
 **Pozor:** závislý ticket vychází z nesloučené větve předchůdce; nástroj si pamatuje výchozí
 commit, při změně nebo sloučení předchůdce ticket přeskládá a PR míří na větev předchůdce.
 Předat jde jen ticket, který nedrží otevřená session, jinak by do jedné konverzace psaly dva
-procesy. Rozpracované změny v hlavní složce se musí dostat do worktree celé, nebo se předání odmítne
+procesy. Rozpracované změny v hlavní složce se musí dostat do worktree celé, nebo se předání odmítne.
+Příkazy projektu (BL-28) se hledají jednou při přidání projektu a do základní větve se musí dostat dřív, než se
+spustí první ticket; jinak si je souběžné tickety hledají každý sám a `.sdlc/project.json` se střetne při slučování.
+Projekt bez jediného commitu factory nepřijme
 **Hotovo když:** z pěti ticketů s jednou závislostí běží čtyři souběžně, každý ve vlastní session
 a worktree, pátý se spustí sám po dokončení svého předchůdce, kruhová závislost se odmítne,
 přidaný ticket čeká v Ready na spuštění, zahozený ticket ani vyprázdněná factory po sobě

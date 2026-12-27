@@ -18,7 +18,8 @@ Příkaz testů, které přinesl až ticket, uloží finální běh, když týž
 
 - Živě: projekt v Node se závislostí (4 příkazy za 10 s, asi 6 % ticketu), druhý ticket v něm agenta nepustil, projekt bez testů
   (19 s, asi 6 %) si zapsal, že testy nemá.
-- Nezkoušeno naživo: uložení z finálního běhu (jen test), projekt s databází nebo více balíčky, Codex.
+- Prázdný projekt jen s README prošel celý, příkaz testů se uložil z finálního běhu. Repo bez commitu `start` odmítne.
+- Nezkoušeno: projekt s databází nebo více balíčky, Codex.
 
 ### BL-27 — Plán a kód zpátky do hlavního kontextu
 **Closed:** 2026-12-27 · done · claude/eloquent-rubin-wdzqbd

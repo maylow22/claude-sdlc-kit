@@ -355,6 +355,9 @@ def keep(prepare, junit_command):
         if prepare is not None and "prepare" not in data["commands"]:
             set_command("prepare", prepare, False)
         set_command("junit", junit_command, False)
+        data = load()
+        if known({"commands": data["commands"]}) and data.pop("searched", None):
+            store(data)  # it says there are no tests, which this ticket has changed
     except Refused as why:
         print(f"not saved for the project: {why}")
 

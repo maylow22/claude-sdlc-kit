@@ -238,6 +238,8 @@ Never skip a step silently and never skip one that was not in the table at the g
 ### 2. Feature branch
 - Verify the working tree is clean (`git status`). If not, **stop** and ask the user — a catch
   stop, so it stops with `--yolo` too.
+- **A repository with no commit yet** has nothing to branch from: ask the user for the first commit on the base
+  branch, an empty one is enough. A catch stop. The same without git at all.
 - Determine the **base branch**. With **`--base <branch>`** it is that branch, unconfirmed — but
   only when the value is a single token matching `^[A-Za-z0-9._][A-Za-z0-9._/-]*$` and the branch
   exists, locally (`git branch --list -- <branch>`) or as `origin/<branch>` after

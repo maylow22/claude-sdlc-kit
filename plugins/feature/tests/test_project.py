@@ -59,6 +59,10 @@ class Commands(ProjectCase):
         self.assertIn("searched: no tests here", self.ok("project", "show"))
         self.assertNotIn("commands only", self.start("BL-2"))
 
+    def test_a_repository_without_a_commit_is_refused(self):
+        self.git("checkout", "-q", "--orphan", "new")
+        self.refused("no commit yet", "start", "BL-1", "--title", "t", "--base", "main")
+
     def test_saved_commands_need_no_search(self):
         self.ok("project", "set", "prepare", "")
         self.assertIn("commands only", self.start("BL-1"))
