@@ -23,7 +23,12 @@ doc-writer); you run them standalone when the workflow is not running.
 
 `/feature:start` leans on what the project has. Without tests, lint and written rules its checks pass
 and prove nothing, quietly. **`/feature:setup`** finds that out; run it once at the beginning and
-again whenever you like. It never starts on its own.
+again whenever you like. The whole audit never starts on its own.
+
+**The commands alone are found without it.** When a ticket starts and `.sdlc/project.json` has none, the tool
+says so and the auditor looks for them in the background, once per project: it tries them in a clean worktree, saves
+those that ran and writes down what is missing. It asks nothing. A project whose first tests come with a ticket gets
+their command saved after the final run.
 
 - **An agent looks, a tool decides what is a fact.** `feature:auditor` goes through nine fixed areas:
   prepare, tests, e2e, lint, CI, rules, docs, backlog and deploy. Commands run through

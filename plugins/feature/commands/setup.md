@@ -53,6 +53,8 @@ dialog, and wait):
   the audit. When nothing is needed, save that too: `sdlc.py project set prepare ""`; a missing `prepare`
   means that nobody knows. `--replace` only for one the user has just agreed to replace. A refused command never ran
   in a clean worktree: `sdlc.py project try --prepare "<prepare>" "<command>"` and set it again.
+- **What the project does not have**: `sdlc.py project searched "<one sentence>"`, so that `/feature:start`
+  does not look for the commands again.
 - **Then prove it**: `sdlc.py project try` without arguments runs the saved `prepare` and `test` in a
   clean worktree. Say how it ended. With no tests yet, `sdlc.py project try true` proves the
   `prepare` alone.

@@ -330,6 +330,35 @@ def set_command(name, command, replace):
     return 0
 
 
+def known(data):
+    """Has anybody looked for the commands yet? That there are none is an answer too."""
+    return "searched" in data or {"prepare", "junit"} <= set(data["commands"])
+
+
+def searched(found):
+    if not found.strip():
+        raise Refused("say in one sentence what there is and what is missing")
+    data = load()
+    data["searched"] = found.strip()
+    store(data)
+    print("saved, nobody will look for the commands again")
+    return 0
+
+
+def keep(prepare, junit_command):
+    """Saves what a ticket had to name by hand, when it ran in a clean worktree and nothing is
+    saved yet. The next ticket does not have to look for it again."""
+    data = load()
+    if "junit" in data["commands"] or junit_command is None:
+        return
+    try:
+        if prepare is not None and "prepare" not in data["commands"]:
+            set_command("prepare", prepare, False)
+        set_command("junit", junit_command, False)
+    except Refused as why:
+        print(f"not saved for the project: {why}")
+
+
 def closed(ticket):
     """Is the ticket in the archive of the backlog? Another tracker cannot be asked from here."""
     try:
@@ -410,6 +439,8 @@ def show():
         print(f"\nto settle: {', '.join(left) or 'nothing'}")
     else:
         print("no audit yet, /feature:setup makes one")
+    if data.get("searched"):
+        print(f"searched: {line(data['searched'])}")
     print("commands: " + (" · ".join(f"{line(k)}: {line(v) or 'nothing needed'}"
                                      for k, v in data["commands"].items()) or "none set"))
     return 0
@@ -428,6 +459,8 @@ def arguments(parser):
     setting.add_argument("name", choices=COMMANDS)
     setting.add_argument("value")
     setting.add_argument("--replace", action="store_true")
+    actions.add_parser("searched", help="the commands were looked for, whatever was found"
+                       ).add_argument("found")
     linking = actions.add_parser("link", help="the gap has a ticket")
     linking.add_argument("item", choices=ITEMS)
     linking.add_argument("ticket")
@@ -443,6 +476,8 @@ def main(args):
         return save_audit(sys.stdin.read())
     if args.action == "set":
         return set_command(args.name, args.value.strip(), args.replace)
+    if args.action == "searched":
+        return searched(args.found)
     if args.action == "link":
         return settle(args.item, ticket=args.ticket)
     if args.action == "decide":

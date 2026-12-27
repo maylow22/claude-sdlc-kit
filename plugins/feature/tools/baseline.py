@@ -127,6 +127,8 @@ def measure(run, scenarios, extra, command, prepare, timeout):
                 print(tail)
                 return blocked(f"`{config['prepare']}` ended with exit {code}")
         code, tail, cases = project.execute_tests(command, tree, timeout)
+        if any(s["check"]["level"] != "e2e" for s in scenarios):  # the E2E have a command of their own
+            remember(run, config["prepare"], command, 0 if cases else 125, tail)
         if not cases:
             print(tail)
             return blocked(f"the runner reported no tests (exit {code})")
@@ -145,6 +147,17 @@ def measure(run, scenarios, extra, command, prepare, timeout):
             if not any(c.state == "passed" for c in before or []):
                 note = "no test of the original code passes, so the environment is not proven"
     return results, note, command, mark
+
+
+def remember(run, prepare, command, code, tail):
+    """A clean worktree saw both commands, the same proof `project try` leaves."""
+    with runs.opened() as db:
+        for kind, text, ended in (("prepare", prepare, 0), ("run", command, code)):
+            if text:
+                db.execute("insert into trial(root, commit_id, kind, prepare, command, exit_code, "
+                           "seconds, output, finished) values(?,?,?,?,?,?,0,?,?)",
+                           (runs.place()[0], run["base_commit"], kind, prepare, text, ended, tail,
+                            runs.now()))
 
 
 def baseline(db_run, doc, extra, command, timeout, only=(), prepare=None):

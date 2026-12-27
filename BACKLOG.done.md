@@ -3,6 +3,23 @@
 Tickety, které opustily `BACKLOG.md`. Nejnovější nahoře. Nic z toho není práce,
 která by čekala na udělání.
 
+### BL-28 — Příkazy projektu se najdou samy při prvním ticketu
+**Closed:** 2026-12-27 · done · claude/eloquent-rubin-wdzqbd
+**Oblast:** workflow · plugins/feature
+
+Bez `/feature:setup` neměl ticket přípravný příkaz ani příkaz testů, každý si je hledal znovu a testy nad původním kódem
+se nespustily.
+
+**Hotovo když:** ticket v projektu bez uložených příkazů je nechá jednou najít a ověřit, další ticket už nic nehledá, na nic se
+přitom neptá a uloží se i to, že testy nejsou.
+
+**Řešení:** chybějící příkazy pozná `sdlc.py start`. Hledá je `feature:auditor` v režimu `commands only`, na pozadí a v čisté kopii.
+Příkaz testů, které přinesl až ticket, uloží finální běh, když týž příkaz prošel i v čisté kopii.
+
+- Živě: projekt v Node se závislostí (4 příkazy za 10 s, asi 6 % ticketu), druhý ticket v něm agenta nepustil, projekt bez testů
+  (19 s, asi 6 %) si zapsal, že testy nemá.
+- Nezkoušeno naživo: uložení z finálního běhu (jen test), projekt s databází nebo více balíčky, Codex.
+
 ### BL-27 — Plán a kód zpátky do hlavního kontextu
 **Closed:** 2026-12-27 · done · claude/eloquent-rubin-wdzqbd
 **Oblast:** workflow · plugins/feature

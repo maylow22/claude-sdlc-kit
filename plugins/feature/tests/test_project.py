@@ -47,6 +47,27 @@ class ProjectCase(unittest.TestCase):
         return json.loads((self.repo / ".sdlc" / "project.json").read_text(encoding="utf-8"))
 
 
+class Commands(ProjectCase):
+    def start(self, ticket):
+        return self.ok("start", ticket, "--title", "t", "--base", "main")
+
+    def test_a_ticket_has_the_commands_looked_for_only_once(self):
+        self.assertIn("commands only", self.start("BL-1"))
+        self.ok("drop", "BL-1")
+        self.refused("one sentence", "project", "searched", " ")
+        self.ok("project", "searched", "no tests here")
+        self.assertIn("searched: no tests here", self.ok("project", "show"))
+        self.assertNotIn("commands only", self.start("BL-2"))
+
+    def test_saved_commands_need_no_search(self):
+        self.ok("project", "set", "prepare", "")
+        self.assertIn("commands only", self.start("BL-1"))
+        self.ok("drop", "BL-1")
+        self.ok("project", "try", "sh check.sh")
+        self.ok("project", "set", "junit", "sh check.sh")
+        self.assertNotIn("commands only", self.start("BL-2"))
+
+
 class Trial(ProjectCase):
     def test_commands_run_in_a_clean_copy_of_the_commit(self):
         (self.repo / "local.txt").write_text("only here", encoding="utf-8")

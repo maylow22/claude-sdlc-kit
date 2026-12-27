@@ -565,6 +565,9 @@ def on_run(args):
             if not runs.session():
                 print("note: no Claude Code session, so no hook: hand the reports of the checks over with "
                       "`step start` and `step end --report`")
+            if not project.known(project.load()):
+                print("note: nobody has looked for this project's commands yet: launch "
+                      "`feature:auditor` in the background with `commands only` and go on")
             return status(db, args.ticket)
         if args.command == "resume":
             runs.resume(db, args.ticket)

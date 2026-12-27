@@ -139,7 +139,20 @@ class Close(ClosingCase):
         self.assertEqual(self.tool("final")[0], 1)
         self.refused("no `junit` command", "close")
         self.refused("verified by a test", "observed", "AC-01", "pass", "I saw it")
-        self.ok("final", "--junit", test_baseline.UNIT)  # a ticket that brought the first tests
+        out = self.ok("final", "--junit", test_baseline.UNIT)  # a ticket that brought the first tests
+        self.assertIn("never ran in a clean worktree", out)
+        self.ok("close")
+
+    def test_commands_a_ticket_had_to_name_are_there_for_the_next_one(self):
+        self.agree()
+        self.implement()
+        self.settings_file()
+        named = ("--junit", test_baseline.UNIT, "--prepare", "true")
+        self.ok("baseline", *named)
+        self.checks()
+        self.ok("final", *named)
+        self.assertEqual(json.loads((self.repo / ".sdlc/project.json").read_text())["commands"],
+                         {"prepare": "true", "junit": test_baseline.UNIT})
         self.ok("close")
 
     def test_a_manual_scenario_needs_what_the_user_saw_over_this_content(self):

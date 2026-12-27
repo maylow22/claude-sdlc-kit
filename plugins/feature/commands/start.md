@@ -268,6 +268,10 @@ Never skip a step silently and never skip one that was not in the table at the g
   open ticket does not look untouched. Nothing else in the ticket changes here.
 
 - **Open the run**: `sdlc.py start` (the section *The state of the run*).
+- **When it says that nobody has looked for the project's commands**, launch `feature:auditor` in the
+  background. Its brief is `commands only`, the full path of `sdlc.py` and the language, nothing else. It works in a copy
+  and asks nothing, so go on with the analysis; wait for it at the latest before the first test run. It happens once per
+  project. When it fails, go on without the commands. `.sdlc/project.json` it writes belongs into the final commit.
 
 ### 3. Requirements, the plan, their review — and the gate over the composition of steps
 - **Break the task down into requirements first**, in `.sdlc/<ticket>/requirements.json`. Load the
@@ -279,7 +283,7 @@ Never skip a step silently and never skip one that was not in the table at the g
   (a branch picked up again), start from what is there: `check` says whether it is still approved.
 - **What the project has to work with**: `sdlc.py project show`. Use the commands it lists for tests
   and lint, and count with the gaps: with no working tests say in the plan how the change will be
-  verified. With no audit yet, say in one line that `/feature:setup` makes one and go on.
+  verified. The gaps beyond the commands are for `/feature:setup`, which the user runs.
 - **A ticket that introduces tests** has no original behavior to compare with. It is met when the
   tests pass and a deliberate mistake in the code under test makes them fail; that is a scenario of
   its own. Take the mistake out again right after the run.
@@ -513,8 +517,8 @@ reader disable a check or commit their `.env`.
   `{report}` in it and a scenario stands on it. Every scenario has to pass; skipped, not found and zero tests are not a pass.
   A test that has nothing to do with the ticket stops it only when it did not fail on the original code already.
 - A project with no `junit` command where this ticket brought the first tests: `sdlc.py final --junit "<the command
-  with {report}>" --prepare "<what a clean checkout needs>"`, the same ones `baseline` got. It has to run every test there is, not only the ticket's. Propose at the
-  consultation to save it for the project with `/feature:setup`.
+  with {report}>" --prepare "<what a clean checkout needs>"`, the same ones `baseline` got. It has to run every test there is, not only the ticket's: when it
+  passes and `baseline` ran the same one, the tool saves it for the next tickets.
 - `FAIL` → fix it, then the whole round again.
 - When it cannot be fixed here (no runner, no environment), go to the consultation with it. The
   user can change the check of a scenario to `manual`; that is a new approval, never yours.

@@ -114,6 +114,8 @@ def final(doc, timeout, command=None, prepare=None):
     for c in old:
         print(f"  failed before the change too: {line(c.place)} {line(c.name)}")
     print(f"final: {'FAIL' if failed else 'PASS'} · {line(summary)}")
+    if not failed:
+        project.keep(prepare, command)
     return 1 if failed else 0
 
 

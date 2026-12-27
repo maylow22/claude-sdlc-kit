@@ -45,6 +45,21 @@ python3 <sdlc.py> project try --prepare "npm ci" "npm test" "npm run lint"
 - Take commands from the manifests, CI config and docs, in that order of trust. Invent no tool the
   project does not have.
 
+## Commands only
+
+When the brief says `commands only`, a ticket is waiting for the commands and nobody will answer
+questions. Skip the rest of this file:
+
+1. Find `prepare`, `test`, `junit`, `lint` and `e2e`, read no more than you need for it. `test` and `junit` run
+   the whole suite, not one file.
+2. Try them, all in one `project try`.
+3. Save each that worked: `python3 <sdlc.py> project set <name> "<command>"`, `prepare` as `""` when
+   nothing is needed. What is saved already stays. Tests that fail still count, a runner that does not run does not.
+4. **Always, even when you found nothing**: `python3 <sdlc.py> project searched "<one sentence: what there is and
+   what is missing or could not run here>"`. Without it every ticket would look again.
+
+Your last message is that sentence.
+
 ## What to look at
 
 Each item exactly once, `id` as written:
