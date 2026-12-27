@@ -5,20 +5,7 @@ Práce, která se zrovna nedělá. Priorita je pořadí sekcí; uzavřený ticke
 
 ## Vysoká priorita
 
-### BL-16 — Finální běh a podmínka uzavření
-**Oblast:** workflow · plugins/feature
-
-Ticket jde dnes uzavřít i s přeskočeným nebo zastaralým testem. Celá sada poběží jednou až po
-security a uzavření odmítne cokoli neprokázaného. Patří sem i pravidla vracení mezi kroky, dnes
-neomezená a popsaná jen v próze: levné kontroly po každé změně vždy, review a security nad
-rozdílem, druhé kolo vrací jen blokující nálezy. Závisí na BL-15.
-Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P04.
-
-**Pozor:** zákaz uzavření stavět na výchozím běhu až poté, co BL-15 na skutečném projektu nekončí
-většinou jako BLOCKED
-**Hotovo když:** jediný neúspěšný, přeskočený nebo zastaralý scénář zabrání uzavření i s
-`--yolo`, návrat spustí jen předepsaný okruh, po dvou kolech téhož kroku nebo při překročení
-cenového stropu se zastaví u člověka a proběhl pilot z části 7 plánu s porovnáním tokenů a času
+_Nic._
 
 ## Střední priorita
 

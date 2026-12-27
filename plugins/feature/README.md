@@ -144,8 +144,31 @@ runs them on the **original** code. The implementation never enters it, so the a
 - A test is found through the scenario's `tests` (`tests/test_export.py::test_bl7_ac01`). When its whole file
   does not load, the file speaks for it.
 - `MISSING` with no original test passing gets a note: nothing proves that the environment works.
-- `status` shows the results and says when the tests have changed since. Nothing blocks closing the
-  ticket on them yet. A test that fails only sometimes is not recognized.
+- `status` shows the results and says when the tests have changed since. `sdlc.py close` repeats a `BLOCKED` as a
+  note, it does not stop the ticket. A test that fails only sometimes is not recognized.
+
+## When a ticket may be closed
+
+`sdlc.py final` runs the whole suite after security, over exactly what is in the worktree, and `sdlc.py close`
+answers with `2/3 requirements · 3/4 scenarios` and the reasons. A ticket closes only when
+
+- every scenario passed in the final run, or you said what you saw in a `manual` one,
+- nothing has changed since, neither the product nor the approved requirements,
+- every agreed check has seen the final content, and you have dealt with a critical or high hole.
+
+A failed, skipped, missing or outdated result is never a pass. `--yolo` does not help: the hook refuses to move
+the ticket into `BACKLOG.done.md` and `finish` refuses to end the run. `sdlc.py drop` ends it without a claim that it is done.
+A failing test unrelated to the ticket is tolerated only when it failed on the original code too.
+
+**What runs again after a change.** The tool keeps a git tree of the content before and after each step
+(ignored files, `.sdlc/` and the backlog left out). A check is outdated once a step before it, or somebody by hand, changed anything.
+So a fix in the code repeats every check that ran, a change in the docs only security. Another round gets the
+difference since the check looked last and its own findings.
+
+**When a person decides.** After two rounds of the same check, at once when it finds the same thing again, and
+when the ticket has used up its tokens: 5 million, counted in the price of input tokens from the transcripts of its
+sessions. `{"limits": {"tokens": 8000000}}` in `.sdlc/project.json` changes that. The check comes before each
+step, so a step that is running is not cut short.
 
 ## How the context is split
 
@@ -167,6 +190,7 @@ to the code:
 | 8 · Fixes | triage in the main context, fixes by the fork that wrote the code | only the agent that knows the code fixes it; what is out of scope goes to the backlog, not into the conversation | — | always |
 | 9 · Docs | `feature:doc-writer` | writing docs is its own long job; may write, may not commit. Calls `/feature:wiki` so the wiki lands in its window | — | optional |
 | 10 · Security | `feature:security-reviewer` | **dead last, after the docs** — only then is the diff complete, and docs are a security surface too. Gets the branches only, never the task: nothing may convince it a hole is the design | **`feature:security-review` workflow** — 3 lenses (input & access · exposure · docs), every critical and high gets a path to exploitation built | optional · not self-approvable |
+| 10b · Final run | `sdlc.py final`, a tool | the whole suite over exactly what is in the worktree; whether a scenario is met is not an opinion | — | always |
 | 11 · Consultation | main context | the findings, what was left undone and what went to the backlog, in one place | — | always · **gate** |
 | 12 · Commit & PR | main context | `/feature:commit`; the PR only as a link, `gh` is not used | — | always · **gate** |
 
@@ -233,7 +257,8 @@ and answers, the approvals and the last output of test commands.
 |---|---|
 | the plugin's hook | the plan, the code, the fixes and the checking steps, from the agents that did them; their questions, and dialogs with the answers |
 | `tools/sdlc.py test -- <command>` | the exit code and the output of a test |
-| `tools/sdlc.py baseline` | what the ticket's tests say about the original code |
+| `tools/sdlc.py baseline`, `final` | what the ticket's tests say about the original code and about the finished one |
+| `tools/sdlc.py observed` | what you saw in a manual scenario |
 | the main agent through `tools/sdlc.py` | the consultation, and an answer you gave outside a dialog |
 
 - **A step does not start until the one before it has a saved result.** The hook refuses the agent

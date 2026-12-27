@@ -108,9 +108,15 @@ def execute(command, cwd, timeout, report=None):
     return (code if code >= 0 else 128 - code), time.monotonic() - began, tail
 
 
-def execute_tests(command, tree, timeout):
+@contextlib.contextmanager
+def scratch():
+    with tempfile.TemporaryDirectory(prefix="sdlc-report-") as folder:
+        yield Path(folder).resolve()
+
+
+def execute_tests(command, tree, timeout, report=None):
     """(exit code, the end of the output, the test cases or None)"""
-    report = tree.parent / "junit.xml"
+    report = report or tree.parent / "junit.xml"
     report.unlink(missing_ok=True)
     code, _, tail = execute(command, tree, timeout, report)
     return code, tail, None if code == 124 else junit.read(report)

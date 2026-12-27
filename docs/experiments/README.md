@@ -120,3 +120,28 @@ Jednorázová zkouška k BL-25, 2026-12-26, Claude Code 2.1.358, haiku, skript u
 - Hook před `SendMessage` vidí adresáta v `to` a text v `message`.
 - Zpráva nedosažitelnému agentovi není selhání nástroje: přijde běžný `PostToolUse` a v odpovědi je
   `success: false`. `PostToolUseFailure` se nespustí.
+
+# Pilot: dnešní `/feature:start` proti nové verzi
+
+Ticket BL-3 znovu v kopii repa z doby před ním, celý `/feature:start BL-3 --fast --yolo`, 2026-12-27, sonnet,
+všechny čtyři běhy naráz. Stará verze je `feature` 0.8.0 z `main`, nová 0.11.0 z větve. Tokeny jsou v ceně
+vstupních (cache 1,25 a 0,1, výstup 5) včetně agentů.
+
+| Běh | Tokeny | Cena | Čas do konzultace | Testy v repu | Oprava po review |
+|---|---|---|---|---|---|
+| Stará 1 | 678 tisíc | 1,30 USD | 197 s | žádné | ne |
+| Stará 2 | 708 tisíc | 1,36 USD | 251 s | žádné | jedna drobnost |
+| Nová 1 | 1,0 M | 1,72 USD | 369 s | 9 | ano, druhé kolo |
+| Nová 2 | 1,0 M | 1,73 USD | 349 s | 9 | ano, druhé kolo |
+
+- **Nová verze stojí asi o 30 % víc peněz a trvá o 60 % déle.** Za to přibyly testy ke každému scénáři a
+  doložený výsledek. Stará verze skončila bez testu, ověřil ji jen autor v prohlížeči.
+- **Že by nový kód byl lepší, z toho neplyne.** Všechny čtyři verze řeší totéž podobně. Testy nové verze na
+  kód staré použít nejde, čtou jiné klíče úložiště.
+- Zásahy člověka do konzultace nebyly žádné, `--yolo` je vypíná. Běžný provoz s dialogy porovnaný není.
+- **Pilot našel chybu:** projekt bez testů neměl příkaz pro finální běh a nešel si ho uložit, dokud testy nebyly
+  v commitu. Proto je `sdlc.py final --junit`. S ním se oba nové běhy uzavřely (cena navíc asi 0,15 USD).
+- Strop 5 M tokenů odpovídá zhruba pěti takovým ticketům.
+- Je to malý ticket tohoto repozitáře. O projektu s databází, buildem nebo pomalou sadou testů to nic neříká.
+
+Skripty uložené nejsou.

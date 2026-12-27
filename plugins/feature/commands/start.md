@@ -125,6 +125,10 @@ stands for it) and the plugin's hook. **Never touch the database yourself.**
 | any test run whose result you will report | `sdlc.py test --scenario AC-01 -- <command>` — the result is what the command returned |
 | you ask something in plain text, not in a dialog | `sdlc.py ask "<question>" --option "<a>"`, then `sdlc.py answer "<reply>"` |
 | the tests of the ticket are written or changed | `sdlc.py baseline` |
+| a check goes another round | `sdlc.py again <step>` — paste what it prints into its brief |
+| the security step is done | `sdlc.py final` — the whole suite over the finished change |
+| the user said what they saw in a `manual` scenario | `sdlc.py observed AC-03 pass "<what they saw>"`, or `fail` |
+| before you close the ticket | `sdlc.py close` |
 | after the commit | `sdlc.py finish` |
 
 - **Every step an agent does records itself.** The hook opens the step when you launch its fork,
@@ -163,6 +167,18 @@ stands for it) and the plugin's hook. **Never touch the database yourself.**
   "…"`.
 - **The agents return JSON.** The user reads text: tell them the result in your own words, never
   paste the object.
+- **After a change the checks run again, and only those that have to.** The tool compares the content
+  of the worktree: a check that ran before the last change of an earlier step does not count any more, and the
+  step after it is refused until it has run again. A fix in the code sends round every check that ran, a
+  change in the documentation only security. A change made by hand counts as code. You do not judge
+  what the change could have touched. A step that has once run cannot be dropped later.
+- **The second round is narrower.** Launch a **new** agent and put the output of `sdlc.py again <step>` into its
+  brief: the difference since that check looked last, and its earlier findings. One agent through `Agent` is
+  enough, no workflow. Say nothing about how or why it was fixed.
+- **Two rounds, then the user.** A check can send the work back twice. For the third time, and at once
+  when it finds the same thing again, the return is refused: ask the user whether to go one more round or to
+  leave the finding, which you then write into the summary. A scenario that is not met and a `critical` or `high`
+  hole cannot be left. The same when the run reaches its limit of tokens. `--yolo` answers none of these.
 - **An unfinished run** — `start` refuses a ticket that has one, and a resumed session is told about
   its own. Read `sdlc.py status <ticket>`, tell the user where it stopped and ask whether to continue
   (`sdlc.py resume <ticket>`, in its worktree and on its branch) or to `drop` it. Before continuing,
@@ -411,8 +427,7 @@ Never skip a step silently and never skip one that was not in the table at the g
 - Do not send it the task. It does not need one for mechanical cleanup and has nothing to be
   swayed by.
 - Whatever it returns as a `handback` finding goes to the author of the code
-  (`step:code from lint: …`) — those are exactly the errors where knowing the intent matters. Then run the linter again, or verify the project's
-  lint and typecheck commands yourself.
+  (`step:code from lint: …`) — those are exactly the errors where knowing the intent matters. Then the E2E and the linter run again.
 - **Skip** the step if the project has no formatter, no linter and no typecheck.
 
 ### 7. Code review — isolated subagent
@@ -469,9 +484,8 @@ it would only confirm you.
   mid-run.**
 - Send `blocker` and `major` to the agent that wrote the code (`step:code from review: …`), all of
   them in one message. `minor` at your discretion.
-- After the fixes, launch `feature:e2e-tester` again (if step 5 was not skipped) — a new
-  agent with a clean context, not a continuation. Verify lint and
-  typecheck yourself; if a lot piled up, rerun `feature:linter` instead.
+- After the fixes the E2E (if step 5 was not skipped), the linter and the review run again, each as a new
+  agent with a clean context. The review gets only the difference (`sdlc.py again review`).
 - If the reviewer returned `CHANGES` and you disagree with a substantial part of it, do not
   argue with it in another round — take it to step 11 as a question for the user. That question
   is a catch stop: with `--yolo` you stop there and wait for the answer, because a dispute over a
@@ -518,16 +532,26 @@ reader disable a check or commit their `.env`.
   always, `medium` and `low` at your discretion.
 - If a fix touched documentation, rerun **`feature:doc-writer`** rather than hand-patching —
   docs are its job.
-- If you reached into the code substantially over the security findings, run
-  `feature:security-reviewer` **once more** with a clean context. What gets judged is the
-  resulting diff, not the one it first received.
+- After any fix the checks before it and then `feature:security-reviewer` run **once more**, over the
+  difference (`sdlc.py again security`).
+
+### 10b. The final run — the tool, not an agent
+- `sdlc.py final` runs the project's `junit` command over the finished change, and its `e2e` command when it has
+  `{report}` in it and a scenario stands on it. Every scenario has to pass; skipped, not found and zero tests are not a pass.
+  A test that has nothing to do with the ticket stops it only when it did not fail on the original code already.
+- A project with no `junit` command where this ticket brought the first tests: `sdlc.py final --junit "<the command
+  with {report}>"`, the same one `baseline` got. It has to run every test there is, not only the ticket's. Propose at the
+  consultation to save it for the project with `/feature:setup`.
+- `FAIL` → the author (`step:code from final: …`), then the whole round again.
+- When it cannot be fixed here (no runner, no environment), go to the consultation with it. The
+  user can change the check of a scenario to `manual`; that is a new approval, never yours.
 
 ### 11. Consultation
 - Summarize for the user:
   - what was implemented (briefly, no file listing)
   - **the requirements**, one line per scenario: its ID, the test and the result of its last run.
     Next to it what the test said before the change (`RED`, `MISSING`, `PASS`, `BLOCKED`, from `status`).
-    Run those tests now, through `sdlc.py test`; a scenario with no test or not run is said to be exactly that, never met.
+    The result now is the one of the final run, from `status`; a scenario with no test or not run is said to be exactly that, never met.
     A `manual` one waits for the user's own observation — list its procedure
   - assumptions still `NOT CONFIRMED` (a `--yolo` run) and parts of the task that were not done
   - new/updated tests
@@ -542,15 +566,16 @@ reader disable a check or commit their `.env`.
   the finished diff, and leave step 12 — closing the ticket, the commit, the push and the PR — to
   the user. The flag buys an unattended run up to here, not past it. If the user has comments, end
   the consultation (`step end consultation`), have them fixed (`step:code from consultation: …`) and
-  go back to step 6 (cleanup) and through the checking steps of the agreed
-  composition again, security included —
-  always run the reviewers **again with a clean context**, never as a continuation of the previous
-  agent. If the fixes grew the change beyond what the gate assumed, put the dropped steps back
+  go through the checking steps again, security and the final run included, by the rules in *The state of the run*. If the fixes grew the change beyond what the gate assumed, put the dropped steps back
   (step 4 rule).
 
 ### 12. Commit & PR
-- **Run `sdlc.py check .sdlc/<ticket> --approved`.** When it fails, the content is not what the
-  user approved — say what is wrong and do not close the ticket. The user's answer at the
+- **Run `sdlc.py close`.** It says how many requirements are met and, when the ticket cannot be closed, why:
+  a scenario that failed, was skipped or never ran, a check older than the last change, a content nobody
+  approved. Show it to the user and do not close the ticket; neither `--yolo` nor you can get around it, the
+  hook refuses the move into the archive and `finish` refuses too. The way out is to fix it, to have the scope
+  changed and approved, or the user's own `sdlc.py drop`. Its notes about the original code stop nothing, pass them on.
+  "Close it" does not confirm the assumptions: when they stand in the way, ask about each and record the answer. The user's answer at the
   consultation confirms the remaining assumptions of a `--yolo` run (`approve --by user`) only if
   they were listed there. Record the results of `manual` scenarios in `decisions.md` with who
   observed them.

@@ -2495,7 +2495,7 @@ async function tickStats(force){
 // it waits for; an answer is still typed in the session, which one button brings to the front.
 const WK_STEP = {requirements: "Requirements", plan: "Plan", "plan-review": "Plan review",
   approval: "Approval", code: "Code", e2e: "E2E", lint: "Lint", review: "Review", docs: "Docs",
-  security: "Security", consultation: "Consultation"};
+  security: "Security", final: "Final run", consultation: "Consultation"};
 const WK_STATE = {run: "Working", ask: "Needs you", idle: "Session is idle",
   interrupted: "Interrupted", done: "Done", dropped: "Dropped"};
 const WK_ICON = {run: "", ask: "?", idle: "\u2013", interrupted: "!", done: "\u2713", dropped: "\u00d7"};

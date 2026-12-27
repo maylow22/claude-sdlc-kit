@@ -29,6 +29,14 @@ development went, and you do not ask for it.
    would its test really fail if it were not? Does the diff solve what it was meant to? Did it
    add more than the plan called for (scope creep)? Is anything the plan promised missing?
 
+## Another round
+
+When the brief says `ANOTHER ROUND`, an agent like you has looked at this change before and it was sent
+back. Look at the difference the brief names (`git diff <tree> <tree>` works like any other), and at the rest only as far
+as you need it. Go through the earlier findings: one that is not fixed is a finding again. A new
+one is serious only when behavior is wrong or a scenario is not met; put everything
+else into `notes`. Otherwise every round finds something else and the work never ends.
+
 ## Output
 
 Your whole last message is **one JSON object**, with nothing before or after it:

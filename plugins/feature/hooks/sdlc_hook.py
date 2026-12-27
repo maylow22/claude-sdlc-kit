@@ -11,15 +11,17 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import content  # noqa: E402
 import report  # noqa: E402
 import sdlc  # noqa: E402
+import spend  # noqa: E402
 import state  # noqa: E402
 
 ATTEMPTS = 3
 TOOL = Path(__file__).resolve().parent.parent / "tools" / "sdlc.py"
 EDITS = ("Edit", "Write", "NotebookEdit")
 # Tickets are the main agent's own work: it marks the branch, files a finding, closes the ticket.
-BACKLOGS = ("BACKLOG.md", "BACKLOG.done.md", "TODO.md", "ISSUES.md", "serviceDesk.md")
+BACKLOGS = content.BACKLOGS
 # A hook cannot see which step a fork is for, so the first line of its prompt has to say it.
 TAG = re.compile(r"step:(\w+)(?: +from +([\w-]+) *: *(\S.*))?")
 FORMAT = ("The first line of its prompt or message must be `step:<plan|code>`, and when a check "
@@ -113,10 +115,22 @@ def before_edit(db, run, given):
     file = in_worktree(run, given)
     if file is None or state.by_hand(run, "code") or file.parts[0] == ".sdlc":
         return
+    if str(file) == "BACKLOG.done.md":
+        before_closing(db, run, given)
+        return
     if str(file) in BACKLOGS or str(file) == tracker(run):
         return
     raise state.Refused(f"{file} belongs to {run['ticket']} and its files are changed only by the "
                         f"fork that writes the code. {FORMAT}")
+
+
+def before_closing(db, run, given):
+    """The ticket moves to the archive only when it is proven; another ticket may go there freely."""
+    text = given.get("new_string") or given.get("content") or ""
+    if re.search(r"^###\s+" + re.escape(run["ticket"]) + r"(?![\w-])", text, re.M):
+        problems = sdlc.unproven(db, run)
+        if problems:
+            raise state.Refused(f"{run['ticket']} cannot be closed: {'; '.join(problems)}")
 
 
 def tracker(run):
@@ -160,6 +174,14 @@ def asked_for(event):
     return None
 
 
+def launches(given):
+    """Is this the start of a step, or of another round of one?"""
+    return given.get("subagent_type") in (report.FORK, *report.AGENTS) or \
+        given.get("name") in report.WORKFLOWS or bool(tag(given.get("message")
+                                                          if isinstance(given.get("message"), str)
+                                                          else ""))
+
+
 def before_tool(db, run, event):
     given = event.get("tool_input") or {}
     if event["tool_name"] in EDITS:
@@ -180,10 +202,11 @@ def before_tool(db, run, event):
             if i == 0:
                 state.ask(db, run, item["question"], options, event.get("tool_use_id"))
             else:  # several questions of one dialog wait together
-                db.execute("insert into decision(run, kind, call, text, options, asked) "
-                           "values(?,'question',?,?,?,?)",
+                db.execute("insert into decision(run, kind, call, text, options, asked, seen) "
+                           "values(?,'question',?,?,?,?,?)",
                            (run["id"], event.get("tool_use_id"), item["question"],
-                            json.dumps(options, ensure_ascii=False), state.now()))
+                            json.dumps(options, ensure_ascii=False), state.now(),
+                            state.seen(db, run)))
         return
     if event["tool_name"] == "Workflow":
         step = report.WORKFLOWS.get(given.get("name"))
@@ -289,7 +312,7 @@ def agent_stop(db, run, event):
                     json.dumps(result, ensure_ascii=False) if result else None, why,
                     event.get("agent_transcript_path"), event.get("model"), state.now(),
                     row["id"]))
-        state.settle(db, row["attempt"])
+        state.settle(db, run, row["attempt"])
         if result and result["status"] == "question":
             state.ask(db, run, result["question"], result.get("options", []), event["agent_id"])
     return None
@@ -306,8 +329,15 @@ def session_start(db, run, event):
 
 def session_end(db, run, event):
     state.interrupt(db, run)
+    spend.update(db, run, event["session_id"], event.get("transcript_path"))
     if run["state"] != "waiting":  # a question outlives the process that asked it
         state.touch(db, run, state="interrupted")
+
+
+def over_limit(db, run, event):
+    """Returned, not raised: that the limit was reached has to stay written down."""
+    spend.update(db, run, event["session_id"], event.get("transcript_path"))
+    return spend.over(db, run)
 
 
 def handle(event):
@@ -335,6 +365,11 @@ def handle(event):
         elif db and name == "PreToolUse" and event["tool_name"] != "SendMessage" and \
                 state.intended(db, event.get("session_id")):
             before_run(state.intended(db, event["session_id"]), event)
+        elif run and name == "PreToolUse" and event["tool_name"] not in EDITS and \
+                launches(event.get("tool_input") or {}):
+            refusal = over_limit(db, run, event)
+            if not refusal:
+                before_tool(db, run, event)
         elif run:
             {"PreToolUse": before_tool, "PostToolUse": after_tool,
              "PostToolUseFailure": tool_failed, "SubagentStart": agent_start,

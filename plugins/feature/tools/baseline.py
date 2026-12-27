@@ -164,8 +164,9 @@ def baseline(db_run, doc, extra, command, timeout, only=()):
     with runs.opened() as db:
         for s in scenarios:
             state, why = results[s["id"]]
-            db.execute("insert into baseline(run, scenario, state, reason, note, tests, command, "
-                       "extra, digest, finished) values(?,?,?,?,?,?,?,?,?,?)",
+            db.execute("insert into outcome(run, phase, scenario, state, reason, note, tests, "
+                       "command, extra, digest, finished) "
+                       "values(?,'before',?,?,?,?,?,?,?,?,?)",
                        (db_run["id"], s["id"], state, why, note, json.dumps(s.get("tests", [])),
                         used, json.dumps(list(extra)), mark, runs.now()))
     for s in scenarios:
@@ -178,8 +179,8 @@ def baseline(db_run, doc, extra, command, timeout, only=()):
 
 def saved(db, run):
     """The last result of every scenario, and whether its tests are still the ones that gave it."""
-    rows = db.execute("select * from baseline where id in (select max(id) from baseline where run=? "
-                      "group by scenario) order by scenario", (run["id"],)).fetchall()
+    rows = db.execute("select * from outcome where id in (select max(id) from outcome where run=? "
+                      "and phase='before' group by scenario) order by scenario", (run["id"],)).fetchall()
     marks, shown = {}, []
     for row in rows:
         if row["extra"] not in marks:

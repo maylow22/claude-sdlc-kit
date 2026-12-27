@@ -4,6 +4,7 @@ The shape guarantees a form, not the truth. What can be checked as a fact is che
 files exist, the verdict agrees with the findings); the result of a test run is taken from
 `sdlc.py test`, never from an agent.
 """
+import difflib
 import json
 import os
 import re
@@ -113,3 +114,16 @@ def facts(data, root):
 
 def worst(verdicts):
     return min(verdicts, key=WEIGHT.index) if verdicts else None
+
+
+def repeated(before, after):
+    """A finding that came back: about the same file and in nearly the same words, or None."""
+    def file(finding):
+        return re.split(r"[:\s]", finding["where"].strip())[0]
+
+    for new in after:
+        for old in before:
+            if file(new) == file(old) and difflib.SequenceMatcher(
+                    None, old["what"].lower(), new["what"].lower()).ratio() >= 0.6:
+                return f"{new['where']} — {new['what']}"
+    return None

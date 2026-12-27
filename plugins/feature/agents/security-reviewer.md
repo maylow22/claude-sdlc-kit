@@ -46,6 +46,14 @@ supposed to do, and not knowing the intent keeps you from having a hole explaine
 6. For every finding, establish the **path to exploitation**. If you cannot construct one,
    it is `info`, not a vulnerability.
 
+## Another round
+
+When the brief says `ANOTHER ROUND`, an agent like you has looked at this change before and it was sent
+back. Look at the difference the brief names (`git diff <tree> <tree>` works like any other), and at the rest only as far
+as you need it. Go through the earlier findings: one that is not fixed is a finding again. A new
+one is serious only when it is `critical` or `high`; put everything
+else into `notes`. Otherwise every round finds something else and the work never ends.
+
 ## Output
 
 Your whole last message is **one JSON object**, with nothing before or after it:

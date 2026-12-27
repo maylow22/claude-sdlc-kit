@@ -21,7 +21,7 @@ SCHEMA = 1
 # The order and the meaning of the steps are the plugin's (`state.py` there). They are repeated
 # because the two plugins are installed separately and neither may import the other.
 STEPS = ("requirements", "plan", "plan-review", "approval", "code", "e2e", "lint", "review", "docs",
-         "security", "consultation")
+         "security", "final", "consultation")
 CHECKS = STEPS[STEPS.index("code") + 1:]
 FINISHED = ("done", "skipped")
 CLOSED = ("done", "dropped")
@@ -93,18 +93,30 @@ def latest(attempts) -> dict:
     return out
 
 
-def outdated(last: dict) -> list[str]:
-    """Checks whose result is about code that has changed since."""
-    code = last.get("code")
-    return [s for s in CHECKS if code and s in last and last[s]["state"] != "skipped"
-            and last[s]["id"] < code["id"]]
+def outdated(attempts, last: dict) -> list[str]:
+    """Steps whose result is about something that has changed since: made by a step before them, or
+    by hand, which counts as code. `outdated` in state.py of the feature plugin decides the same;
+    only the content right now is not known here."""
+    code, changes, content = STEPS.index("code"), [], None
+    for a in sorted(attempts, key=lambda a: a["id"]):
+        if not a["diff_before"]:
+            continue
+        if content and a["diff_before"] != content:
+            changes.append((a["id"] - 1, code))
+        content = a["diff_before"]
+        if a["diff_after"] and a["state"] != "running":
+            if a["diff_after"] != content:
+                changes.append((a["id"], STEPS.index(a["step"])))
+            content = a["diff_after"]
+    return [s for s in CHECKS if s in last and last[s]["state"] != "skipped"
+            and any(at >= last[s]["id"] and who < STEPS.index(s) for at, who in changes)]
 
 
 def where(attempts, last: dict) -> str | None:
     """The step a run is at: the one being worked on, else the first one without a result."""
     if attempts and attempts[-1]["state"] not in FINISHED:
         return attempts[-1]["step"]
-    old = outdated(last)
+    old = outdated(attempts, last)
     return next((s for s in STEPS if s not in last or last[s]["state"] not in FINISHED
                  or s in old), None)
 
@@ -138,10 +150,10 @@ def label(option) -> str:
 
 
 def head(db, run, session_of) -> dict:
-    attempts = db.execute("select id, step, round, state from attempt where run=? order by id",
+    attempts = db.execute("select id, step, round, state, diff_before, diff_after from attempt where run=? order by id",
                           (run["id"],)).fetchall()
     last = latest(attempts)
-    old = outdated(last)
+    old = outdated(attempts, last)
     session = session_of(run["session"]) if run["session"] and run["state"] not in CLOSED else None
     state = shown_state(run, session)
     step = None if run["state"] in CLOSED else where(attempts, last)
@@ -253,7 +265,7 @@ def detail(run_id: int, session_of) -> dict | None:
                     "command": e["command"], "exit": e["exit_code"], "seconds": e["seconds"],
                     "output": e["output"][-OUTPUT_MAX:], "scenarios": loads(e["scenarios"], []),
                     "at": e["finished"]})
-            old = outdated(latest(attempts))
+            old = outdated(attempts, latest(attempts))
             gone = out["state"] == "interrupted"
             steps = []
             for name in STEPS:

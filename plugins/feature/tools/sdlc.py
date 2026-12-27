@@ -13,6 +13,8 @@
     sdlc.py test [--scenario AC-01] -- <command>
 
     sdlc.py baseline [--with <file>]    (baseline.py)
+    sdlc.py again <step>
+    sdlc.py final | observed AC-03 pass "..." | close    (closing.py)
     sdlc.py project try | audit | show | set | link | decide    (project.py)
 
 The state is kept by state.py. The format of the requirements is described in
@@ -33,7 +35,10 @@ import time
 from pathlib import Path
 
 import baseline
+import closing
+import content
 import project
+import spend
 import state as runs
 from state import line, squash
 
@@ -381,7 +386,7 @@ def validate(run, need_approval):
         return []
     doc, errors, _ = load(folder)
     if not errors and need_approval and not state(doc)[1]:
-        errors = [state(doc)[0]]
+        errors = [f"the requirements are not approved: {state(doc)[0]}"]
     return errors
 
 
@@ -418,6 +423,12 @@ def status(db, ticket):
         print(f"  before the change: {line(b['scenario'])} {b['state']} · {line(b['reason'])}"
               + (f" · {line(b['note'])}" if b["note"] else "")
               + (" · THE TESTS HAVE CHANGED SINCE" if stale else ""))
+    doc = load(Path(run["worktree"]) / ".sdlc" / run["ticket"])[0]
+    if doc and runs.latest(db, run, "final"):
+        for key, (result, why) in closing.met(db, run, doc, content.tree(run["worktree"])).items():
+            print(f"  now: {line(key)} {result} · {line(why)}")
+    print(f"tokens: {spend.show(spend.total(db, run))} of {spend.show(run['cap'] or spend.limit())}, "
+          "in the price of input ones")
     print(f"next: {runs.next_step(db, run) or 'finish'}")
     return 0
 
@@ -466,6 +477,60 @@ def run_baseline(args):
     return baseline.baseline(run, doc, args.extra, args.junit, args.timeout, args.scenario)
 
 
+def scenarios_of(run):
+    """The requirements of the run, None for a change that has none; refuses what does not hold."""
+    folder = Path(run["worktree"]) / ".sdlc" / run["ticket"]
+    if exemption(folder):
+        return None
+    doc, errors, _ = load(folder)
+    if errors:
+        raise runs.Refused("; ".join(errors))
+    return doc
+
+
+def unproven(db, run):
+    """Everything that stands between the ticket and its closing."""
+    problems = validate(run, True)
+    return problems or closing.reasons(db, run, scenarios_of(run))
+
+
+def close(db):
+    run = runs.mine(db)
+    problems = unproven(db, run)
+    doc = None if validate(run, False) else scenarios_of(run)
+    print(f"{line(run['ticket'])} · " + (closing.score(db, run, doc) if doc else "no scenarios"))
+    for doubt in closing.doubts(db, run, doc) if doc else ():
+        print(f"  note: {line(doubt)}")
+    if problems:
+        print("\nCANNOT BE CLOSED:")
+        for problem in problems:
+            print(f"  - {line(problem)}")
+        return 1
+    print("can be closed")
+    return 0
+
+
+def again(db, step):
+    """What a check gets for another round: the change since it looked last and its own findings."""
+    run = runs.mine(db)
+    last = db.execute("select * from attempt where run=? and step=? and state='done' "
+                      "order by id desc limit 1", (run["id"], step)).fetchone()
+    now = content.tree(run["worktree"])
+    if not last or not last["diff_after"] or not now:
+        print(f"{step} has not finished yet, this is its first round: give it the whole diff")
+        return 0
+    print(f"ANOTHER ROUND. You (another agent) have seen this change once. New since then:\n"
+          f"  git diff {last['diff_after']} {now}\n"
+          "Look at that difference, and at the whole change only as far as you need it to "
+          "understand it. Say of each earlier finding whether it is fixed. A new finding is serious only "
+          "when behavior is wrong or a scenario is not met, or when it is a critical or high security "
+          "hole; anything else goes into notes.\nEarlier findings:")
+    for r in db.execute("select * from report where attempt=? and result is not null", (last["id"],)):
+        for f in json.loads(r["result"]).get("findings", []):
+            print(f"  [{line(f['severity'])}] {line(f['where'])} — {line(f['what'])}")
+    return 0
+
+
 def pair(text):
     step, sep, reason = text.partition("=")
     if not sep or step not in runs.OPTIONAL or not reason.strip():
@@ -479,6 +544,10 @@ def on_run(args):
         return run_test(args.run[1:] if args.run[:1] == ["--"] else args.run, args.scenario)
     if args.command == "baseline":
         return run_baseline(args)
+    if args.command == "final":
+        with runs.opened() as db:
+            doc = scenarios_of(runs.mine(db))
+        return closing.final(doc, args.timeout, args.junit)
     with runs.opened() as db:
         if args.command == "status":
             return status(db, args.ticket)
@@ -508,7 +577,17 @@ def on_run(args):
             runs.drop(db, args.ticket)
             print(f"{args.ticket} dropped; the branch and the files stay as they are")
         elif args.command == "finish":
-            print(f"{runs.finish(db)['ticket']} done")
+            print(f"{runs.finish(db, unproven)['ticket']} done")
+        elif args.command == "close":
+            return close(db)
+        elif args.command == "again":
+            return again(db, args.step)
+        elif args.command == "observed":
+            doc = scenarios_of(runs.mine(db))
+            if not doc:
+                return fail(["the ticket has no scenarios"])
+            closing.observed(db, doc, args.scenario, args.result == "pass", args.note)
+            print(f"{args.scenario}: saved")
         elif args.command == "ask":
             runs.ask(db, runs.mine(db), args.text, args.option)
         elif args.command == "answer":
@@ -539,6 +618,16 @@ def run_commands(commands):
     commands.add_parser("drop", help="end a run without finishing it, or give up a task "
                         "that has none yet").add_argument("ticket", nargs="?")
     commands.add_parser("finish", help="close the run after the commit")
+    commands.add_parser("close", help="may the ticket be closed, and what is missing")
+    repeated = commands.add_parser("again", help="what a check gets for another round")
+    repeated.add_argument("step", choices=runs.CHECKS)
+    last = commands.add_parser("final", help="the whole suite over the finished change")
+    last.add_argument("--junit", help="use this command instead of the one in project.json")
+    last.add_argument("--timeout", type=float, default=540, help="seconds for each command")
+    seeing = commands.add_parser("observed", help="what the user saw in a manual scenario")
+    seeing.add_argument("scenario")
+    seeing.add_argument("result", choices=("pass", "fail"))
+    seeing.add_argument("note")
     asking = commands.add_parser("ask", help="record a question asked outside a dialog")
     asking.add_argument("text")
     asking.add_argument("--option", action="append", default=[])

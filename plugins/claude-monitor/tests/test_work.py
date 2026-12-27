@@ -120,15 +120,35 @@ class Overview(Case):
         self.make()
         run = self.run_()
         for i, name in enumerate(work.STEPS[:8]):
-            self.step(run, name, i, "skipped" if name == "e2e" else "done")
+            self.step(run, name, i, "skipped" if name == "e2e" else "done",
+                      diff_before="a", diff_after="a")
         self.assertEqual((self.one()["step"], self.one()["done"]), ("docs", 8))
-        self.step(run, "code", 20, "running", 2)
+        self.step(run, "code", 20, "running", 2, diff_before="a")
         self.assertEqual((self.one()["step"], self.one()["round"]), ("code", 2))
-        self.db.execute("update attempt set state='done' where round=2")
+        self.db.execute("update attempt set state='done', diff_after='b' where round=2")
         got = self.one()
         self.assertEqual((got["step"], got["done"]), ("lint", 6))  # e2e was dropped, not run
         old = [s["step"] for s in work.detail(run, lambda sid: BUSY)["list"] if s["outdated"]]
         self.assertEqual(old, ["lint", "review"])
+
+    def test_the_plugin_that_writes_them_agrees_on_which_checks_count(self):
+        self.make()
+        self.db.row_factory = sqlite3.Row
+        run = self.run_()
+        content = "a"
+        for i, (name, after) in enumerate((
+                ("code", "b"), ("e2e", "c"), ("lint", "c"), ("review", "c"), ("docs", "d"),
+                ("security", "d"), ("docs", "e"), ("security", "e"), ("lint", "f"))):
+            self.step(run, name, i, diff_before=content, diff_after=after)
+            content = after
+            rows = self.db.execute("select * from attempt order by id").fetchall()
+            mine = work.outdated(rows, work.latest(rows))
+            self.assertEqual(mine, state.outdated(self.db, {"id": run}, content), name)
+        self.assertEqual(mine, ["review", "docs", "security"])
+        self.step(run, "e2e", 20, diff_before="by hand", diff_after="by hand")
+        rows = self.db.execute("select * from attempt order by id").fetchall()
+        self.assertEqual(work.outdated(rows, work.latest(rows)),
+                         ["lint", "review", "docs", "security"])
 
     def test_log_is_newest_first_and_a_return_follows_its_step(self):
         self.make()

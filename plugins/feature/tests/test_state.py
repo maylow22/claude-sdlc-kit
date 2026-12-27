@@ -136,6 +136,7 @@ class Run(Case):
                             ("s", "feature:security-reviewer")):
             self.agent(agent, name)
         self.refused("consultation has no saved result", "finish")
+        self.ok("final")
         self.ok("step", "start", "consultation")
         self.ok("step", "end", "consultation", "--summary", "ok")
         self.ok("finish")

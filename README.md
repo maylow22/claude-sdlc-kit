@@ -68,6 +68,7 @@ parallelism is inside a step, never across two.
 | 8 · Fixes | triage in the main context, fixes by the fork that wrote the code | only the agent that knows the code fixes it; what is out of scope goes to the backlog, not into the conversation | — | always |
 | 9 · Docs | `feature:doc-writer` | writing docs is its own long job; may write, may not commit. Calls `/feature:wiki` so the wiki lands in its window | — | optional |
 | 10 · Security | `feature:security-reviewer` | **dead last, after the docs** — only then is the diff complete, and docs are a security surface too. Gets the branches only, never the task: nothing may convince it a hole is the design | **`feature:security-review` workflow** — 3 lenses (input & access · exposure · docs), every critical and high gets a path to exploitation built | optional · not self-approvable |
+| 10b · Final run | `sdlc.py final`, a tool | the whole suite over exactly what is in the worktree; whether a scenario is met is not an opinion | — | always |
 | 11 · Consultation | main context | the findings, what was left undone and what went to the backlog, in one place | — | always · **gate** |
 | 12 · Commit & PR | main context | `/feature:commit`; the PR only as a link, `gh` is not used | — | always · **gate** |
 

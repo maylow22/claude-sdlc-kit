@@ -13,15 +13,18 @@ import sqlite3
 import subprocess
 from pathlib import Path
 
+import content
 import report
 
 VERSION = 1
 STEPS = ("requirements", "plan", "plan-review", "approval", "code", "e2e", "lint", "review", "docs",
-         "security", "consultation")
+         "security", "final", "consultation")
 FORKS = ("plan", "code")  # written by a fork of the main agent, recorded by the hook
 OWN = ("consultation",)  # held by the main agent, which reports it itself
-OPTIONAL = ("e2e", "lint", "review", "docs", "security")
+CHECKS = ("e2e", "lint", "review", "docs", "security")
+OPTIONAL = CHECKS
 FINISHED = ("done", "skipped")
+ROUNDS = 2  # how many times one check may send the work back before a person decides
 OPEN = "('running','waiting','interrupted')"
 
 # Columns nobody fills yet (tokens, the fingerprints of the diff) are here so that BL-20 does not
@@ -31,7 +34,7 @@ create table project(id integer primary key, root text not null unique, name tex
 create table run(id integer primary key, project integer not null references project,
   ticket text not null, title text, state text not null, session text, worktree text not null,
   branch text, base_branch text, base_commit text, flags text, revision integer, approved_by text,
-  created text not null, updated text not null, finished text);
+  cap integer, capped integer, created text not null, updated text not null, finished text);
 create unique index one_open_run on run(project, ticket) where state in {open};
 create unique index one_run_of_a_session on run(session) where state in {open};
 create table attempt(id integer primary key, run integer not null references run,
@@ -49,14 +52,17 @@ create index report_agent on report(agent);
 create table decision(id integer primary key, run integer not null references run,
   attempt integer references attempt, kind text not null, call text, text text not null,
   options text, answer text, answered_by text, revision integer, asked text not null,
-  answered text, withdrawn text);
+  answered text, withdrawn text, seen integer not null default 0);
 create table evidence(id integer primary key, run integer not null references run,
   attempt integer references attempt, command text not null, exit_code integer not null,
   seconds real not null, output text not null, scenarios text, diff text, finished text not null);
-create table baseline(id integer primary key, run integer not null references run,
-  scenario text not null, state text not null, reason text not null, note text, tests text,
-  command text, extra text not null, digest text not null, finished text not null);
-create index baseline_run on baseline(run, scenario);
+create table outcome(id integer primary key, run integer not null references run,
+  phase text not null, scenario text not null, state text not null, reason text not null, note text,
+  tests text, command text, extra text, digest text not null, revision integer,
+  finished text not null);
+create index outcome_run on outcome(run, phase, scenario);
+create table spent(run integer not null references run, session text not null,
+  tokens integer not null, primary key(run, session));
 create table intent(session text primary key, args text not null, created text not null);
 create table trial(id integer primary key, root text not null, commit_id text not null,
   kind text not null, prepare text not null, command text not null, exit_code integer not null,
@@ -239,11 +245,90 @@ def add_attempt(db, run, step, source, state="running", **fields):
                         (run["id"], step)).fetchone()[0]
     fields = {"run": run["id"], "step": step, "source": source, "state": state,
               "round": rounds + 1, "revision": run["revision"], "started": now(), **fields}
+    fields["diff_before"] = content.tree(run["worktree"])
     if state != "running":
-        fields["finished"] = now()
+        fields.update(finished=now(), diff_after=fields["diff_before"])
     cursor = db.execute(f"insert into attempt({', '.join(fields)}) "
                         f"values({', '.join('?' * len(fields))})", tuple(fields.values()))
     return cursor.lastrowid
+
+
+def end(db, run, attempt, verdict, summary, state="done"):
+    db.execute("update attempt set state=?, verdict=?, summary=?, diff_after=?, finished=? where id=?",
+               (state, verdict, summary, content.tree(run["worktree"]), now(), attempt))
+
+
+def outdated(db, run, current=None):
+    """Steps that have not seen what is there now: something changed after them, made by a step
+    before them. A change nobody announced (by hand, by a merge) counts as one of the code."""
+    code = STEPS.index("code")
+    rows = db.execute("select * from attempt where run=? and diff_before is not null order by id",
+                      (run["id"],)).fetchall()
+    changes, last = [], None  # (after which attempt, the rank of who made it)
+    for row in rows:
+        if last and row["diff_before"] != last:
+            changes.append((row["id"] - 1, code))
+        last = row["diff_before"]
+        if row["diff_after"] and row["state"] != "running":
+            if row["diff_after"] != row["diff_before"]:
+                changes.append((row["id"], STEPS.index(row["step"])))
+            last = row["diff_after"]
+    if rows and rows[-1]["state"] != "running":
+        current = current or content.tree(run["worktree"])
+        if current and current != last:
+            changes.append((rows[-1]["id"], code))
+    out = []
+    for rank in range(code + 1, len(STEPS)):
+        seen = latest(db, run, STEPS[rank])
+        # An attempt's own changes have its own ID and its own rank, so they never count against it.
+        if seen and seen["state"] != "skipped" and any(
+                at >= seen["id"] and who < rank for at, who in changes):
+            out.append(STEPS[rank])
+    return out
+
+
+def decided(db, run, attempt, question=0):
+    """Did the user answer a question of the main agent asked after this attempt (and question)?
+    One that a fork needed for its own work decides nothing about the run."""
+    return db.execute("select 1 from decision left join attempt on attempt.id=attempt where "
+                      "decision.run=? and kind='question' and answered_by='user' and seen>=? and "
+                      "decision.id>? and (attempt is null or step='consultation')",
+                      (run["id"], attempt, question)).fetchone() is not None
+
+
+def may_return(db, run, back):
+    """Automatic rounds end by themselves only when somebody counts them."""
+    if back["step"] == "consultation":  # that is the user speaking
+        return
+    earlier = [a for a in db.execute(
+        "select * from attempt where run=? and step=? and return_to is not null and id<? "
+        "order by id desc", (run["id"], back["step"], back["id"]))
+        if not decided(db, run, a["id"]) and not db.execute(
+            "select 1 from attempt where run=? and step='consultation' and return_to is not null "
+            "and id>?", (run["id"], a["id"])).fetchone()]
+    if decided(db, run, back["id"]) or not earlier:
+        return
+    ask_them = ("Ask the user: one more round, or leave the finding and write it into the summary? "
+                "Their answer opens the way")
+    if len(earlier) >= ROUNDS:
+        raise Refused(f"{run['ticket']}: {back['step']} has sent the work back {len(earlier)} times "
+                      f"already. {ask_them}")
+    same = report.repeated(findings(db, earlier[0]), findings(db, back))
+    if same:
+        raise Refused(f"{run['ticket']}: {back['step']} found the same thing again after it was "
+                      f"fixed: {same}. {ask_them}")
+
+
+def findings(db, attempt):
+    """The serious findings of a check."""
+    out = []
+    for r in db.execute("select type, result from report where attempt=? and result is not null",
+                        (attempt["id"],)):
+        if r["type"] in report.AGENTS:
+            serious = report.AGENTS[r["type"]][2]
+            out += [f for f in json.loads(r["result"]).get("findings", [])
+                    if f["severity"] in serious]
+    return out
 
 
 def open_question(db, run):
@@ -279,8 +364,7 @@ def begin(db, run, step, source, validate=None):
         if first and first["state"] != "done":
             problems = validate(run, False)
             if not problems:
-                db.execute("update attempt set state='done', finished=? where id=?",
-                           (now(), first["id"]))
+                end(db, run, first["id"], None, None)
                 running = [r for r in running if r["id"] != first["id"]]
     if validate and step == "code":
         problems = validate(run, True)
@@ -292,6 +376,7 @@ def begin(db, run, step, source, validate=None):
         raise Refused(f"{run['ticket']}: step {other['step']} is still running. When nobody works "
                       f"on it any more: `sdlc.py step interrupt {other['step']}`")
     need_answer(db, run, latest(db, run, step))
+    old = outdated(db, run) if STEPS.index(step) > STEPS.index("code") else ()
     for previous in STEPS[:STEPS.index(step)]:
         last = latest(db, run, previous)
         if not last or last["state"] not in FINISHED:
@@ -299,12 +384,15 @@ def begin(db, run, step, source, validate=None):
             hint = " or was dropped at the approval" if previous in OPTIONAL else ""
             raise Refused(f"{run['ticket']}: step {step} cannot start, step {previous} {what}. "
                           f"It starts once {previous} has a saved result{hint}.")
+        if previous in old:
+            raise Refused(f"{run['ticket']}: step {step} cannot start, something has changed since "
+                          f"{previous} ran. Run {previous} again first")
     withdraw(db, run)
     touch(db, run, state="running")
     return add_attempt(db, run, step, source), True
 
 
-def settle(db, attempt):
+def settle(db, run, attempt):
     """A step that several agents worked on ends with the last of them."""
     reports = db.execute("select * from report where attempt=?", (attempt,)).fetchall()
     states = [r["state"] for r in reports]
@@ -312,9 +400,8 @@ def settle(db, attempt):
         return
     state = next((s for s in ("failed", "interrupted", "question") if s in states), "done")
     results = [json.loads(r["result"]) for r in reports if r["result"]]
-    db.execute("update attempt set state=?, verdict=?, summary=?, finished=? where id=?",
-               (state, report.worst([r["verdict"] for r in results if r.get("verdict")]),
-                " · ".join(r["summary"] for r in results) or None, now(), attempt))
+    end(db, run, attempt, report.worst([r["verdict"] for r in results if r.get("verdict")]),
+        " · ".join(r["summary"] for r in results) or None, state)
 
 
 def intend(db, sid, args):
@@ -391,7 +478,7 @@ def drop(db, ticket):
     touch(db, run, state="dropped", finished=now())
 
 
-def finish(db):
+def finish(db, check):
     run = mine(db)
     last = latest(db, run, "consultation")
     if not last or last["state"] != "done":
@@ -400,6 +487,10 @@ def finish(db):
                       (run["id"],)).fetchone()
     if busy:
         raise Refused(f"{run['ticket']}: step {busy['step']} is still running")
+    problems = check(db, run)
+    if problems:
+        raise Refused(f"{run['ticket']} is not proven: {'; '.join(problems)}. The user can end it "
+                      f"without that by `sdlc.py drop {run['ticket']}`")
     withdraw(db, run)
     touch(db, run, state="done", finished=now())
     return run
@@ -408,7 +499,7 @@ def finish(db):
 def step_start(db, step, source_step, reason, validate):
     run = mine(db)
     if step not in OWN + FORKS and step not in report.STEP_AGENT:
-        raise Refused(f"step {step} is recorded by `start` and `approve`")
+        raise Refused(f"step {step} is recorded by `start`, `approve` or `final`")
     if not by_hand(run, step):
         raise Refused(f"step {step} is recorded by the hook when its agent starts; launch the "
                       + ("fork" if step in FORKS else "agent"))
@@ -426,6 +517,7 @@ def enter(db, run, step, source, source_step, reason, validate, running):
         back = latest(db, run, source_step)
         if not back or back["state"] != "done" or STEPS.index(source_step) <= STEPS.index(step):
             raise Refused(f"{source_step} has no saved result to return to {step} with")
+        may_return(db, run, back)
     attempt, fresh = begin(db, run, step, source, validate)
     if not fresh:
         raise Refused(f"step {step} is already running; {running}")
@@ -443,8 +535,7 @@ def step_end(db, step, summary, message):
     if step in OWN or (step in FORKS and by_hand(run, step)):
         if not (summary or "").strip():
             raise Refused("--summary is missing: one sentence on what the step produced")
-        db.execute("update attempt set state='done', summary=?, finished=? where id=?",
-                   (summary, now(), attempt["id"]))
+        end(db, run, attempt["id"], None, summary)
     elif step not in report.STEP_AGENT or run["session"]:
         raise Refused(f"step {step} is not yours to end, its result is saved by the tool")
     else:  # no hooks around this run (Codex): the same check, only the agent hands it over
@@ -457,11 +548,11 @@ def step_end(db, step, summary, message):
                    "values(?,?,?,?,?,?)", (attempt["id"], agent, result["status"],
                                           json.dumps(result, ensure_ascii=False),
                                           attempt["started"], now()))
-        settle(db, attempt["id"])
+        settle(db, run, attempt["id"])
     touch(db, run)
 
 
-def skip(db, run, step, reason):
+def skip(db, run, step, reason, by_user=False):
     if step not in OPTIONAL:
         raise Refused(f"step {step} always runs")
     if not reason.strip():
@@ -471,6 +562,9 @@ def skip(db, run, step, reason):
     last = latest(db, run, step)
     if last and last["state"] == "running":
         raise Refused(f"step {step} is running")
+    if last and last["state"] == "done" and not by_user:
+        raise Refused(f"step {step} has run in this ticket, so it has to see the change too; "
+                      "run it again")
     add_attempt(db, run, step, "agent", "skipped", summary=reason)
 
 
@@ -487,17 +581,22 @@ def approved(db, run, who, revision, skips):
                "asked, answered) values(?,?,'approval','requirements, plan and steps',"
                "'approved',?,?,?,?)", (run["id"], attempt, who, revision, now(), now()))
     for step, reason in skips:
-        skip(db, run, step, reason)
+        skip(db, run, step, reason, who == "user")
+
+
+def seen(db, run):
+    return db.execute("select coalesce(max(id), 0) from attempt where run=?",
+                      (run["id"],)).fetchone()[0]
 
 
 def ask(db, run, text, options, call=None):
     withdraw(db, run)
     attempt = db.execute("select id from attempt where run=? and state in ('running','question') "
                          "order by id desc limit 1", (run["id"],)).fetchone()
-    db.execute("insert into decision(run, attempt, kind, call, text, options, asked) "
-               "values(?,?,'question',?,?,?,?)",
+    db.execute("insert into decision(run, attempt, kind, call, text, options, asked, seen) "
+               "values(?,?,'question',?,?,?,?,?)",
                (run["id"], attempt and attempt["id"], call, text,
-                json.dumps(options, ensure_ascii=False), now()))
+                json.dumps(options, ensure_ascii=False), now(), seen(db, run)))
     touch(db, run, state="waiting")
 
 
@@ -516,8 +615,9 @@ def answer(db, run, text, who="user", call=None, question=None):
 
 
 def next_step(db, run):
+    old = outdated(db, run)
     for step in STEPS:
         last = latest(db, run, step)
-        if not last or last["state"] not in FINISHED:
+        if not last or last["state"] not in FINISHED or step in old:
             return step
     return None
