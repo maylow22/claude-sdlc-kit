@@ -49,7 +49,7 @@ dialog, and wait):
 
 - **On one branch.** On the default or a protected branch create `chore/project-setup` first;
   on another branch ask whether to stay.
-- **Commands**: `sdlc.py project set prepare "<command>"`, then `test`, `lint`, `e2e`, as proposed by
+- **Commands**: `sdlc.py project set prepare "<command>"`, then `test`, `junit`, `lint`, `e2e`, as proposed by
   the audit. When nothing is needed, save that too: `sdlc.py project set prepare ""`; a missing `prepare`
   means that nobody knows. `--replace` only for one the user has just agreed to replace. A refused command never ran
   in a clean worktree: `sdlc.py project try --prepare "<prepare>" "<command>"` and set it again.

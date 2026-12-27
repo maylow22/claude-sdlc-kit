@@ -12,6 +12,7 @@
     sdlc.py ask "..." [--option "..."] | answer "..."
     sdlc.py test [--scenario AC-01] -- <command>
 
+    sdlc.py baseline [--with <file>]    (baseline.py)
     sdlc.py project try | audit | show | set | link | decide    (project.py)
 
 The state is kept by state.py. The format of the requirements is described in
@@ -31,6 +32,7 @@ import sys
 import time
 from pathlib import Path
 
+import baseline
 import project
 import state as runs
 from state import line, squash
@@ -412,6 +414,10 @@ def status(db, ticket):
     for e in db.execute("select * from evidence where run=? order by id desc limit 5",
                         (run["id"],)):
         print(f"  test: exit {e['exit_code']} · {e['seconds']:.0f} s · {line(e['command'])}")
+    for b, stale in baseline.saved(db, run):
+        print(f"  before the change: {line(b['scenario'])} {b['state']} · {line(b['reason'])}"
+              + (f" · {line(b['note'])}" if b["note"] else "")
+              + (" · THE TESTS HAVE CHANGED SINCE" if stale else ""))
     print(f"next: {runs.next_step(db, run) or 'finish'}")
     return 0
 
@@ -446,6 +452,20 @@ def run_test(command, scenarios):
     return code
 
 
+def run_baseline(args):
+    """Not in one transaction: the tests run for minutes and other sessions write here too."""
+    with runs.opened() as db:
+        run = runs.mine(db)
+    folder = Path(run["worktree"]) / ".sdlc" / run["ticket"]
+    if exemption(folder):
+        print("the ticket has no scenarios, there is nothing to run")
+        return 0
+    doc, errors, _ = load(folder)
+    if errors:
+        return fail(errors)
+    return baseline.baseline(run, doc, args.extra, args.junit, args.timeout, args.scenario)
+
+
 def pair(text):
     step, sep, reason = text.partition("=")
     if not sep or step not in runs.OPTIONAL or not reason.strip():
@@ -457,6 +477,8 @@ def pair(text):
 def on_run(args):
     if args.command == "test":
         return run_test(args.run[1:] if args.run[:1] == ["--"] else args.run, args.scenario)
+    if args.command == "baseline":
+        return run_baseline(args)
     with runs.opened() as db:
         if args.command == "status":
             return status(db, args.ticket)
@@ -524,6 +546,13 @@ def run_commands(commands):
     testing = commands.add_parser("test", help="run a test command and save its result")
     testing.add_argument("--scenario", action="append", default=[])
     testing.add_argument("run", nargs=argparse.REMAINDER)
+    before = commands.add_parser("baseline", help="run the ticket's tests against the code before "
+                                                  "the change")
+    before.add_argument("--with", dest="extra", action="append", default=[], metavar="FILE",
+                        help="a changed file the tests need and that is not a test itself")
+    before.add_argument("--scenario", action="append", default=[], help="only this one")
+    before.add_argument("--junit", help="use this command instead of the one in project.json")
+    before.add_argument("--timeout", type=float, default=540, help="seconds for each command")
     actions = commands.add_parser("step", help="report a step").add_subparsers(
         dest="action", required=True)
     for action in ("start", "end", "skip", "interrupt"):

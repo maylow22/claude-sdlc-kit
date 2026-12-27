@@ -107,7 +107,8 @@ data, names or internal addresses, and replace what you leave out with a neutral
   verifies the result the user cares about. `manual` only when no automatic check makes sense, and
   then `how` is the procedure a human follows.
 - **`new_behavior`** is `true` when the scenario needs something that does not exist yet (an
-  endpoint, a module, a screen), `false` for a bug or behavior that must not break.
+  endpoint, a module, a screen), `false` for a bug or behavior that must not break. It does not say
+  whether the result changes: the test of a repaired bug fails on the old code and is still `false`.
 - **`tests`** are filled in during the implementation, e.g. `tests/test_export.py::test_bl7_ac01`.
 - **`out_of_scope`** — `[{ "clause": "S-02", "reason": "…" }]` — is the only way a clause may stay
   uncovered. It is part of the task that will not be done, so only the user approves it.

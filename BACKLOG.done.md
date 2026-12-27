@@ -3,6 +3,31 @@
 Tickety, které opustily `BACKLOG.md`. Nejnovější nahoře. Nic z toho není práce,
 která by čekala na udělání.
 
+### BL-15 — Výchozí běh testů nad původní verzí
+**Closed:** 2026-12-27 · done · claude/eloquent-rubin-wdzqbd
+**Oblast:** testy · plugins/feature
+
+Test napsaný až po kódu nedokazuje, že změnu opravdu hlídá: mohl by projít i před ní. Nástroj
+spustí nové testy v dočasném worktree z výchozího commitu a výsledky přečte z JUnit XML.
+Závisí na BL-14 a BL-24.
+Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P03.
+
+**Pozor:** dočasný worktree nemá závislosti; bez přípravného příkazu je výsledek BLOCKED, nikdy RED
+**Hotovo když:** pilotní chyba je RED, chybějící nová funkce MISSING, nedostupný runner BLOCKED,
+funkční kontrola PASS a výsledek je stejný před implementací i po ní
+
+**Řešení:** `sdlc.py baseline`, v `plugins/feature/tools/baseline.py` a `junit.py`.
+
+- Živě se sonnetem na cvičném repu: oprava chyby RED, nová funkce MISSING. BLOCKED, PASS a stejný výsledek
+  před implementací i po ní ověřují testy.
+- Report čte z pytestu, Vitestu, Playwrightu a node:test, ověřeno na skutečných souborech. Pro `unittest`
+  má plugin vlastní zápis.
+- Změřeno na testech ze šesti commitů tohoto repozitáře proti jejich předchůdcům: z 95 testů 78 MISSING,
+  15 RED, 2 PASS, žádný BLOCKED. Všechny se přitom braly jako nové chování a repozitář nemá závislosti,
+  takže o projektech s databází nebo buildem to nic neříká.
+- Nestabilní test se nepozná. Izolovaný tester pro větší tickety (část 3 plánu) tu není, testy píše
+  autor kódu. Uzavření podle výsledků hlídá až BL-16.
+
 ### BL-24 — Založení projektu: audit a náprava
 **Closed:** 2026-12-27 · done · claude/eloquent-rubin-wdzqbd
 **Oblast:** workflow · plugins/feature

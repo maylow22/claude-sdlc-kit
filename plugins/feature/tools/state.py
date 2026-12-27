@@ -53,6 +53,10 @@ create table decision(id integer primary key, run integer not null references ru
 create table evidence(id integer primary key, run integer not null references run,
   attempt integer references attempt, command text not null, exit_code integer not null,
   seconds real not null, output text not null, scenarios text, diff text, finished text not null);
+create table baseline(id integer primary key, run integer not null references run,
+  scenario text not null, state text not null, reason text not null, note text, tests text,
+  command text, extra text not null, digest text not null, finished text not null);
+create index baseline_run on baseline(run, scenario);
 create table intent(session text primary key, args text not null, created text not null);
 create table trial(id integer primary key, root text not null, commit_id text not null,
   kind text not null, prepare text not null, command text not null, exit_code integer not null,

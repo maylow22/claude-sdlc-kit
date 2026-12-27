@@ -5,18 +5,6 @@ Práce, která se zrovna nedělá. Priorita je pořadí sekcí; uzavřený ticke
 
 ## Vysoká priorita
 
-### BL-15 — Výchozí běh testů nad původní verzí
-**Oblast:** testy · plugins/feature
-
-Test napsaný až po kódu nedokazuje, že změnu opravdu hlídá: mohl by projít i před ní. Nástroj
-spustí nové testy v dočasném worktree z výchozího commitu a výsledky přečte z JUnit XML.
-Závisí na BL-14 a BL-24.
-Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P03.
-
-**Pozor:** dočasný worktree nemá závislosti; bez přípravného příkazu je výsledek BLOCKED, nikdy RED
-**Hotovo když:** pilotní chyba je RED, chybějící nová funkce MISSING, nedostupný runner BLOCKED,
-funkční kontrola PASS a výsledek je stejný před implementací i po ní
-
 ### BL-16 — Finální běh a podmínka uzavření
 **Oblast:** workflow · plugins/feature
 

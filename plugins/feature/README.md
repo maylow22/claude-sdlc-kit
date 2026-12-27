@@ -32,7 +32,7 @@ again whenever you like. It never starts on its own.
 - **You decide about each gap**: fixed now, filed as a ticket, or left alone with a reason. A gap with an
   open ticket is not filed again by the next audit; once the ticket is closed and the gap is still
   there, it comes back. A decision holds until the state of that area changes.
-- **`.sdlc/project.json`** is versioned and keeps the commands (`prepare`, `test`, `lint`, `e2e`) and what
+- **`.sdlc/project.json`** is versioned and keeps the commands (`prepare`, `test`, `junit`, `lint`, `e2e`) and what
   was decided. A command gets in only after it ran in a clean worktree, and one you changed by hand is
   never overwritten without asking. The audit itself stays on your machine, in the state database.
 
@@ -122,6 +122,31 @@ A change with **no effect on behavior** — a typo, a text, styling — has no r
 line `Scenarios: none — <reason>` in `decisions.md`, approved at the same gate. If the diff turns
 out to change behavior after all, the exemption falls.
 
+## Does the test prove anything?
+
+A test written after the code can pass for no reason. So once the tests exist, `sdlc.py baseline` puts
+them, and nothing else of the change, into a clean worktree of the commit the branch started from and
+runs them on the **original** code. The implementation never enters it, so the answer is the same before and after it.
+
+| Result | Meaning |
+|---|---|
+| `RED` | the test fails on its expectation: it sees the change |
+| `MISSING` | the scenario is marked as new behavior and what the test calls is not there yet |
+| `PASS` | the original code already does it: a guard against regressions, or a test that proves nothing |
+| `BLOCKED` | it could not run, was skipped, or failed on something else than its expectation. Never passed off as `RED` |
+| `MANUAL` | a person observes it |
+
+- It needs two commands in `.sdlc/project.json`: `prepare` and `junit`, the tests with their results in a
+  JUnit XML file at `{report}`. `/feature:setup` finds both. Python's `unittest` cannot write one, so the
+  plugin does it for it: `python3 {unittest} discover -s tests`.
+- **What travels** is what looks like a test: folders such as `tests`, `e2e` and `fixtures`, names such as `test_*` and
+  `*.spec.*`, the configuration of the runner. The list is printed. Anything else has to be named with `--with`.
+- A test is found through the scenario's `tests` (`tests/test_export.py::test_bl7_ac01`). When its whole file
+  does not load, the file speaks for it.
+- `MISSING` with no original test passing gets a note: nothing proves that the environment works.
+- `status` shows the results and says when the tests have changed since. Nothing blocks closing the
+  ticket on them yet. A test that fails only sometimes is not recognized.
+
 ## How the context is split
 
 The **main agent** holds the core of the workflow, because it needs one thread from the task
@@ -208,6 +233,7 @@ and answers, the approvals and the last output of test commands.
 |---|---|
 | the plugin's hook | the plan, the code, the fixes and the checking steps, from the agents that did them; their questions, and dialogs with the answers |
 | `tools/sdlc.py test -- <command>` | the exit code and the output of a test |
+| `tools/sdlc.py baseline` | what the ticket's tests say about the original code |
 | the main agent through `tools/sdlc.py` | the consultation, and an answer you gave outside a dialog |
 
 - **A step does not start until the one before it has a saved result.** The hook refuses the agent

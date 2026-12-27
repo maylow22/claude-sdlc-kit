@@ -124,6 +124,7 @@ stands for it) and the plugin's hook. **Never touch the database yourself.**
 | the gate of step 3 | `sdlc.py approve …`, see there |
 | any test run whose result you will report | `sdlc.py test --scenario AC-01 -- <command>` — the result is what the command returned |
 | you ask something in plain text, not in a dialog | `sdlc.py ask "<question>" --option "<a>"`, then `sdlc.py answer "<reply>"` |
+| the tests of the ticket are written or changed | `sdlc.py baseline` |
 | after the commit | `sdlc.py finish` |
 
 - **Every step an agent does records itself.** The hook opens the step when you launch its fork,
@@ -359,6 +360,20 @@ Never skip a step silently and never skip one that was not in the table at the g
   wrong, the fork stops with a question. Show the user the change and why, and record the new approval as the `requirements`
   skill describes. A catch stop: `--yolo` does not approve a changed scope.
 - For a UI change, verify it in the browser (dev server + a manual pass).
+- **Once the fork has returned, find out what its tests say about the original code**: `sdlc.py baseline`.
+  It puts only the tests into a clean worktree of the base commit and runs them there. Nobody has to
+  undo anything and the result does not depend on when you run it.
+
+  | Result | What it means | What you do |
+  |---|---|---|
+  | `RED` | the test fails on its expectation, so it does see the change | go on |
+  | `MISSING` | new behavior, and what the test calls does not exist yet | go on, it counts once the same test passes now |
+  | `PASS` | the original code already does it | right for behavior that was meant to stay. For a repaired bug or `new_behavior` the test proves nothing: back to the author. |
+  | `BLOCKED` | it did not get to its expectation, or it could not run | read the reason. A test at fault goes to the author; a missing command or environment is said to the user, and you go on |
+
+  Never make a `BLOCKED` go away by marking a scenario as `new_behavior`; that is an approved text.
+  A changed file that the tests need and that is not a test (a schema, a list of dependencies) goes with
+  `--with <file>`; never carry product code that way. With changed tests run it again, `status` says when.
 - **Once the fork has returned, check the agreed composition against the real diff.** It was proposed over the plan,
   not over the code. If the diff came out substantially bigger than the plan assumed, or it
   touches one of the disqualifiers, **put the dropped step back** and say so in one line.
@@ -376,7 +391,9 @@ Never skip a step silently and never skip one that was not in the table at the g
   scenarios with `check.level` `e2e`, if any — paste them, do not point at the folder). It writes or
   updates the tests for the golden path and those scenarios, runs the project's own command and
   fixes **its own test** until it passes. Hundreds of lines of runner output stay with it.
-- List the tests it wrote for a scenario in that scenario's `tests`.
+- List the tests it wrote for a scenario in that scenario's `tests`, then `sdlc.py baseline --scenario
+  <AC> --junit "<the E2E command with {report}>"` when the product can be started in a clean worktree. When it
+  cannot, say so in one line.
 - Do not send it the course of development. It needs the task to know what to test, and
   nothing else — least of all your account of why the code looks the way it does.
 - A `FAIL` verdict is a finding, not a failed step: the agent does not repair source code.
@@ -509,6 +526,7 @@ reader disable a check or commit their `.env`.
 - Summarize for the user:
   - what was implemented (briefly, no file listing)
   - **the requirements**, one line per scenario: its ID, the test and the result of its last run.
+    Next to it what the test said before the change (`RED`, `MISSING`, `PASS`, `BLOCKED`, from `status`).
     Run those tests now, through `sdlc.py test`; a scenario with no test or not run is said to be exactly that, never met.
     A `manual` one waits for the user's own observation — list its procedure
   - assumptions still `NOT CONFIRMED` (a `--yolo` run) and parts of the task that were not done

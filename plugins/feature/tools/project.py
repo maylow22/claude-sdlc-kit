@@ -17,8 +17,10 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from pathlib import Path
 
+import junit
 import state as runs
 from state import Refused, line
 
@@ -26,10 +28,10 @@ SCHEMA = 1
 # One item per area, always the same names: a repeated audit has to meet its own earlier tickets.
 ITEMS = ("prepare", "tests", "e2e", "lint", "ci", "rules", "docs", "backlog", "deploy")
 PROVEN_BY_RUN = ("prepare", "tests", "e2e", "lint")  # a config file does not prove that it works
-COMMANDS = ("prepare", "test", "lint", "e2e")
+COMMANDS = ("prepare", "test", "junit", "lint", "e2e")
 STATES = ("ok", "missing", "broken", "unknown")
 FIXES = ("none", "now", "ticket", "decision")
-NOT_RUN = (124, 126, 127)  # out of time, not executable, not found
+NOT_RUN = (124, 125, 126, 127)  # out of time, no report, not executable, not found
 PREFIX = "sdlc-try-"
 TICKET = re.compile(r"#?[A-Za-z0-9][A-Za-z0-9._#/-]*")
 
@@ -81,9 +83,11 @@ def clean_worktree(commit):
         signal.signal(signal.SIGTERM, previous)
 
 
-def execute(command, cwd, timeout):
+def execute(command, cwd, timeout, report=None):
     """(exit code, seconds, the end of the output)"""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    if report:
+        command, env["SDLC_REPORT"] = junit.fill(command, report), str(report)
     began = time.monotonic()
     # A file, not a pipe: a server the command left behind would hold a pipe open for ever.
     with tempfile.TemporaryFile() as output:
@@ -104,6 +108,14 @@ def execute(command, cwd, timeout):
     return (code if code >= 0 else 128 - code), time.monotonic() - began, tail
 
 
+def execute_tests(command, tree, timeout):
+    """(exit code, the end of the output, the test cases or None)"""
+    report = tree.parent / "junit.xml"
+    report.unlink(missing_ok=True)
+    code, _, tail = execute(command, tree, timeout, report)
+    return code, tail, None if code == 124 else junit.read(report)
+
+
 def attempt(commands, prepare, timeout):
     """Runs everything in one clean worktree. Returns 0 only when all of it did."""
     config = load()
@@ -121,7 +133,16 @@ def attempt(commands, prepare, timeout):
     with clean_worktree(commit) as tree:
         for kind, command in [("prepare", prepare)] * bool(prepare) + [("run", c)
                                                                        for c in commands]:
-            code, seconds, tail = execute(command, tree, timeout)
+            report = tree.parent / "junit.xml" if re.search(r"\{(report|unittest)\}", command) else None
+            code, seconds, tail = execute(command, tree, timeout, report)
+            if report and code != 124:
+                cases = junit.read(report)
+                if cases:
+                    counts = Counter(c.state for c in cases)
+                    tail += "\nreport: " + ", ".join(f"{n} {k}" for k, n in counts.items())
+                    report.unlink()
+                else:
+                    code, tail = 125, tail + "\nreport: no test in it, or no file at all"
             with runs.opened() as db:
                 db.execute("insert into trial(root, commit_id, kind, prepare, command, exit_code, "
                            "seconds, output, finished) values(?,?,?,?,?,?,?,?,?)",

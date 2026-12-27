@@ -37,6 +37,8 @@ Check the plan against the **real code**, not from memory and not by how convinc
   does not say presented as if it did; is the boundary or the negative case that matters missing; is
   the check at a level that can prove the result. Is a change of behavior passed off as one without
   scenarios?
+  `new_behavior: true` means only that something the scenario calls does not exist yet; a repaired bug
+  is rightly `false`.
 - **Edge cases and failure modes** — error states, empty/loading/error, data–contract
   mismatches, backward compatibility, rollout and migration order.
 - **Tests** — the risky part of the change is actually covered.

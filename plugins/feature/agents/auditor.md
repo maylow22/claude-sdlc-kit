@@ -30,6 +30,18 @@ python3 <sdlc.py> project try --prepare "npm ci" "npm test" "npm run lint"
 - **Never run** what reaches out of the worktree: deploy, publish, release, migrations against a real
   database, anything that needs production credentials. Never print the content of `.env` files or
   other secrets. Read the scripts behind a command before you run it.
+- **The prepare command stays inside the worktree.** Nothing global and nothing that points an environment
+  of the user at the temporary copy: for Python `python3 -m venv .venv && .venv/bin/pip install …`, never a bare
+  `pip install -e .`.
+- **Find the `junit` command too**: the tests, with their results as a JUnit XML file at `{report}`, which the
+  tool fills in. `/feature:start` needs it to see what a new test says about the old code. Try it the same
+  way; it is right when the output ends with `report: <n> passed`.
+  - pytest: `pytest --continue-on-collection-errors --junitxml={report}`
+  - Vitest: `npx vitest run --reporter=junit --outputFile={report}`
+  - Playwright: `PLAYWRIGHT_JUNIT_OUTPUT_FILE={report} npx playwright test --reporter=junit`
+  - node:test: `node --test --test-reporter=junit --test-reporter-destination={report}`
+  - unittest: `python3 {unittest} discover -s tests`, where `{unittest}` stands for `-m unittest`
+  - another runner: its own option for JUnit; when it has none, leave the command out and say so in `tests`.
 - Take commands from the manifests, CI config and docs, in that order of trust. Invent no tool the
   project does not have.
 
@@ -68,7 +80,7 @@ python3 <sdlc.py> project audit <<'JSON'
             "evidence": [{"command": "<exactly as you ran it>"}, {"path": "<file>"}],
             "finding": "<what is there>", "impact": "<what goes wrong because of it>",
             "fix": "none|now|ticket|decision", "proposal": "<what to do>"}],
- "commands": {"prepare": "npm ci", "test": "npm test", "lint": "npm run lint", "e2e": "npm run e2e"}}
+ "commands": {"prepare": "npm ci", "test": "npm test", "junit": "<the tests with {report}>", "lint": "npm run lint", "e2e": "npm run e2e"}}
 JSON
 ```
 
