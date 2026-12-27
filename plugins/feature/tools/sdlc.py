@@ -477,6 +477,9 @@ def run_baseline(args):
     return baseline.baseline(run, doc, args.extra, args.junit, args.timeout, args.scenario)
 
 
+runs.validate = validate
+
+
 def scenarios_of(run):
     """The requirements of the run, None for a change that has none; refuses what does not hold."""
     folder = Path(run["worktree"]) / ".sdlc" / run["ticket"]
@@ -558,12 +561,8 @@ def on_run(args):
             if other:
                 print(f"note: {other['ticket']} was left unfinished in this session, "
                       f"`sdlc.py resume {other['ticket']}` picks it up")
-            if runs.session() and runs.by_hand(run, "plan"):
-                print("note: forks are switched off, so write the plan and the code yourself: "
-                      "`step start plan`, then `step end plan --summary`, a return with --from "
-                      "and --reason")
             if not runs.session():
-                print("note: no Claude Code session, so no hook: hand the reports over with "
+                print("note: no Claude Code session, so no hook: hand the reports of the checks over with "
                       "`step start` and `step end --report`")
             return status(db, args.ticket)
         if args.command == "resume":
@@ -593,12 +592,14 @@ def on_run(args):
         elif args.command == "answer":
             runs.answer(db, runs.mine(db), args.text)
         elif args.action == "start":
-            runs.step_start(db, args.step, args.source, args.reason, validate)
+            runs.step_start(db, args.step)
         elif args.action == "end":
             message = args.report and args.report.read()
-            runs.step_end(db, args.step, args.summary, message)
+            runs.step_end(db, args.step, message)
         elif args.action == "skip":
             runs.skip(db, runs.mine(db), args.step, args.reason)
+        elif args.step in runs.AUTHOR:
+            return fail([f"step {args.step} is yours, it goes on when you do"])
         elif not runs.interrupt(db, runs.mine(db), args.step):
             return fail([f"step {args.step} is not running"])
         if args.command == "step":
@@ -642,16 +643,12 @@ def run_commands(commands):
     before.add_argument("--scenario", action="append", default=[], help="only this one")
     before.add_argument("--junit", help="use this command instead of the one in project.json")
     before.add_argument("--timeout", type=float, default=540, help="seconds for each command")
-    actions = commands.add_parser("step", help="report a step").add_subparsers(
+    actions = commands.add_parser("step", help="drop a step, end a dead one").add_subparsers(
         dest="action", required=True)
     for action in ("start", "end", "skip", "interrupt"):
         step = actions.add_parser(action)
         step.add_argument("step", choices=runs.STEPS)
-        if action == "start":
-            step.add_argument("--from", dest="source", choices=runs.STEPS)
-            step.add_argument("--reason")
         if action == "end":
-            step.add_argument("--summary")
             step.add_argument("--report", type=argparse.FileType("r", encoding="utf-8"),
                               help="the agent's JSON, a file or - (only without hooks)")
         if action == "skip":

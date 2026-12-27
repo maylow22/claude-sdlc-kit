@@ -26,7 +26,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Agent|Workflow|AskUserQuestion|SendMessage|Edit|Write|NotebookEdit|Skill",
+        "matcher": "Agent|Workflow|AskUserQuestion|Edit|Write|NotebookEdit|Skill",
         "hooks": [
           {
             "type": "command",
@@ -38,19 +38,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "AskUserQuestion|SendMessage",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/sdlc_hook.py\"",
-            "timeout": 20
-          }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "matcher": "Agent|SendMessage",
+        "matcher": "AskUserQuestion|Bash|Edit|Write|NotebookEdit",
         "hooks": [
           {
             "type": "command",
@@ -62,7 +50,7 @@
     ],
     "SubagentStart": [
       {
-        "matcher": "fork|feature:.*",
+        "matcher": "feature:.*",
         "hooks": [
           {
             "type": "command",
@@ -74,7 +62,7 @@
     ],
     "SubagentStop": [
       {
-        "matcher": "fork|feature:.*",
+        "matcher": "feature:.*",
         "hooks": [
           {
             "type": "command",
@@ -85,6 +73,17 @@
       }
     ],
     "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/sdlc_hook.py\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Stop": [
       {
         "hooks": [
           {

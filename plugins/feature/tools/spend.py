@@ -35,7 +35,7 @@ def measure(transcript, since):
                     cost = sum(w * (message["usage"].get(k) or 0) for k, w in WEIGHT.items())
                 except (ValueError, KeyError, TypeError, AttributeError):
                     continue
-                # One answer is written in several rows, and a fork repeats some of its parent's.
+                # One answer is written in several rows, and a fork the user made repeats some.
                 seen[message.get("id")] = max(cost, seen.get(message.get("id"), 0))
     return round(sum(seen.values()))
 
@@ -64,7 +64,10 @@ def over(db, run):
     spent, step = total(db, run), limit()
     if spent <= (run["cap"] or step):
         return None
-    if run["capped"] is not None and runs.decided(db, run, 0, run["capped"]):
+    # The limit is reached in the middle of the code too, so any answer since then counts.
+    if run["capped"] is not None and db.execute(
+            "select 1 from decision where run=? and kind='question' and id>? and answered_by='user'",
+            (run["id"], run["capped"])).fetchone():
         runs.touch(db, run, cap=spent + step, capped=None)
         return None
     if run["capped"] is None:

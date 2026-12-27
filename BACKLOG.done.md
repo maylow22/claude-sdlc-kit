@@ -3,6 +3,21 @@
 Tickety, které opustily `BACKLOG.md`. Nejnovější nahoře. Nic z toho není práce,
 která by čekala na udělání.
 
+### BL-27 — Plán a kód zpátky do hlavního kontextu
+**Closed:** 2026-12-27 · done · claude/eloquent-rubin-wdzqbd
+**Oblast:** workflow · plugins/feature
+
+Forky z BL-25 měly ušetřit a dát spolehlivý stav. V měření zdražily každý ticket a stav jde získat i bez nich.
+Plán, kód a opravy proto píše znovu hlavní agent a hook pozná hranice kroků z událostí.
+
+**Hotovo když:** agent své kroky nehlásí, a přesto jsou zapsané; změna produktu po kontrole otevře další kolo kódu; bez schválení
+se kód nemění; zabitý běh jde dokončit; cena je změřená i s druhým kolem review.
+
+**Ověřeno:**
+- Sedm běhů se sonnetem na třech ticketech, jeden zabitý uprostřed kódu. Ceny a časy jsou v `docs/experiments/README.md`.
+- Rozpad na požadavky zůstal, končí platným `requirements.json`.
+- Nezkoušeno: schvalování přes dialogy (`claude -p` je nemá), Codex naživo, ticket přes jedno kontextové okno.
+
 ### BL-16 — Finální běh a podmínka uzavření
 **Closed:** 2026-12-27 · done · claude/eloquent-rubin-wdzqbd
 **Oblast:** workflow · plugins/feature
@@ -84,6 +99,8 @@ nezaloží stejný ticket znovu ani nepřepíše ruční úpravu a přípravný 
   Skill pro Codex chybí.
 
 ### BL-25 — Plán, kód a opravy jako fork
+> Forky odstranil BL-27, v měření zdražovaly.
+
 **Closed:** 2026-12-27 · done · claude/eloquent-rubin-wdzqbd
 **Oblast:** workflow · plugins/feature
 

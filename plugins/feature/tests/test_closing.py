@@ -44,34 +44,30 @@ class ClosingCase(test_state.Case):
         self.settings_file(prepare="", junit=test_baseline.UNIT)
         self.ok("start", "BL-7", "--title", "T", "--base", "main")
         self.scenarios({"AC-01": False, "AC-02": True, "AC-03": False})
-        self.fork("plan", "plan1")
         self.agent("feature:plan-reviewer", "p1")
         self.ok("approve", ".sdlc/BL-7", "--by", by, *skips)
 
     def implement(self):
-        self.assertEqual(self.launch_fork("step:code")[0], 0)
-        self.hook("SubagentStart", agent_type="fork", agent_id="code1")
         self.write("shop.py", test_baseline.FIXED)
         self.write("tests/test_new.py", test_baseline.NEW)
-        self.assertEqual(self.stop("fork", "code1", test_state.author()), (0, ""))
 
     def checks(self, tag="1", agents=(E2E, LINT, REVIEW, DOCS, SECURITY)):
         for agent in agents:
             self.agent(agent, agent + tag)
 
-    def fix(self, source, text="fixed\n", reason="x"):
-        """The author gets the finding back; returns what the hook said to it."""
-        code, out = self.tell("code1", f"step:code from {source}: {reason}")
+    def fix(self, source, text="fixed\n"):
+        """The author changes a file; returns what the hook said to it."""
+        code, out = self.edit("notes.py")
         if code == 0:
-            self.hook("SubagentStart", agent_type="fork", agent_id="code1")
-            self.write("notes.py", (self.repo / "notes.py").read_text(encoding="utf-8") + text
-                       if (self.repo / "notes.py").exists() else text)
-            self.assertEqual(self.stop("fork", "code1", test_state.author()), (0, ""))
+            self.assertEqual(self.rows("select step from attempt where return_to='code' "
+                                       "order by id desc limit 1"), [(source,)])
+            file = self.repo / "notes.py"
+            self.write("notes.py", (file.read_text(encoding="utf-8") if file.exists() else "") + text)
         return code, out
 
     def consult(self):
-        self.ok("step", "start", "consultation")
-        self.ok("step", "end", "consultation", "--summary", "ok")
+        self.hook("Stop")
+        self.assertEqual(self.steps()[-1][::2], ("consultation", "running"))
 
     def done(self):
         self.agree()
@@ -178,9 +174,8 @@ class Close(ClosingCase):
         self.agent(SECURITY, "s1", found(agent=SECURITY))
         self.ok("final")
         self.refused("critical or high", "close")
-        self.ok("step", "start", "consultation")
+        self.consult()
         self.ask("it does not hold, the input is ours")
-        self.ok("step", "end", "consultation", "--summary", "ok")
         self.ok("close")
 
     def test_the_archive_takes_the_ticket_only_when_it_is_proven(self):
@@ -243,23 +238,17 @@ class Export(unittest.TestCase):
         folder = self.repo / ".sdlc" / "BL-9"
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "requirements.json").write_text(json.dumps(doc), encoding="utf-8")
-        self.fork("plan", "plan1")
         self.agent("feature:plan-reviewer", "p1")
         self.ok("approve", ".sdlc/BL-9", "--by", "user")
-        self.launch_fork("step:code")
-        self.hook("SubagentStart", agent_type="fork", agent_id="code1")
         self.write("invoices.py", self.CODE.replace("Žižka", "Zizka"))
         self.write("tests/test_invoices.py", self.TESTS)
-        self.stop("fork", "code1", test_state.author())
         self.checks()
         self.assertEqual(self.tool("final")[0], 1)
         out = self.tool("close")[1]
         self.assertIn("2/3 requirements · 3/4 scenarios", out)
         self.assertIn("CANNOT BE CLOSED", out)
-        self.assertEqual(self.tell("code1", "step:code from final: AC-04")[0], 0)
-        self.hook("SubagentStart", agent_type="fork", agent_id="code1")
+        self.assertEqual(self.edit("invoices.py")[0], 0)
         self.write("invoices.py", self.CODE)
-        self.stop("fork", "code1", test_state.author())
         self.checks("2")
         self.ok("final")
         self.assertIn("3/3 requirements · 4/4 scenarios", self.ok("close"))
@@ -332,7 +321,7 @@ class Returns(ClosingCase):
         codes = [code for code, _ in self.rounds("review", REVIEW, 3, "b")]
         self.assertEqual(codes, [0, 0, 2])
 
-    def test_the_question_of_a_fork_is_not_that_decision(self):
+    def test_a_question_from_the_middle_of_the_code_is_not_that_decision(self):
         self.agree()
         self.implement()
         list(self.rounds("review", REVIEW, 1, "a"))

@@ -22,7 +22,6 @@ AGENTS = {
     "feature:security-reviewer": ("security", {"PASS": False, "CHANGES": True},
                                   ("critical", "high"), ("medium", "low", "info")),
 }
-FORK = "fork"  # writes the plan and the code; it judges nothing, so it has no verdict
 STEP_AGENT = {spec[0]: agent for agent, spec in AGENTS.items()}
 WORKFLOWS = {"feature:plan-review": "plan-review", "feature:code-review": "review",
              "feature:security-review": "security"}
@@ -33,11 +32,6 @@ WEIGHT = ("FAIL", "CHANGES", "HANDBACK", "WRITTEN", "PASS", "CLEAN", "SKIPPED", 
 
 
 def shape(agent):
-    if agent == FORK:
-        return ('{"status": "done", "summary": "<one sentence>", "files": ["<path you created or '
-                'changed>"], "notes": ["<text>"]}, or when you cannot go on without a decision '
-                '{"status": "question", "summary": "<how far you got>", "question": "<text>", '
-                '"options": ["<answer>"]}')
     _, verdicts, serious, other = AGENTS[agent]
     return ('{"status": "done", "verdict": "%s", "summary": "<one sentence>", "findings": '
             '[{"severity": "%s", "where": "<file:line>", "what": "<what is wrong>", '
@@ -72,10 +66,6 @@ def parse(agent, message, root):
         return data, None
     if data.get("status") != "done":
         return None, "status must be done or question"
-    if agent == FORK:
-        if data.get("verdict") or data.get("findings"):
-            return None, "a verdict and findings belong to the checks, not to the author"
-        return facts(data, root)
     _, verdicts, serious, other = AGENTS[agent]
     verdict = data.get("verdict")
     if not isinstance(verdict, str) or verdict not in verdicts:

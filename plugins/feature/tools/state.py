@@ -19,12 +19,13 @@ import report
 VERSION = 1
 STEPS = ("requirements", "plan", "plan-review", "approval", "code", "e2e", "lint", "review", "docs",
          "security", "final", "consultation")
-FORKS = ("plan", "code")  # written by a fork of the main agent, recorded by the hook
-OWN = ("consultation",)  # held by the main agent, which reports it itself
+# Done by the main agent in one context. It never reports them: where one ends shows in what happens.
+AUTHOR = ("requirements", "plan", "code", "consultation")
 CHECKS = ("e2e", "lint", "review", "docs", "security")
 OPTIONAL = CHECKS
 FINISHED = ("done", "skipped")
 ROUNDS = 2  # how many times one check may send the work back before a person decides
+validate = None  # set by sdlc.py, which knows the format: why a run cannot be worked from
 OPEN = "('running','waiting','interrupted')"
 
 # Columns nobody fills yet (tokens, the fingerprints of the diff) are here so that BL-20 does not
@@ -151,13 +152,6 @@ def session():
     return os.environ.get("CLAUDE_CODE_SESSION_ID") or None
 
 
-def by_hand(run, step):
-    """Who reports the step: the agent through the CLI, or the hook that sees its agent run?"""
-    # A session with forks switched off has nothing the hook could watch.
-    forks = os.environ.get("CLAUDE_CODE_FORK_SUBAGENT") != "0"
-    return step in OWN or not run["session"] or (step in FORKS and not forks)
-
-
 def alive(sid):
     """Does a process hold this session? A killed one leaves its file behind, not its socket."""
     if not sid:
@@ -240,12 +234,21 @@ def interrupt(db, run, step=None):
     return len(ids)
 
 
+def carry_on(db, run):
+    """What the author had open is still the same work after a restart; only a check starts anew."""
+    last = db.execute("select * from attempt where run=? and state!='skipped' order by id desc "
+                      "limit 1", (run["id"],)).fetchone()
+    if last["state"] == "interrupted" and last["step"] in AUTHOR:
+        db.execute("update attempt set state='running', finished=null where id=?", (last["id"],))
+
+
 def add_attempt(db, run, step, source, state="running", **fields):
     rounds = db.execute("select count(*) from attempt where run=? and step=? and state!='skipped'",
                         (run["id"], step)).fetchone()[0]
     fields = {"run": run["id"], "step": step, "source": source, "state": state,
               "round": rounds + 1, "revision": run["revision"], "started": now(), **fields}
-    fields["diff_before"] = content.tree(run["worktree"])
+    if "diff_before" not in fields:
+        fields["diff_before"] = content.tree(run["worktree"])
     if state != "running":
         fields.update(finished=now(), diff_after=fields["diff_before"])
     cursor = db.execute(f"insert into attempt({', '.join(fields)}) "
@@ -287,13 +290,13 @@ def outdated(db, run, current=None):
     return out
 
 
-def decided(db, run, attempt, question=0):
-    """Did the user answer a question of the main agent asked after this attempt (and question)?
-    One that a fork needed for its own work decides nothing about the run."""
+def decided(db, run, attempt):
+    """Did the user answer a question asked after this attempt? One that came up while
+    a step was being worked on is about that step and decides nothing about the run."""
     return db.execute("select 1 from decision left join attempt on attempt.id=attempt where "
                       "decision.run=? and kind='question' and answered_by='user' and seen>=? and "
-                      "decision.id>? and (attempt is null or step='consultation')",
-                      (run["id"], attempt, question)).fetchone() is not None
+                      "(attempt is null or step='consultation')",
+                      (run["id"], attempt)).fetchone() is not None
 
 
 def may_return(db, run, back):
@@ -319,15 +322,15 @@ def may_return(db, run, back):
                       f"fixed: {same}. {ask_them}")
 
 
-def findings(db, attempt):
-    """The serious findings of a check."""
+def findings(db, attempt, all_of_them=False):
+    """The findings of a check, the serious ones or all."""
     out = []
     for r in db.execute("select type, result from report where attempt=? and result is not null",
                         (attempt["id"],)):
         if r["type"] in report.AGENTS:
             serious = report.AGENTS[r["type"]][2]
             out += [f for f in json.loads(r["result"]).get("findings", [])
-                    if f["severity"] in serious]
+                    if all_of_them or f["severity"] in serious]
     return out
 
 
@@ -353,23 +356,91 @@ def withdraw(db, run):
                "and withdrawn is null", (now(), run["id"]))
 
 
-def begin(db, run, step, source, validate=None):
-    """Opens an attempt, or refuses with the reason. `validate` says why the requirements of the
-    ticket cannot be worked from (it lives in sdlc.py, which knows the format)."""
-    running = db.execute("select * from attempt where run=? and state='running'",
-                         (run["id"],)).fetchall()
-    problems = []
-    if validate and step == "plan":
-        first = latest(db, run, "requirements")
-        if first and first["state"] != "done":
-            problems = validate(run, False)
-            if not problems:
-                end(db, run, first["id"], None, None)
-                running = [r for r in running if r["id"] != first["id"]]
-    if validate and step == "code":
-        problems = validate(run, True)
+def doing(db, run):
+    """The step of the author that is open now."""
+    return db.execute("select * from attempt where run=? and state='running' and step in "
+                      f"({','.join('?' * len(AUTHOR))})", (run["id"], *AUTHOR)).fetchone()
+
+
+def hold(run, approved):
+    problems = validate(run, approved)
     if problems:
         raise Refused(f"{run['ticket']}: the requirements do not hold: {'; '.join(problems)}")
+
+
+def planned(db, run):
+    """The requirements are complete once they are valid; from then on the plan is being written."""
+    now_doing = doing(db, run)
+    if now_doing and now_doing["step"] == "requirements" and not validate(run, False):
+        end(db, run, now_doing["id"], None, None)
+        add_attempt(db, run, "plan", "hook")
+
+
+def changed(db, run, before_it=False):
+    """Opens another round of the code when somebody changes the product after it was handed over.
+    `before_it`: the change is about to happen, otherwise it is looked for in the content.
+    Returns the files when it found one there."""
+    busy = db.execute("select * from attempt where run=? and state='running'",
+                      (run["id"],)).fetchone()
+    if busy and busy["step"] != "consultation":
+        return
+    if not latest(db, run, "code"):
+        return
+    last = db.execute("select * from attempt where run=? and diff_before is not null "
+                      "order by id desc limit 1", (run["id"],)).fetchone()
+    known = last["diff_after"] or last["diff_before"]
+    current = None if before_it else content.tree(run["worktree"])
+    if not before_it and current in (known, None):
+        return
+    if busy:
+        end(db, run, busy["id"], None, busy["summary"])
+    back = db.execute("select * from attempt where run=? and state!='skipped' and step!='approval' "
+                      "order by id desc limit 1", (run["id"],)).fetchone()
+    if back["state"] == "done" and STEPS.index(back["step"]) > STEPS.index("code"):
+        may_return(db, run, back)
+        found = findings(db, back, True)
+        reason = f"{found[0]['where']} — {found[0]['what']}" if found else \
+            "the user's comment" if back["step"] == "consultation" else f"a change after {back['step']}"
+        db.execute("update attempt set return_to='code', return_reason=? where id=?",
+                   (reason, back["id"]))
+    withdraw(db, run)
+    touch(db, run, state="running")
+    add_attempt(db, run, "code", "hook", diff_before=known)
+    return current and (git("diff", "--name-only", known, current, cwd=run["worktree"]) or
+                        "").splitlines()
+
+
+def handed_over(db, run, step):
+    """The author is done with a step when the next one, somebody else's, starts."""
+    if step == "plan-review":
+        planned(db, run)
+        now_doing = doing(db, run)
+        if now_doing and now_doing["step"] == "requirements":
+            hold(run, False)
+        if now_doing and now_doing["step"] == "plan":
+            end(db, run, now_doing["id"], None, None)
+    elif STEPS.index(step) > STEPS.index("code"):
+        changed(db, run)
+        now_doing = doing(db, run)
+        if now_doing and now_doing["step"] == "code":
+            hold(run, True)
+            end(db, run, now_doing["id"], None, None)
+
+
+def consult(db, run):
+    """The turn ended and everything has run: what comes now is up to the user."""
+    last, held = latest(db, run, "final"), latest(db, run, "consultation")
+    if last and last["state"] == "done" and (not held or held["id"] < last["id"]) and not db.execute(
+            "select 1 from attempt where run=? and (state='running' or id>?)",
+            (run["id"], last["id"])).fetchone() and not set(outdated(db, run)) - {"consultation"}:
+        add_attempt(db, run, "consultation", "hook")
+
+
+def begin(db, run, step, source):
+    """Opens an attempt, or refuses with the reason."""
+    handed_over(db, run, step)
+    running = db.execute("select * from attempt where run=? and state='running'",
+                         (run["id"],)).fetchall()
     for other in running:
         if other["step"] == step:
             return other["id"], False
@@ -466,6 +537,7 @@ def resume(db, ticket):
         interrupt(db, other)
         touch(db, other, session=None, state="interrupted")
     interrupt(db, run)
+    carry_on(db, run)
     fulfil(db)
     touch(db, run, session=session(), worktree=worktree,
           state="waiting" if open_question(db, run) else "running")
@@ -480,9 +552,15 @@ def drop(db, ticket):
 
 def finish(db, check):
     run = mine(db)
+    if not run["session"]:
+        consult(db, run)  # no hook saw the turn end (Codex)
+    held = doing(db, run)
+    if held and held["step"] == "consultation":
+        end(db, run, held["id"], None, held["summary"])
     last = latest(db, run, "consultation")
     if not last or last["state"] != "done":
-        raise Refused(f"{run['ticket']}: the consultation has no saved result")
+        raise Refused(f"{run['ticket']}: the user has not seen the result yet. The consultation "
+                      "starts when your turn ends after the final run")
     busy = db.execute("select step from attempt where run=? and state='running'",
                       (run["id"],)).fetchone()
     if busy:
@@ -496,59 +574,33 @@ def finish(db, check):
     return run
 
 
-def step_start(db, step, source_step, reason, validate):
+def step_start(db, step):
+    """Only where no hook sees the agents (Codex): there a check is reported by the main agent."""
     run = mine(db)
-    if step not in OWN + FORKS and step not in report.STEP_AGENT:
-        raise Refused(f"step {step} is recorded by `start`, `approve` or `final`")
-    if not by_hand(run, step):
-        raise Refused(f"step {step} is recorded by the hook when its agent starts; launch the "
-                      + ("fork" if step in FORKS else "agent"))
-    if bool(source_step) != bool(reason):
-        raise Refused("a return needs both --from and --reason")
-    enter(db, run, step, "agent", source_step, reason, validate,
-          f"end it with `sdlc.py step end {step}`")
-    return run
+    if step not in report.STEP_AGENT:
+        raise Refused(f"step {step} is recorded by itself, there is nothing to report")
+    if run["session"]:
+        raise Refused(f"step {step} is recorded by the hook when its agent starts; launch the agent")
+    if not begin(db, run, step, "agent")[1]:
+        raise Refused(f"step {step} is already running; end it with `sdlc.py step end {step}`")
 
 
-def enter(db, run, step, source, source_step, reason, validate, running):
-    """A round of a step that one author does: the first one, or a return with what sent it back."""
-    back = None
-    if source_step:
-        back = latest(db, run, source_step)
-        if not back or back["state"] != "done" or STEPS.index(source_step) <= STEPS.index(step):
-            raise Refused(f"{source_step} has no saved result to return to {step} with")
-        may_return(db, run, back)
-    attempt, fresh = begin(db, run, step, source, validate)
-    if not fresh:
-        raise Refused(f"step {step} is already running; {running}")
-    if back:
-        db.execute("update attempt set return_to=?, return_reason=? where id=?",
-                   (step, reason, back["id"]))
-    return attempt
-
-
-def step_end(db, step, summary, message):
+def step_end(db, step, message):
     run = mine(db)
     attempt = latest(db, run, step)
+    if step not in report.STEP_AGENT or run["session"]:
+        raise Refused(f"step {step} is not yours to end, its result is saved by the tool")
     if not attempt or attempt["state"] != "running":
         raise Refused(f"step {step} is not running")
-    if step in OWN or (step in FORKS and by_hand(run, step)):
-        if not (summary or "").strip():
-            raise Refused("--summary is missing: one sentence on what the step produced")
-        end(db, run, attempt["id"], None, summary)
-    elif step not in report.STEP_AGENT or run["session"]:
-        raise Refused(f"step {step} is not yours to end, its result is saved by the tool")
-    else:  # no hooks around this run (Codex): the same check, only the agent hands it over
-        agent = report.STEP_AGENT[step]
-        result, why = report.parse(agent, message, run["worktree"])
-        if why:
-            raise Refused(f"the report of {step} was not saved: {why}. Expected: "
-                          f"{report.shape(agent)}")
-        db.execute("insert into report(attempt, type, state, result, started, finished) "
-                   "values(?,?,?,?,?,?)", (attempt["id"], agent, result["status"],
-                                          json.dumps(result, ensure_ascii=False),
-                                          attempt["started"], now()))
-        settle(db, run, attempt["id"])
+    agent = report.STEP_AGENT[step]
+    result, why = report.parse(agent, message, run["worktree"])
+    if why:
+        raise Refused(f"the report of {step} was not saved: {why}. Expected: {report.shape(agent)}")
+    db.execute("insert into report(attempt, type, state, result, started, finished) "
+               "values(?,?,?,?,?,?)", (attempt["id"], agent, result["status"],
+                                      json.dumps(result, ensure_ascii=False), attempt["started"],
+                                      now()))
+    settle(db, run, attempt["id"])
     touch(db, run)
 
 
@@ -582,6 +634,8 @@ def approved(db, run, who, revision, skips):
                "'approved',?,?,?,?)", (run["id"], attempt, who, revision, now(), now()))
     for step, reason in skips:
         skip(db, run, step, reason, who == "user")
+    if not latest(db, run, "code"):
+        add_attempt(db, run, "code", "tool")
 
 
 def seen(db, run):

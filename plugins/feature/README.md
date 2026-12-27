@@ -180,14 +180,14 @@ to the code:
 | 1 · Task | main context | one thread from the task to the code; the user confirms the agent's summary | — | always · **gate** |
 | 2 · Branch | main context | needs the base branch and the naming convention it just discovered | — | always |
 | 3 · Requirements | main context | every part of the task gets a requirement and a scenario before there is a plan to lose it in; a script checks the coverage | — | always, except a change with no effect on behavior |
-| 3 · Plan | fork of the main context | knows the whole analysis, and the state of the run sees it start and end | — | always |
+| 3 · Plan | main context | the plan is the thread, not a deliverable to hand off | — | always |
 | 3 · Plan review | `feature:plan-reviewer` | reviewing your own plan is not a review; a clean context has nothing to defend | **`feature:plan-review` workflow** — 3 lenses (step order · reuse · edge cases), a 4th for the coverage of requirements, every Blocking finding then refuted by an independent verifier | always |
 | 3 · Gate | main context | the user approves the requirements, the plan and which of the optional steps run, in one click | — | always · **gate** |
-| 4 · Code | fork of the main context | knows the analysis and the approved plan; a decision that is not its own comes back as a question to the user | — | always |
+| 4 · Code | main context | the code comes out of the plan the same agent wrote | — | always |
 | 5 · E2E | `feature:e2e-tester` | the author tests the path they built; a stranger tests the path the user walks — and the runner output stays out of the main window. Writes tests, never source | — | optional |
 | 6 · Lint | `feature:linter` | formatter/lint/typecheck output is the longest and least interesting thing in the run. Gets no task at all — you can lint without knowing the intent | — | always |
 | 7 · Review | `feature:reviewer` | does not know how the code came about, so nothing can talk it out of a finding; no `Edit` — it hands findings back | **`feature:code-review` workflow** — 3 lenses (bugs · simplify · scope vs. plan), every blocker and major refuted by an independent verifier | optional |
-| 8 · Fixes | triage in the main context, fixes by the fork that wrote the code | only the agent that knows the code fixes it; what is out of scope goes to the backlog, not into the conversation | — | always |
+| 8 · Fixes | main context | only the agent that knows the code fixes it; what is out of scope goes to the backlog, not into the conversation | — | always |
 | 9 · Docs | `feature:doc-writer` | writing docs is its own long job; may write, may not commit. Calls `/feature:wiki` so the wiki lands in its window | — | optional |
 | 10 · Security | `feature:security-reviewer` | **dead last, after the docs** — only then is the diff complete, and docs are a security surface too. Gets the branches only, never the task: nothing may convince it a hole is the design | **`feature:security-review` workflow** — 3 lenses (input & access · exposure · docs), every critical and high gets a path to exploitation built | optional · not self-approvable |
 | 10b · Final run | `sdlc.py final`, a tool | the whole suite over exactly what is in the worktree; whether a scenario is met is not an opinion | — | always |
@@ -255,32 +255,31 @@ and answers, the approvals and the last output of test commands.
 
 | Written by | What |
 |---|---|
-| the plugin's hook | the plan, the code, the fixes and the checking steps, from the agents that did them; their questions, and dialogs with the answers |
+| the plugin's hook | every step, from what happens; the questions of the agents, and dialogs with the answers |
 | `tools/sdlc.py test -- <command>` | the exit code and the output of a test |
 | `tools/sdlc.py baseline`, `final` | what the ticket's tests say about the original code and about the finished one |
 | `tools/sdlc.py observed` | what you saw in a manual scenario |
-| the main agent through `tools/sdlc.py` | the consultation, and an answer you gave outside a dialog |
+| the main agent through `tools/sdlc.py` | your approval of the plan, and an answer you gave outside a dialog |
 
 - **A step does not start until the one before it has a saved result.** The hook refuses the agent
   and says why, so a forgotten report stops the run visibly instead of leaving a gap.
-- **The plan, the code and the fixes are forks.** A fork starts with the whole conversation so far, so
-  it knows the analysis, and the hook sees when it starts and ends. It has to say which step it does
-  on the first line of its prompt (`step:code`), otherwise it is refused, and so is one out of order.
-  Fixes go back to the agent that wrote the code. The checks are never forks, they would inherit the
-  author's reasons. A fork uses the model of the main agent.
-- **The main agent cannot slip past it.** From the moment you type `/feature:start`, the hook lets no
-  step run and no project file change until the run is open. With a run open, the main agent may edit
-  only `.sdlc/` and the backlog; code is changed by the fork that writes it. An edit made through a shell
-  command, or by another kind of agent, is not caught.
+- **The main agent does not report its steps, they are told from events.** The requirements are done when they
+  are valid, the plan when its review starts, the code runs from the approval to the first check, the consultation from the
+  end of the turn after the final run. A change of the product after a check opens another round of the code, no matter
+  how it was made: the hook compares the content of the worktree. Only the approval has to be said, no event tells a
+  yes from an objection.
+- **One context writes it all.** Splitting the plan and the code into forks, or into an agent of their own, came out more expensive
+  and slower in every ticket we measured (`docs/experiments` in the repository of the plugin).
+- **The order is held.** From the moment you type `/feature:start`, the hook lets no
+  check run and no project file change until the run is open. Product files wait for the approval of the plan, and for a check that is running.
+  An edit made through a shell command is not stopped, but it is noticed right after.
 - **A question goes to you.** An agent that needs a decision ends with a question, and is not let go on
   until your answer is recorded.
-- **Forks have to be on.** They are by default; with `CLAUDE_CODE_FORK_SUBAGENT=0`, and in Codex, the
-  main agent writes the plan and the code itself and has to report it.
 - **A killed run can be picked up.** `sdlc.py status BL-7` shows where it stopped,
-  `/feature:start BL-7` offers to continue. What was running is marked interrupted and runs again.
+  `/feature:start BL-7` offers to continue. A check that was running is marked interrupted and runs again, the plan or the code goes on.
 - **One ticket, one session.** While a session that holds a run lives, another cannot take it over.
   Two processes resumed into the *same* session are not told apart.
-- Outside a run the hook saves nothing and leaves your own forks alone, it only holds the plugin's
+- Outside a run the hook saves nothing, it only holds the plugin's
   agents to the shape of their report.
 
 The tests of all this: `python3 -m unittest discover plugins/feature/tests` from the repository root.

@@ -133,4 +133,4 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P09.
 **Hotovo když:** druhý runner a druhý agent prokážou společný formát výsledků bez změny pravidel
 uzavření
 
-<!-- last-id: BL-26 -->
+<!-- last-id: BL-27 -->

@@ -56,7 +56,7 @@ Zobrazení v Claudemonu (třetí vydání, do té doby stejné údaje vypíše C
 1. **Rozpad na požadavky.** Hlavní agent načte Jira, BL nebo volný text. Každou část zadání a Done when propojí se stabilním ID požadavku. Navrhne pozitivní, hraniční a relevantní negativní scénáře ve formátu dáno / když / pak. Doplněné předpoklady označí k potvrzení. Nejasný výsledek vrátí jako otázku.
 2. **Kontrola a schválení.** Rozšířit stávající plan review o kontrolu pokrytí v obou směrech. Každá povinnost má scénář a každý scénář má oporu v zadání nebo schváleném upřesnění. Uživatel schválí rozsah, scénáře, způsob ověření a plán v dnešním kroku 3. Uloží se revize. Ve stejném kroku se rozhodne, zda testy píše autor kódu, nebo izolovaný tester.
 3. **Testy a výchozí běh.** U malého ticketu píše testy autor kódu. U většího je před krokem 4 napíše izolovaný tester, který dostane schválené scénáře a výchozí revizi, smí přidat testy a fixture a produktový kód měnit nesmí. Výchozí výsledek v obou případech pořizuje **nástroj, ne agent**: založí dočasný worktree z výchozího commitu, přenese do něj pouze testy, fixture a konfiguraci testů, spustí cílené testy, zaznamená výsledek a worktree uklidí. Běh nezávisí na stavu implementace, proto jde provést i po ní. Využije se nejnižší vhodná úroveň, která skutečně ověří uživatelský výsledek. E2E zůstává pro celý průchod aplikací.
-4. **Implementace.** Fork hlavního agenta (část 5) postupuje po funkčních celcích, průběžně spouští dotčené scénáře a po opravách kontroluje regrese. Zachovat stávající rozdělení kontextu, lint, E2E, nezávislé review, opravy a dokumentaci.
+4. **Implementace.** Hlavní agent postupuje po funkčních celcích, průběžně spouští dotčené scénáře a po opravách kontroluje regrese. Zachovat stávající rozdělení kontextu, lint, E2E, nezávislé review, opravy a dokumentaci.
 5. **Finální kontrola.** Security zůstává poslední kontrolou diffu. Teprve po ní a po opravách jejích nálezů se jednou spustí celá schválená sada včetně dříve zelených scénářů a dohodnuté regresní sady. Jakákoli další změna kódu, testů či dokumentace produktu zneplatní výsledek finálního běhu a sada se spustí znovu. Která automatická kontrola je změnou „dotčená“, se neodhaduje. Review a security se před sadou zopakují nad rozdílem od verze, kterou viděly naposledy. Celý okruh popisuje Vracení mezi kroky v části 4.
 6. **Konzultace a uzavření.** Krok 11 ukáže výsledky i při blokaci. Krok 12 znovu ověří shodu schválené revize, obsahu a důkazů před přesunem do BACKLOG.done.md. Samotný administrativní přesun ticketu evidovat odděleně. Zachovat výslovný souhlas s commitem a pushem i ruční otevření PR přes URL.
 
@@ -112,21 +112,17 @@ Kontrolní agent kód neopravuje. Vydá verdikt CHANGES s nálezem a ticket se v
   |---|---|
   | Start, pauza, odpověď, schválení a konec běhu ve factory | Factory, protože to sama provádí |
   | Schválení při ručním /feature:start v terminálu | Hlavní agent zavolá CLI po odpovědi člověka. Zápis nese revizi, kterou člověk viděl |
-  | Krok ve forku: plán, implementace, opravy | Hook Claude Code na začátku a konci forku. Název kroku dostane fork při spuštění, hook sám zná jen typ agenta |
+  | Plán, implementace a opravy v hlavním agentovi | Události: plán končí spuštěním svého review, kód začíná schválením a končí první kontrolou, změna produktu po kontrole je další kolo kódu |
   | Krok v čistém subagentovi, například review, lint nebo security | Stejný hook |
   | Testy | Nástroj, který je spustil |
   | Analýza v hlavním agentovi | Začíná spuštěním ticketu a končí uložením requirements.json přes CLI, které ho ověří |
 
-- **Kroky autora běží jako fork (P13).** Dnes hlavní agent drží analýzu, plán, kód i opravy v jednom kontextu, ten roste a hranice kroků nejsou vidět. Fork je agent, který začne s celou dosavadní konverzací a s její už načtenou cache.
-  - **Hlavní agent** načte zadání, udělá analýzu, mluví s člověkem a spouští kroky. Je to společný základ všech forků.
-  - **Plán** napíše fork do souboru, schvaluje se v hlavní konverzaci. **Kód** píše další fork, který zná analýzu i schválený plán. Do hlavního kontextu se vrátí jen závěrečná zpráva.
-  - **Opravy** dostane znovu agent, který psal kód. Když už není k dispozici, udělá je nový fork nad diffem a nálezy.
-  - **Plan review, E2E, lint, review, dokumentace a security zůstávají čistí agenti.** Fork by zdědil důvody autora a kontrola by přišla o nezávislost.
-  - **Dotaz** fork položit přímo nemá. Vrátí ho hlavnímu agentovi, ten se zeptá člověka a fork pokračuje s odpovědí.
-  - **Omezení.** Fork podle dokumentace dědí model i nástroje, levnější model na kód tak nepůjde. Cache forků vydrží ve výchozím nastavení 5 minut, po delší pauze se kontext načte znovu za plnou cenu.
-  - [Pokusy](../experiments/README.md) potvrdily teplý start, dotaz z forku, návrat k němu i po restartu a zápis stavu jen z hooků. Na malém skutečném ticketu forky neušetřily, vyšly stejně draho a stejně kvalitně. Hlavní kontext byl asi o třetinu menší. Důvodem je tedy spolehlivý stav, úspora u velkého ticketu změřená není.
-  - **Konec forku neznamená hotovo,** může skončit i dotazem. Rozhoduje výsledek, který vrátí.
-- **Každý agent vrací data, ne text.** Platí pro forky i čisté agenty. Výsledek je jeden JSON: stav done nebo question, shrnutí, změněné soubory a dotaz s možnostmi. Kontroly k tomu přidají verdikt a seznam nálezů se závažností, souborem a řádkem.
+- **Kroky autora píše hlavní agent a stav se odvozuje z událostí (P13).** Zkoušené byly i forky a samostatný agent autor. V [měření](../experiments/README.md) vyšly u každého ticketu dráž i pomaleji při stejné kvalitě, proto jsou pryč.
+  - **Rozpad na požadavky, plán, kód i opravy** vznikají v jednom kontextu. Agent je nehlásí, hranice kroků pozná hook z toho, co se stalo. Rozpad končí, když requirements.json projde ověřením.
+  - **Výslovně se zapisuje jen schválení.** Z událostí se nepozná, zda odpověď člověka plán schvaluje, nebo vrací.
+  - **Plan review, E2E, lint, review, dokumentace a security zůstávají čistí agenti.** Kontrola nesmí znát důvody autora.
+  - Rozdělení autora může mít smysl u ticketu, který přesáhne jedno kontextové okno. Změřené to není.
+- **Každý agent vrací data, ne text.** Platí pro čisté agenty. Výsledek je jeden JSON: stav done nebo question, shrnutí, změněné soubory a dotaz s možnostmi. Kontroly k tomu přidají verdikt a seznam nálezů se závažností, souborem a řádkem.
   - Tvar dostane agent na začátku od hooku, na konci ho hook ověří a uloží. Neplatný výsledek odmítne s důvodem, nejvýš třikrát, pak je krok neúspěšný. Kde agenta pouští workflow nebo claude -p, hlídá tvar jejich vlastní schéma.
   - **JSON zaručí tvar, ne pravdu.** Co jde ověřit, ověří program: zda soubory existují a diff odpovídá. Výsledek testů se nebere z agenta, ale z nástroje, který je spustil.
   - Člověk dál čte text. Shrnutí a nálezy z dat vykreslí Claudemon nebo hlavní agent.
@@ -166,7 +162,7 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 |---|---|---|---|---|
 | 1 | P01 | Schéma FR/AC, složka ticketu, rozpad na požadavky a rozšíření plan review | — | Každý nový ticket měnící chování má nejméně jeden FR a AC. Nepokrytá část Done when i přidaný předpoklad jsou vidět. Změna textu projde bez scénářů. |
 | 1 | P02 | SQLite, revize, výsledky a CLI v pluginu feature | P01 | Dva worktrees stejného projektu se nepletou a po restartu lze obnovit běh. Kontrolní agenti vracejí ověřený JSON, neplatný se neuloží. Krok bez uloženého výsledku nepustí další a po konci běhu je přerušený. Každý pokus kroku má uložený výstup a důvod návratu. Schéma počítá s tokeny a otiskem diffu, jejich sběr přijde až s P05. |
-| 1 | P13 | Plán, kód a opravy jako fork | P02 | Tyto kroky se zapíšou bez hlášení hlavního agenta. Fork bez názvu kroku nebo mimo pořadí se nespustí. Dotaz dojde k člověku a odpověď zpět témuž agentovi. Zabitý běh jde po obnovení dokončit. |
+| 1 | P13 | Plán, kód a opravy odvozené z událostí | P02 | Tyto kroky se zapíšou bez hlášení hlavního agenta. Změna produktu po kontrole otevře další kolo kódu, ať vznikla jakkoli. Bez schválení se kód nemění. Zabitý běh jde po obnovení dokončit. |
 | 1 | P12 | Založení projektu: audit se strukturovaným výsledkem a náprava | P02 | Na projektu bez testů a na projektu s rozbitými testy audit pozná obojí a doloží to. Položka ok bez důkazu skončí jako unknown. Druhé spuštění nezaloží stejný ticket znovu ani nepřepíše ruční úpravu. Přípravný příkaz z nastavení projde v čistém worktree. |
 | 1 | P03 | Výchozí běh v dočasném worktree a adaptér JUnit XML | P02, P12 | Pilotní chyba je RED, chybějící nová funkce MISSING, nedostupný runner BLOCKED a již funkční kontrola PASS. Výsledek je stejný před implementací i po ní. Na jednom skutečném projektu je změřeno, jak často skončí BLOCKED. |
 | 1 | P04 | Finální běh po security a podmínka uzavření v krocích 11 a 12 | P03 | Jediný neúspěšný, přeskočený nebo zastaralý scénář zabrání uzavření i s --yolo. Návrat spustí jen předepsaný okruh a po dvou kolech téhož kroku nebo při překročení cenového stropu se zastaví u člověka. |

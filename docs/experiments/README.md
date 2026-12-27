@@ -196,3 +196,23 @@ táž 0.11.0 s forky vypnutými (`CLAUDE_CODE_FORK_SUBAGENT=0`). Průměr z běh
 - První běh BL-1 se nepočítá u žádné verze: v N a X ho po opravě zastavilo zadání pokusu („review neopakuj“) proti pravidlu, že
   změněný kód musí review vidět. Druhé kolo review tedy v těchto cenách není.
 - Plán a kód hlásí v P i X agent sám. Plán přitom často zapsal až dodatečně, s nulovou délkou. Stav je proto lepší odvodit z událostí.
+
+## Po odstranění forků
+
+`feature` 0.11.0 bez forků, stav odvozený z událostí (M). Ostatní podmínky stejné, jen zmizel zákaz opakovat review po
+opravě, takže **ceny M obsahují i druhé kolo review, když k němu došlo**. V bězích A druhé kolo zakázané bylo. Dva běhy na ticket.
+
+| Ticket | A · 0.8.0 | M | M, čas | Druhé kolo v M |
+|---|---|---|---|---|
+| BL-3, malý | 0,95 USD, 190 s | 1,15 USD | 250 s | ne |
+| BL-1, střední | 1,09 USD, 220 s | 1,38 USD | 314 s | ano, v obou |
+| BL-90, větší | 2,48 USD, 624 s | 2,81 USD | 699 s | ano, v obou |
+
+- Proti původní verzi je M dražší asi o 21, 27 a 13 %. Forky (B) byly dražší o 29, 16 a 22 %, ovšem bez druhého kola, takže se obě řady
+  přímo srovnat nedají. U BL-3, kde druhé kolo nebylo, vychází M na 1,15 USD proti 1,24 USD verze 0.11.0 s forky.
+- Kroky všech sedmi běhů se zapsaly samy, včetně návratů z review a připomínky uživatele. Plán ale trvá v záznamu jen 0 až 4 s: agent ho
+  píše zároveň s požadavky, takže většina jeho času patří ke kroku `requirements`.
+- Sedmý běh byl zabitý uprostřed kódu a po obnovení se dokončil. Ukázal chybu (vynechaný krok zakryl rozdělaný kód a ten dostal
+  druhé kolo), opravenou a ověřenou testem.
+- Nezávislé zkoušky BL-1 a BL-90 prošly. BL-3 se liší v týchž dvou bodech, které ticket neurčuje.
+- V jednom běhu BL-90 skončilo poslední review závažným nálezem v README. Opravil ho krok dokumentace a review už znovu neběželo, agent to v souhrnu přiznal.
