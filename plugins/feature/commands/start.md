@@ -280,6 +280,12 @@ Never skip a step silently and never skip one that was not in the table at the g
   the task that would have been lost. `--fast` shortens none of this. If git ignores `.sdlc/`
   (`git check-ignore -q`), say so — the folder is meant to be versioned. When it already exists
   (a branch picked up again), start from what is there: `check` says whether it is still approved.
+- **What the project has to work with**: `sdlc.py project show`. Use the commands it lists for tests
+  and lint, and count with the gaps: with no working tests say in the plan how the change will be
+  verified. With no audit yet, say in one line that `/feature:setup` makes one and go on.
+- **A ticket that introduces tests** has no original behavior to compare with. It is met when the
+  tests pass and a deliberate mistake in the code under test makes them fail; that is a scenario of
+  its own. Take the mistake out again right after the run.
 - **A change with no effect on behavior** (a typo, a text, styling, a comment) has no
   `requirements.json`; propose the exemption the way the skill describes and put it in the
   composition table as a row of its own — `scenarios · none · reason`.

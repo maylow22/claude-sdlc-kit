@@ -3,6 +3,32 @@
 Tickety, které opustily `BACKLOG.md`. Nejnovější nahoře. Nic z toho není práce,
 která by čekala na udělání.
 
+### BL-24 — Založení projektu: audit a náprava
+**Closed:** 2026-12-27 · done · claude/eloquent-rubin-wdzqbd
+**Oblast:** workflow · plugins/feature
+
+Kit dnes předpokládá, že projekt má testy, pravidla a dokumentaci, a nikdo to neověří. Když chybí,
+E2E se potichu přeskočí a výchozí běh z BL-15 by končil jako BLOCKED, protože přípravný příkaz nemá
+kdo zjistit. Patří sem skill `/feature:setup` (pracovní název), agent pro audit a schéma výsledku:
+agent zjišťuje, skill se ptá, drobnosti udělá hned a větší práci založí jako tickety. Závisí na
+BL-14.
+Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P12.
+
+**Pozor:** schéma hlídá tvar, ne pravdivost; stav `ok` bez důkazu se ukládá jako `unknown`. Ticket,
+který testy teprve zavádí, potřebuje vlastní pravidlo dokončení
+**Hotovo když:** audit rozezná a doloží projekt bez testů i projekt s rozbitými testy, druhé spuštění
+nezaloží stejný ticket znovu ani nepřepíše ruční úpravu a přípravný příkaz projde v čistém worktree
+
+**Řešení:** `/feature:setup`, agent `feature:auditor` a `plugins/feature/tools/project.py`.
+
+- Živě se sonnetem na dvou cvičných projektech, bez testů a s rozbitými testy v Node se závislostí.
+  Audit oba rozeznal a doložil návratovými kódy, opakovaný audit nezaložil druhý ticket a ručně
+  upravený příkaz zůstal. `npm ci` prošel v čistém worktree.
+- Výsledek nehlídá workflow se schématem, ale nástroj: pozná i příkaz, který nikdy neběžel.
+- Zákaz spouštět deploy je jen pokyn agentovi. Přístupy a schvalování zná jen člověk, setup se ptá.
+- Nezkoušeno: velký projekt, projekt vyžadující službu nebo tajemství, dialog s možnostmi, macOS.
+  Skill pro Codex chybí.
+
 ### BL-25 — Plán, kód a opravy jako fork
 **Closed:** 2026-12-27 · done · claude/eloquent-rubin-wdzqbd
 **Oblast:** workflow · plugins/feature

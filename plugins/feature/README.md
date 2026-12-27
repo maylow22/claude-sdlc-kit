@@ -8,6 +8,7 @@ local database. The progress you see in the terminal and in the `work` view of [
 |---|---|
 | `/feature:start <issue key \| URL \| BL-<n> \| description> [--fast\|--full] [--yolo] [--base <branch>] [--codex]` | the whole run: task → branch → requirements → plan → implementation → E2E → lint → review → fixes → docs → consultation → commit & PR. Which of the checking steps actually run is decided at the plan gate; `--yolo` answers that gate and the others with the workflow's own proposal, so a ticket with a task and `Done when` set in advance runs unattended to the consultation; `--base` starts the feature from a long-lived branch other than `develop`; `--codex` adds the Codex CLI as a fourth code-review lens |
 | `/feature:codex <what /feature:start takes>` | hands the whole `/feature:start` run over to Codex — a new cmux tab with an interactive Codex next to this session; the diff can come back here for review |
+| `/feature:setup` | finds out what the project has to work with by running it, settles small gaps, files the big ones as tickets |
 | `/feature:plan-review [path to plan]` | adversarial review of the plan against the real code, before anything gets written |
 | `/feature:commit` | git commit, no emoji and no Co-Authored-By, in the language of the repo's history |
 | `/feature:wiki [--scope=full\|incremental]` | the project wiki in `docs/wiki/` following the LLM-wiki pattern — discovers the stack itself |
@@ -17,6 +18,34 @@ local database. The progress you see in the terminal and in the `work` view of [
 
 `/feature:start` calls `/feature:commit` and `/feature:wiki` itself (the wiki through the
 doc-writer); you run them standalone when the workflow is not running.
+
+## Setting a project up
+
+`/feature:start` leans on what the project has. Without tests, lint and written rules its checks pass
+and prove nothing, quietly. **`/feature:setup`** finds that out; run it once at the beginning and
+again whenever you like. It never starts on its own.
+
+- **An agent looks, a tool decides what is a fact.** `feature:auditor` goes through nine fixed areas:
+  prepare, tests, e2e, lint, CI, rules, docs, backlog and deploy. Commands run through
+  `sdlc.py project try`, in a clean temporary worktree of the last commit, and the exit code is saved
+  by the tool. An `ok` that no saved result or existing file proves is stored as `unknown`.
+- **You decide about each gap**: fixed now, filed as a ticket, or left alone with a reason. A gap with an
+  open ticket is not filed again by the next audit; once the ticket is closed and the gap is still
+  there, it comes back. A decision holds until the state of that area changes.
+- **`.sdlc/project.json`** is versioned and keeps the commands (`prepare`, `test`, `lint`, `e2e`) and what
+  was decided. A command gets in only after it ran in a clean worktree, and one you changed by hand is
+  never overwritten without asking. The audit itself stays on your machine, in the state database.
+
+```bash
+python3 plugins/feature/tools/sdlc.py project show                               # the audit and what is left
+python3 plugins/feature/tools/sdlc.py project try                                # prepare + test, clean worktree
+python3 plugins/feature/tools/sdlc.py project try --prepare "npm ci" "npm test"  # or commands of your own
+```
+
+The commands run with your rights and your environment, only in another folder. The agent is told to
+stay away from deploy and publish scripts; nothing enforces it. Whether a proven state is also a
+*good* one (three tests for the whole product) is in the finding for you to judge. Codex has no
+`setup` skill yet.
 
 ## The backlog
 

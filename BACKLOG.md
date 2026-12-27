@@ -5,21 +5,6 @@ Práce, která se zrovna nedělá. Priorita je pořadí sekcí; uzavřený ticke
 
 ## Vysoká priorita
 
-### BL-24 — Založení projektu: audit a náprava
-**Oblast:** workflow · plugins/feature
-
-Kit dnes předpokládá, že projekt má testy, pravidla a dokumentaci, a nikdo to neověří. Když chybí,
-E2E se potichu přeskočí a výchozí běh z BL-15 by končil jako BLOCKED, protože přípravný příkaz nemá
-kdo zjistit. Patří sem skill `/feature:setup` (pracovní název), agent pro audit a schéma výsledku:
-agent zjišťuje, skill se ptá, drobnosti udělá hned a větší práci založí jako tickety. Závisí na
-BL-14.
-Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P12.
-
-**Pozor:** schéma hlídá tvar, ne pravdivost; stav `ok` bez důkazu se ukládá jako `unknown`. Ticket,
-který testy teprve zavádí, potřebuje vlastní pravidlo dokončení
-**Hotovo když:** audit rozezná a doloží projekt bez testů i projekt s rozbitými testy, druhé spuštění
-nezaloží stejný ticket znovu ani nepřepíše ruční úpravu a přípravný příkaz projde v čistém worktree
-
 ### BL-15 — Výchozí běh testů nad původní verzí
 **Oblast:** testy · plugins/feature
 
@@ -93,14 +78,17 @@ dokončení ticketu, na kterém závisí. Závisí na BL-16.
 Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P07.
 
 **Pozor:** závislý ticket vychází z nesloučené větve předchůdce; nástroj si pamatuje výchozí
-commit, při změně nebo sloučení předchůdce ticket přeskládá a PR míří na větev předchůdce
+commit, při změně nebo sloučení předchůdce ticket přeskládá a PR míří na větev předchůdce.
+Předat jde jen ticket, který nedrží otevřená session, jinak by do jedné konverzace psaly dva
+procesy. Rozpracované změny v hlavní složce se musí dostat do worktree celé, nebo se předání odmítne
 **Hotovo když:** z pěti ticketů s jednou závislostí běží čtyři souběžně, každý ve vlastní session
 a worktree, pátý se spustí sám po dokončení svého předchůdce, kruhová závislost se odmítne,
 přidaný ticket čeká v Ready na spuštění, zahozený ticket ani vyprázdněná factory po sobě
 nenechají proces, worktree ani místní větev, za běhu jde ticket přidat i pozastavit, pozastavit jde
 i celá factory, stejný ticket nejde spustit dvakrát, po změně větve
-předchůdce se závislý ticket přeskládá a jeho kontroly se zopakují a factory po vypnutí i pádu
-naváže z uloženého stavu
+předchůdce se závislý ticket přeskládá a jeho kontroly se zopakují, ticket rozdělaný přes
+`/feature:start` jde předat factory, která ho dokončí od uloženého kroku a ve stejné konverzaci,
+a factory po vypnutí i pádu naváže z uloženého stavu
 
 ### BL-23 — Claudemon: factory, dotazy, log a detail ticketu
 **Oblast:** UX · plugins/claude-monitor

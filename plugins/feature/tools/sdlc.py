@@ -12,6 +12,8 @@
     sdlc.py ask "..." [--option "..."] | answer "..."
     sdlc.py test [--scenario AC-01] -- <command>
 
+    sdlc.py project try | audit | show | set | link | decide    (project.py)
+
 The state is kept by state.py. The format of the requirements is described in
 skills/requirements/SKILL.md. A model writes the file, this script
 decides whether it holds together: whether every word of the acceptance text ended up in some
@@ -29,7 +31,9 @@ import sys
 import time
 from pathlib import Path
 
+import project
 import state as runs
+from state import line, squash
 
 SCHEMA = 1
 KINDS = ("backlog", "issue", "text")
@@ -53,15 +57,6 @@ SCENARIO = {"id": (str, True), "given": (str, True), "when": (str, True), "then"
 CHECK = {"level": (str, True), "how": (str, True)}
 SCOPE = {"clause": (str, True), "reason": (str, True)}
 APPROVED = {"revision": (int, True), "by": (str, True), "date": (str, True), "digest": (str, True)}
-
-
-def squash(text):
-    return " ".join(text.split())
-
-
-def line(text):
-    """One printable line: the texts come from tickets, a terminal must not obey them."""
-    return "".join(c for c in squash(str(text)) if c.isprintable())
 
 
 def shape(value, fields, where, errors):
@@ -556,8 +551,11 @@ def main(argv=None):
     approving.add_argument("--skip", type=pair, action="append", default=[],
                            metavar="STEP=REASON", help="a step the approved composition dropped")
     run_commands(commands)
+    project.arguments(commands.add_parser("project", help="what the project has to work with"))
     args = parser.parse_args(argv)
     try:
+        if args.command == "project":
+            return project.main(args)
         return on_run(args) if args.command not in ("check", "approve") else on_files(args)
     except runs.Refused as refusal:
         return fail([str(refusal)])

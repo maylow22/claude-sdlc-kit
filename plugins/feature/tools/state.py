@@ -53,11 +53,26 @@ create table decision(id integer primary key, run integer not null references ru
 create table evidence(id integer primary key, run integer not null references run,
   attempt integer references attempt, command text not null, exit_code integer not null,
   seconds real not null, output text not null, scenarios text, diff text, finished text not null);
+create table trial(id integer primary key, root text not null, commit_id text not null,
+  kind text not null, prepare text not null, command text not null, exit_code integer not null,
+  seconds real not null, output text not null, finished text not null);
+create index trial_command on trial(root, command);
+create table audit(id integer primary key, root text not null, commit_id text not null,
+  result text not null, finished text not null);
 """.replace("{open}", OPEN)
 
 
 class Refused(Exception):
     """The state does not allow this; the message says what to do instead."""
+
+
+def squash(text):
+    return " ".join(text.split())
+
+
+def line(text):
+    """One printable line: the texts come from tickets, a terminal must not obey them."""
+    return "".join(c for c in squash(str(text)) if c.isprintable())
 
 
 def now():
