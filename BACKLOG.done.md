@@ -3,6 +3,31 @@
 Tickety, které opustily `BACKLOG.md`. Nejnovější nahoře. Nic z toho není práce,
 která by čekala na udělání.
 
+### BL-25 — Plán, kód a opravy jako fork
+**Closed:** 2026-12-27 · done · claude/eloquent-rubin-wdzqbd
+**Oblast:** workflow · plugins/feature
+
+Hlavní agent drží analýzu, plán, kód i opravy v jednom kontextu. Hranice těchto kroků zná jen z toho,
+co sám nahlásí, a hlášení může zapomenout. Plán, kód a opravy proto poběží jako fork: začne s dosavadní
+konverzací i její cache a začátek i konec zapíše stejný hook jako u kontrolních agentů. Hlavní agent
+udělá analýzu, mluví s člověkem a kroky spouští. Opravy dostane agent, který psal kód.
+Pokusy jsou v `docs/experiments/README.md`, podrobnosti v `docs/plans/claude-sdlc-kit-plan.md` pod P13.
+
+**Pozor:** kontroly forkem být nesmí, zdědily by důvody autora. Na malém ticketu forky neušetřily,
+důvodem je spolehlivý stav
+**Hotovo když:** plán, kód a opravy běží ve forku a zapíšou se bez hlášení hlavního agenta, fork bez názvu
+kroku nebo mimo pořadí se nespustí, dotaz z forku dojde k člověku a odpověď zpět témuž agentovi
+a zabitý běh jde po obnovení dokončit
+
+**Řešení:** `plugins/feature/hooks/sdlc_hook.py` a `tools/state.py`, první řádek zadání nese krok.
+
+- Živě se sonnetem na cvičném repu: celý ticket po konzultaci (bez commitu), dotaz z forku a odpověď
+  témuž agentovi, oprava plánu i kódu přes `SendMessage` a běh zabitý při psaní kódu, který nová
+  session dokončila novým forkem. Všechny výsledky forků prošly napoprvé.
+- Odmítnutí forku bez kroku nebo mimo pořadí ověřují testy a dřívější pokus, v živém běhu nenastalo.
+- Nezkoušeno: dialog s možnostmi (`claude -p` ho nemá), macOS, Codex a běh s vypnutými forky.
+- `--yolo` se u ticketu, který sahá na oprávnění, zastavil u schválení, jak má.
+
 ### BL-26 — Claudemon: tickety jen ke čtení
 **Closed:** 2026-12-26 · done · claude/eloquent-rubin-wdzqbd
 **Oblast:** UX · plugins/claude-monitor

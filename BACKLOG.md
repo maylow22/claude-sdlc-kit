@@ -5,25 +5,6 @@ Práce, která se zrovna nedělá. Priorita je pořadí sekcí; uzavřený ticke
 
 ## Vysoká priorita
 
-### BL-25 — Plán, kód a opravy jako fork
-**Oblast:** workflow · plugins/feature
-**Branch:** claude/eloquent-rubin-wdzqbd
-**Stav:** napsané a pokryté testy s napodobenými událostmi hooku. Zbývá živý běh se skutečnými forky:
-celý ticket, dotaz a odpověď témuž agentovi, oprava přes `SendMessage` a zabitý běh. Události
-hooku u forku a u zprávy jsou ověřené, viz `docs/experiments/README.md`.
-
-Hlavní agent drží analýzu, plán, kód i opravy v jednom kontextu. Hranice těchto kroků zná jen z toho,
-co sám nahlásí, a hlášení může zapomenout. Plán, kód a opravy proto poběží jako fork: začne s dosavadní
-konverzací i její cache a začátek i konec zapíše stejný hook jako u kontrolních agentů. Hlavní agent
-udělá analýzu, mluví s člověkem a kroky spouští. Opravy dostane agent, který psal kód.
-Pokusy jsou v `docs/experiments/README.md`, podrobnosti v `docs/plans/claude-sdlc-kit-plan.md` pod P13.
-
-**Pozor:** kontroly forkem být nesmí, zdědily by důvody autora. Na malém ticketu forky neušetřily,
-důvodem je spolehlivý stav
-**Hotovo když:** plán, kód a opravy běží ve forku a zapíšou se bez hlášení hlavního agenta, fork bez názvu
-kroku nebo mimo pořadí se nespustí, dotaz z forku dojde k člověku a odpověď zpět témuž agentovi
-a zabitý běh jde po obnovení dokončit
-
 ### BL-24 — Založení projektu: audit a náprava
 **Oblast:** workflow · plugins/feature
 
