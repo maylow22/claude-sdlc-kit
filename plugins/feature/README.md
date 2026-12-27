@@ -217,6 +217,10 @@ and answers, the approvals and the last output of test commands.
   on the first line of its prompt (`step:code`), otherwise it is refused, and so is one out of order.
   Fixes go back to the agent that wrote the code. The checks are never forks, they would inherit the
   author's reasons. A fork uses the model of the main agent.
+- **The main agent cannot slip past it.** From the moment you type `/feature:start`, the hook lets no
+  step run and no project file change until the run is open. With a run open, the main agent may edit
+  only `.sdlc/` and the backlog; code is changed by the fork that writes it. An edit made through a shell
+  command, or by another kind of agent, is not caught.
 - **A question goes to you.** An agent that needs a decision ends with a question, and is not let go on
   until your answer is recorded.
 - **Forks have to be on.** They are by default; with `CLAUDE_CODE_FORK_SUBAGENT=0`, and in Codex, the

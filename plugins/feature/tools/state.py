@@ -53,6 +53,7 @@ create table decision(id integer primary key, run integer not null references ru
 create table evidence(id integer primary key, run integer not null references run,
   attempt integer references attempt, command text not null, exit_code integer not null,
   seconds real not null, output text not null, scenarios text, diff text, finished text not null);
+create table intent(session text primary key, args text not null, created text not null);
 create table trial(id integer primary key, root text not null, commit_id text not null,
   kind text not null, prepare text not null, command text not null, exit_code integer not null,
   seconds real not null, output text not null, finished text not null);
@@ -312,6 +313,19 @@ def settle(db, attempt):
                 " · ".join(r["summary"] for r in results) or None, now(), attempt))
 
 
+def intend(db, sid, args):
+    """The user asked for a ticket. Until its run is open, there is nothing to hold steps against."""
+    db.execute("insert or replace into intent values(?,?,?)", (sid, args, now()))
+
+
+def intended(db, sid):
+    return sid and db.execute("select * from intent where session=?", (sid,)).fetchone()
+
+
+def fulfil(db):
+    return db.execute("delete from intent where session=?", (session(),)).rowcount
+
+
 def start(db, ticket, title, base, flags):
     root, worktree = place()
     db.execute("insert or ignore into project(root, name) values(?,?)", (root, Path(root).name))
@@ -332,6 +346,7 @@ def start(db, ticket, title, base, flags):
         (project, ticket, title, session(), worktree, git("branch", "--show-current"), base,
          base_commit, flags, now(), now()))
     run = db.execute("select * from run where id=?", (cursor.lastrowid,)).fetchone()
+    fulfil(db)
     add_attempt(db, run, "requirements", "agent")
     return run, other
 
@@ -360,6 +375,7 @@ def resume(db, ticket):
         interrupt(db, other)
         touch(db, other, session=None, state="interrupted")
     interrupt(db, run)
+    fulfil(db)
     touch(db, run, session=session(), worktree=worktree,
           state="waiting" if open_question(db, run) else "running")
 

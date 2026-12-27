@@ -16,6 +16,10 @@ import sdlc  # noqa: E402
 import state  # noqa: E402
 
 ATTEMPTS = 3
+TOOL = Path(__file__).resolve().parent.parent / "tools" / "sdlc.py"
+EDITS = ("Edit", "Write", "NotebookEdit")
+# Tickets are the main agent's own work: it marks the branch, files a finding, closes the ticket.
+BACKLOGS = ("BACKLOG.md", "BACKLOG.done.md", "TODO.md", "ISSUES.md", "serviceDesk.md")
 # A hook cannot see which step a fork is for, so the first line of its prompt has to say it.
 TAG = re.compile(r"step:(\w+)(?: +from +([\w-]+) *: *(\S.*))?")
 FORMAT = ("The first line of its prompt or message must be `step:<plan|code>`, and when a check "
@@ -96,8 +100,71 @@ def inside_fork(event):
                             "after you return")
 
 
+def in_worktree(run, given):
+    """The path of an edited file inside the worktree of the run, None for a file elsewhere."""
+    named = given.get("file_path") or given.get("notebook_path")
+    root = Path(run["worktree"]).resolve()
+    file = named and (root / named).resolve()
+    return file.relative_to(root) if file and root in file.parents else None
+
+
+def before_edit(db, run, given):
+    """The code of a run is written by its fork. Anything else would be a step nobody recorded."""
+    file = in_worktree(run, given)
+    if file is None or state.by_hand(run, "code") or file.parts[0] == ".sdlc":
+        return
+    if str(file) in BACKLOGS or str(file) == tracker(run):
+        return
+    raise state.Refused(f"{file} belongs to {run['ticket']} and its files are changed only by the "
+                        f"fork that writes the code. {FORMAT}")
+
+
+def tracker(run):
+    """The file the ticket came from, when the project keeps its backlog under another name."""
+    try:
+        doc = json.loads((Path(run["worktree"]) / ".sdlc" / run["ticket"] / "requirements.json")
+                         .read_text(encoding="utf-8"))
+        return doc["source"].get("file")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def before_run(wish, event):
+    """The user asked for a ticket and no run is open yet, so its steps would leave no trace."""
+    given = event.get("tool_input") or {}
+    if event["tool_name"] in EDITS:
+        try:
+            _, worktree = state.place(event.get("cwd"))
+        except state.Refused:
+            return
+        file = in_worktree({"worktree": worktree}, given)
+        if file is None or file.parts[0] == ".sdlc" or str(file) in BACKLOGS:
+            return
+    elif given.get("subagent_type") not in (report.FORK, *report.AGENTS) and \
+            given.get("name") not in report.WORKFLOWS:
+        return
+    raise state.Refused(
+        f"/feature:start {state.line(wish['args'])} was asked for and its run is not open. Open it "
+        f"first: `python3 \"{TOOL}\" start <ticket> …`, or `resume <ticket>` for an unfinished one. "
+        "Only when the user has given the task up: `drop` without a ticket")
+
+
+def asked_for(event):
+    """The arguments of /feature:start when this event is somebody launching it, else None."""
+    if event["hook_event_name"] == "UserPromptSubmit":
+        typed = re.match(r"\s*/feature:start(?:\s+(.*))?$", event.get("prompt") or "", re.S)
+        return typed and (typed.group(1) or "")
+    given = event.get("tool_input") or {}
+    if event.get("tool_name") == "Skill" and given.get("skill") == "feature:start":
+        return str(given.get("args") or "")
+    return None
+
+
 def before_tool(db, run, event):
     given = event.get("tool_input") or {}
+    if event["tool_name"] in EDITS:
+        before_edit(db, run, given)
+        return
     if event["tool_name"] == "SendMessage":
         before_message(db, run, given)
         return
@@ -233,9 +300,8 @@ def session_start(db, run, event):
         return
     state.interrupt(db, run)
     state.touch(db, run, state="waiting" if state.open_question(db, run) else "running")
-    tool = Path(__file__).resolve().parent.parent / "tools" / "sdlc.py"
     print(f"This session has an unfinished /feature:start run of {run['ticket']}, next step: "
-          f"{state.next_step(db, run)}. Before continuing it, read `python3 \"{tool}\" status`.")
+          f"{state.next_step(db, run)}. Before continuing it, read `python3 \"{TOOL}\" status`.")
 
 
 def session_end(db, run, event):
@@ -249,6 +315,13 @@ def handle(event):
     ours = event.get("agent_type") in (report.FORK, *report.AGENTS)
     if name in ("SubagentStart", "SubagentStop") and not ours:
         return 0
+    wish = asked_for(event)
+    if wish is not None and not event.get("agent_id"):
+        with state.opened() as db:
+            state.intend(db, event["session_id"], wish)
+        return 0
+    if name == "UserPromptSubmit" or event.get("tool_name") == "Skill":
+        return 0
     refusal, nested = None, name.endswith(("ToolUse", "Failure")) and event.get("agent_id")
     with state.opened(create=False) as db:
         run = db and state.by_session(db, event.get("session_id"))
@@ -259,6 +332,9 @@ def handle(event):
                 inside_fork(event)
         elif name == "SubagentStop":
             refusal = agent_stop(db, run, event)
+        elif db and name == "PreToolUse" and event["tool_name"] != "SendMessage" and \
+                state.intended(db, event.get("session_id")):
+            before_run(state.intended(db, event["session_id"]), event)
         elif run:
             {"PreToolUse": before_tool, "PostToolUse": after_tool,
              "PostToolUseFailure": tool_failed, "SubagentStart": agent_start,

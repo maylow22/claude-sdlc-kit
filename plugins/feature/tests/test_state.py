@@ -236,6 +236,71 @@ class Run(Case):
         self.refused("update the plugin", "status")
 
 
+class Guard(Case):
+    """What the main agent may not do on its own while a ticket is open or about to be."""
+
+    def edit(self, path, tool="Edit", key="file_path", **extra):
+        return self.hook("PreToolUse", tool_name=tool, tool_input={key: str(path)}, **extra)
+
+    def ask_for(self, args="BL-7 --fast"):
+        self.assertEqual(self.hook("UserPromptSubmit", prompt=f"/feature:start {args}"), (0, ""))
+
+    def test_code_is_changed_only_by_an_agent_of_the_run(self):
+        self.to_code()
+        for call in (("a.py",), (self.repo / "b" / "a.py", "Write"),
+                     ("a.ipynb", "NotebookEdit", "notebook_path"), (".sdlc/../a.py",)):
+            code, out = self.edit(*call)
+            self.assertEqual(code, 2, call)
+            self.assertIn("step:<plan|code>", out)
+        for path in (".sdlc/BL-7/plan.md", "BACKLOG.md", "BACKLOG.done.md", self.home / "x.txt"):
+            self.assertEqual(self.edit(path)[0], 0, path)
+        self.assertEqual(self.edit("a.py", agent_id="f1", agent_type="fork")[0], 0)
+        self.assertEqual(self.edit("a.py", session="other")[0], 0)
+
+    def test_without_forks_the_main_agent_writes_the_code(self):
+        self.to_code()
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_FORK_SUBAGENT": "0"}):
+            self.assertEqual(self.edit("a.py")[0], 0)
+
+    def test_nothing_of_the_workflow_starts_before_the_run_is_open(self):
+        self.ask_for()
+        for code, out in (self.edit("a.py"), self.launch("feature:reviewer"),
+                          self.launch_fork("step:plan"),
+                          self.hook("PreToolUse", tool_name="Workflow",
+                                    tool_input={"name": "feature:plan-review"})):
+            self.assertEqual(code, 2)
+            self.assertIn("BL-7 --fast", out)
+        self.assertEqual(self.launch("Explore")[0], 0)
+        self.assertEqual(self.edit("BACKLOG.md")[0], 0)
+        self.ok("start", "BL-7", "--title", "t", "--base", "main")
+        self.assertIn("step:<plan|code>", self.edit("a.py")[1])
+
+    def test_the_skill_started_by_the_model_counts_the_same(self):
+        self.hook("PreToolUse", tool_name="Skill",
+                  tool_input={"skill": "feature:start", "args": "BL-7"})
+        self.assertEqual(self.edit("a.py")[0], 2)
+
+    def test_other_prompts_and_commands_leave_no_trace(self):
+        for prompt in ("read /feature:start for me", "/feature:startle x", "/feature:commit"):
+            self.hook("UserPromptSubmit", prompt=prompt)
+        self.hook("PreToolUse", tool_name="Skill", tool_input={"skill": "feature:wiki"})
+        self.assertFalse(Path(os.environ["SDLC_DB"]).exists())
+        self.assertEqual(self.edit("a.py")[0], 0)
+
+    def test_a_task_given_up_frees_the_session(self):
+        self.refused("no ticket is waiting", "drop")
+        self.ask_for()
+        self.ok("drop")
+        self.assertEqual(self.edit("a.py")[0], 0)
+
+    def test_the_next_ticket_does_not_write_into_the_run_of_the_last_one(self):
+        self.to_plan_review()
+        self.ask_for("BL-8")
+        self.assertIn("BL-8", self.launch("feature:plan-reviewer")[1])
+        self.ok("resume", "BL-7")
+        self.assertEqual(self.launch("feature:plan-reviewer")[0], 0)
+
+
 class Sessions(Case):
     def living(self, *sessions):
         return mock.patch("state.alive", lambda sid: sid in sessions)

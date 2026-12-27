@@ -128,6 +128,11 @@ stands for it) and the plugin's hook. **Never touch the database yourself.**
 
 - **Every step an agent does records itself.** The hook opens the step when you launch its fork,
   agent or workflow, checks the JSON it returns and saves it. You do not report them and cannot.
+- **The hook holds you to it.** From the moment `/feature:start` is asked for, no step runs and no file
+  of the project changes until the run is open; `sdlc.py start` comes right after the branch. With the
+  run open, your own `Edit` and `Write` are refused everywhere but in `.sdlc/` and the backlog: code is changed by
+  its fork. Do not go around it through the shell. When the user gives the task up before the run is open,
+  `sdlc.py drop` without a ticket.
 - **The plan and the code are forks**, `Agent` with `subagent_type: "fork"`. The **first line of the
   prompt names the step**, the rest says what to do; without that line the fork is refused:
 

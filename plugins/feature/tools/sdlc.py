@@ -478,7 +478,11 @@ def on_run(args):
         if args.command == "resume":
             runs.resume(db, args.ticket)
             return status(db, args.ticket)
-        if args.command == "drop":
+        if args.command == "drop" and not args.ticket:
+            if not runs.fulfil(db):
+                return fail(["no ticket is waiting to be opened here; name the run to drop"])
+            print("the task was given up before its run was opened")
+        elif args.command == "drop":
             runs.drop(db, args.ticket)
             print(f"{args.ticket} dropped; the branch and the files stay as they are")
         elif args.command == "finish":
@@ -510,7 +514,8 @@ def run_commands(commands):
     commands.add_parser("status", help="what is done and what comes next").add_argument(
         "ticket", nargs="?")
     commands.add_parser("resume", help="continue an unfinished run here").add_argument("ticket")
-    commands.add_parser("drop", help="end a run without finishing it").add_argument("ticket")
+    commands.add_parser("drop", help="end a run without finishing it, or give up a task "
+                        "that has none yet").add_argument("ticket", nargs="?")
     commands.add_parser("finish", help="close the run after the commit")
     asking = commands.add_parser("ask", help="record a question asked outside a dialog")
     asking.add_argument("text")
