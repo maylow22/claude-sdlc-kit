@@ -156,18 +156,45 @@ def born(pid):
 
 
 def works(job):
-    return bool(job["pid"]) and born(job["pid"]) == job["born"]
+    return bool(job["pid"] and job["born"]) and born(job["pid"]) == job["born"]
 
 
-def kill(job):
-    """The whole group: the commands the agent had running go with it."""
-    for sign, seconds in ((signal.SIGTERM, 5), (signal.SIGKILL, 5)):
-        if not works(job):
-            break
+def mark(root, job):
+    return f"{home(root)}/{job['id']}"
+
+
+def left(root, job):
+    """Everything a ticket has started that still runs. Claude Code gives its commands groups of
+    their own, so they are told by a variable they inherit, never by a number that may be reused."""
+    sign, out = f"SDLC_FACTORY_JOB={mark(root, job)}", []
+    if os.path.isdir("/proc/self"):
+        for entry in os.listdir("/proc"):
+            with contextlib.suppress(OSError):
+                if entry.isdigit() and sign.encode() in Path("/proc", entry, "environ").read_bytes().split(b"\0"):
+                    out.append(int(entry))
+        return out
+    listed = subprocess.run(["ps", "-E", "-ww", "-x", "-o", "pid=,command="], capture_output=True, text=True,
+                            errors="replace").stdout
+    return [int(row.split()[0]) for row in listed.splitlines() if f" {sign} " in row + " "]
+
+
+def kill(root, job):
+    """The agent first, it ends its commands by itself, then whatever has stayed."""
+    if works(job):
         with contextlib.suppress(OSError):
-            os.killpg(job["pid"], sign)
-        until = time.monotonic() + seconds
+            os.killpg(job["pid"], signal.SIGTERM)
+        until = time.monotonic() + 5
         while time.monotonic() < until and works(job):
+            reap()
+            time.sleep(0.1)
+    for sign in (signal.SIGTERM, signal.SIGKILL, signal.SIGKILL):
+        reap()
+        rest = left(root, job)
+        for pid in rest:
+            with contextlib.suppress(OSError):
+                os.kill(pid, sign)
+        until = time.monotonic() + 2
+        while rest and time.monotonic() < until and left(root, job):
             reap()
             time.sleep(0.1)
 
@@ -179,10 +206,10 @@ def reap():
     CHILDREN[:] = [c for c in CHILDREN if c.poll() is None]
 
 
-def environment():
+def environment(**more):
     # Switched on from inside a session, it must not look like a part of that session.
-    return {k: v for k, v in os.environ.items() if k != "CLAUDECODE" and
-            not re.fullmatch(r"CLAUDE_CODE_(SESSION_ID|CHILD_SESSION|MESSAGING_\w+)", k)}
+    return {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "SDLC_FACTORY_JOB") and
+            not re.fullmatch(r"CLAUDE_CODE_(SESSION_ID|CHILD_SESSION|MESSAGING_\w+)", k)} | more
 
 
 @contextlib.contextmanager
@@ -333,7 +360,7 @@ def rebase(root, worktree, old, new):
         must("reset", "-q", "HEAD~1", cwd=worktree)
         raise Refused(f"what it builds on has changed and does not fit in {line(files)}; rebase it "
                       f"by hand in {worktree} onto {new[:8]}, then start it again") from None
-    must("reset", "-q", "HEAD~1", cwd=worktree)
+    tidy(worktree)  # not a plain reset: git drops the commit when the new base has all of it already
 
 
 # --- a ticket and its worktree ------------------------------------------------------------------
@@ -387,33 +414,52 @@ def base_for(db, fab, job):
     return (fab["base"], commit, None), None
 
 
-def make_worktree(fab, job, base):
+def make_worktree(fab, job, base, intend):
     root, (branch_from, commit, onto) = fab["root"], base
     title = title_of(root, commit, job["ticket"]) if KEY.fullmatch(job["ticket"]) else None
     name = job["branch"] or "feature/" + "-".join(filter(None, (job["ticket"], slug(title or ""))))
     target = folder_for(root, job["ticket"])
+    again = job["worktree"] == str(target)  # the factory died while it was making it
+    made = {"worktree": str(target), "branch": name, "base": branch_from, "onto": onto}
+    if again and git("branch", "--show-current", cwd=target) == name:
+        return {**made, "base_commit": git("merge-base", commit, name, cwd=root) or commit}
     if target.exists():
         raise Refused(f"{target} is in the way, look at what is in it and remove it")
     must("worktree", "prune", cwd=root)
-    if commit_of(root, "refs/heads/" + name):
+    there = commit_of(root, "refs/remotes/origin/" + name) if job["branch"] else None
+    if there and not commit_of(root, "refs/heads/" + name):
+        intend(target, name)
+        must("worktree", "add", "-q", "--no-track", "-b", name, str(target), "origin/" + name, cwd=root)
+        commit = git("merge-base", commit, name, cwd=root) or commit
+    elif commit_of(root, "refs/heads/" + name):
         if name != job["branch"]:
             raise Refused(f"the branch {name} is there already; `start {job['ticket']} --branch {name}` "
                           "goes on with it")
+        intend(target, name)
         must("worktree", "add", "-q", str(target), name, cwd=root)
         commit = git("merge-base", commit, name, cwd=root) or commit
     else:
+        intend(target, name)
         must("worktree", "add", "-q", "--no-track", "-b", name, str(target), commit, cwd=root)
-    return {"worktree": str(target), "branch": name, "base": branch_from, "base_commit": commit,
-            "onto": onto}
+    return {**made, "base_commit": commit}
 
 
-def take_over(fab, job, run):
+def take_over(fab, job, run, intend):
     """A ticket begun by hand. From the main folder its branch moves into a worktree with
     everything that is not committed; when that cannot be done whole, nothing changes."""
     root, old = fab["root"], run["worktree"]
     known = {"branch": run["branch"], "base": run["base_branch"], "base_commit": run["base_commit"]}
     if not os.path.isdir(old):
         raise Refused(f"its worktree {old} is gone")
+    target, branch = folder_for(root, job["ticket"]), run["branch"]
+    if job["worktree"] == str(target) and git("branch", "--show-current", cwd=root) != branch:
+        # The factory died in the middle: the branch has left the main folder with all the work.
+        if not target.exists():
+            must("worktree", "add", "-q", str(target), branch, cwd=root)
+        tidy(target)
+        return {**known, "worktree": str(target)}
+    if job["worktree"] == str(target):
+        tidy(root)
     if git("branch", "--show-current", cwd=old) != run["branch"]:
         raise Refused(f"{old} is not on its branch {run['branch']} any more")
     if os.path.realpath(old) != os.path.realpath(root):
@@ -423,11 +469,11 @@ def take_over(fab, job, run):
             raise Refused(f"a merge or a rebase is not finished in {root}, finish it first")
     if re.search(r"^(U.|.U|AA|DD) ", git("status", "--porcelain", cwd=root) or "", re.M):
         raise Refused(f"there are conflicts in {root}")
-    target, branch = folder_for(root, job["ticket"]), run["branch"]
     if target.exists():
         raise Refused(f"{target} is in the way")
     index = Path(must("rev-parse", "--path-format=absolute", "--git-path", "index", cwd=root))
     kept = index.read_bytes()
+    intend(target, branch)
     try:
         pack(root)
         try:
@@ -440,7 +486,7 @@ def take_over(fab, job, run):
         tidy(root)
         index.write_bytes(kept)
         raise Refused(f"it stays in {root}: {why}") from None
-    must("reset", "-q", "HEAD~1", cwd=target)
+    tidy(target)
     return {**known, "worktree": str(target)}
 
 
@@ -451,7 +497,7 @@ def remains(job):
         dirty = git("status", "--porcelain", cwd=job["worktree"])
         out.append((f"worktree{', with uncommitted work' if dirty else ''}", job["worktree"]))
         out.append(("local branch", job["branch"]))
-    if job["session"]:
+    if job["session"] and job["worktree"]:  # else it is still the person's own
         out += [("session", str(p)) for p in
                 (runs.config_dir() / "projects").glob(f"*/{job['session']}*")]
     return out
@@ -477,8 +523,22 @@ def clean(job, fab):
 
 # --- one round of the factory -------------------------------------------------------------------
 
-def collect(db, fab, job):
-    """The process is gone; what did it leave? A result means it had its say."""
+def adopt(fab, job):
+    """The process of a turn whose number was never saved, because the factory died just then."""
+    with contextlib.suppress(OSError, ValueError):
+        pid = int((home(fab["root"]) / f"{job['id']}.pid").read_text())
+        if pid in left(fab["root"], job):
+            with opened() as db:
+                put(db, job, pid=pid, born=born(pid))
+            return True
+    # It may be only starting.
+    return runs.datetime.datetime.now(runs.datetime.timezone.utc) - \
+        runs.datetime.datetime.fromisoformat(job["updated"]) < runs.datetime.timedelta(seconds=5)
+
+
+def collect(fab, job):
+    """The process is gone; what did it leave? A result means it had its say. What it started may
+    run on, the person may want to try it out; it ends with the ticket or when that is stopped."""
     out = home(fab["root"]) / f"{job['id']}.json"
     try:
         result = json.loads(out.read_text(encoding="utf-8"))
@@ -489,12 +549,13 @@ def collect(db, fab, job):
             with contextlib.suppress(OSError):
                 error = line(out.with_suffix(".err").read_text(errors="replace")[-300:])
             error = error or "its process keeps ending without a result"
-        put(db, job, turn="stopped", pid=None, crashes=crashes, error=error)
-        return
-    if result.get("is_error"):
-        put(db, job, turn="stopped", pid=None, error=line(said or result.get("subtype"))[:300])
+        kill(fab["root"], job)  # nobody waits for its commands any more
+        fields = {"turn": "stopped", "pid": None, "crashes": crashes, "error": error}
     else:
-        put(db, job, turn="ended", pid=None, crashes=0, said=said)
+        fields = {"turn": "stopped", "error": line(said or result.get("subtype"))[:300]} \
+            if result.get("is_error") else {"turn": "ended", "crashes": 0, "said": said}
+    with opened() as db:
+        put(db, job, **fields)
 
 
 def learn(db, fab):
@@ -545,7 +606,7 @@ def why_not(db, fab, job, working):
         return "person", job["said"] or ""
     if len(working) >= fab["parallel"]:
         return "waits", "for a free place"
-    if not job["worktree"] and not run_of(db, fab, job):
+    if not job["base"] and not run_of(db, fab, job):
         try:
             base, why = base_for(db, fab, job)
         except Refused as refusal:
@@ -563,9 +624,7 @@ def first(job):
 
 
 def message(db, fab, job, fresh):
-    letters = mailed(db, job)
-    db.executemany("update mail set sent=? where id=?", [(now(), m["id"]) for m in letters])
-    text = "\n\n".join(m["text"] for m in letters)
+    text = "\n\n".join(m["text"] for m in mailed(db, job))
     if fresh:
         return first(job) + (f"\n\n{text}" if text else "")
     if text:
@@ -585,10 +644,24 @@ def launch(fab, job):
     root = fab["root"]
     with opened() as db:
         run = run_of(db, fab, job)
-        base = None if job["worktree"] or run else base_for(db, fab, job)[0]
+        base = None if job["base"] or run else base_for(db, fab, job)[0]
+    if run and runs.alive(run["session"]):
+        return  # handed over a moment ago, and its terminal is still open
+
+    def intend(target, branch):
+        """Said before git is touched, so that a killed factory finds what it had begun."""
+        with opened() as db:
+            put(db, job, worktree=str(target), branch=branch)
+
     place = {}
-    if not job["worktree"]:
-        place = take_over(fab, job, run) if run else make_worktree(fab, job, base)
+    if not job["base"]:
+        try:
+            place = take_over(fab, job, run, intend) if run else make_worktree(fab, job, base, intend)
+        except Refused:
+            if not job["worktree"]:
+                with opened() as db:
+                    put(db, job, worktree=None, branch=job["branch"])
+            raise
     fresh = not run and not job["session"]
     session = run and run["session"] or job["session"] or str(uuid.uuid4())
     if not fresh and not list((runs.config_dir() / "projects").glob(f"*/{session}.jsonl")):
@@ -598,6 +671,7 @@ def launch(fab, job):
         if run and place and place["worktree"] != run["worktree"]:
             runs.touch(db, run, worktree=place["worktree"])
         job = db.execute("select * from job where id=?", (job["id"],)).fetchone()
+        letters = mailed(db, job)
         text = message(db, fab, job, fresh)
     saved = Path(job["worktree"], ".sdlc", "project.json")
     if fab["commands"] and not saved.exists():
@@ -610,14 +684,22 @@ def launch(fab, job):
                *(["--resume", session] if known else ["--session-id", session]),
                "--append-system-prompt", RULES, *json.loads(fab["args"])]
     out = home(root) / f"{job['id']}.json"
-    out.unlink(missing_ok=True)
+    number = out.with_suffix(".pid")
+    for old in (out, number):
+        old.unlink(missing_ok=True)
     out.with_suffix(".in").write_text(text, encoding="utf-8")
     with opened() as db:
+        # Paused or discarded meanwhile?
+        if db.execute("select state from job where id=?", (job["id"],)).fetchone()[0] not in (INSIDE, "done"):
+            return
         put(db, job, turn="running", pid=None)
+        db.executemany("update mail set sent=? where id=?", [(now(), m["id"]) for m in letters])
     with open(out.with_suffix(".in"), "rb") as given, open(out, "wb") as said, \
             open(out.with_suffix(".err"), "wb") as wrong:
-        child = subprocess.Popen(command, cwd=job["worktree"], stdin=given, stdout=said,
-                                 stderr=wrong, env=environment(), start_new_session=True)
+        # The shell writes its number down and becomes `claude`: known even if the factory dies now.
+        child = subprocess.Popen(["/bin/sh", "-c", 'echo $$ > "$0"; exec "$@"', str(number), *command],
+                                 cwd=job["worktree"], stdin=given, stdout=said, stderr=wrong,
+                                 env=environment(SDLC_FACTORY_JOB=mark(root, job)), start_new_session=True)
     CHILDREN.append(child)
     with opened() as db:
         put(db, job, pid=child.pid, born=born(child.pid))
@@ -648,15 +730,22 @@ def tick(fab, on):
     with opened() as db:
         everyone = jobs(db, fab, "worktree is not null or pid is not null")
     for job in everyone:
+        if job["turn"] == "running" and not job["pid"] and adopt(fab, job):
+            with opened() as db:
+                job = db.execute("select * from job where id=?", (job["id"],)).fetchone()
+            if not job["pid"] and job["state"] != "dropped":
+                continue
         working = works(job)
-        if working and (not on or job["state"] not in (INSIDE, "done")):
-            kill(job)
+        if not working and job["turn"] == "running" and not runs.alive(job["session"]):
+            collect(fab, job)
+        if (job["pid"] or job["state"] == "dropped") and (
+                not on or job["state"] not in (INSIDE, "done") or job["state"] == "done" and not working):
+            kill(fab["root"], job)
             with opened() as db:
-                put(db, job, turn="stopped", pid=None)
-        elif not working and job["turn"] == "running" and not runs.alive(job["session"]):
-            with opened() as db:
-                collect(db, fab, job)
+                put(db, job, pid=None, **({"turn": "stopped"} if working else {}))
         if job["state"] == "dropped":
+            with opened() as db:  # it may have opened its run after it was discarded
+                abandon(db, job["worktree"] and job["session"] and runs.by_session(db, job["session"]))
             clean(job, fab)
             with opened() as db:
                 put(db, job, worktree=None, pid=None)
@@ -685,17 +774,18 @@ def tick(fab, on):
     sweep(fab)
     for job, to in moves:
         attempt(fab, job, lambda: move(fab, job, to))
+    tried = set()  # each once in a round, one that did not start must not hold the round up
     while True:
         with opened() as db:
             inside = jobs(db, factory(db, root), f"state='{INSIDE}' or state='done' and turn='running' or "
                           "state='done' and exists(select 1 from mail where job=job.id and sent is null)")
             working = [j for j in inside if j["turn"] == "running"]
-            free = next((j for j in inside if j not in working and
+            free = next((j for j in inside if j not in working and j["id"] not in tried and
                          not why_not(db, fab, j, working)), None)
         if not free:
             return
-        if not attempt(fab, free, lambda: launch(fab, free)):
-            continue
+        tried.add(free["id"])
+        attempt(fab, free, lambda: launch(fab, free))
 
 
 def sweep(fab):
@@ -761,7 +851,7 @@ def attempt(fab, job, what):
     try:
         what()
         return True
-    except (Refused, OSError) as why:
+    except (Refused, OSError, ValueError) as why:
         with opened() as db:
             put(db, job, error=line(why), turn="stopped", pid=None)
         return False
@@ -779,8 +869,10 @@ def serve(root):
         with opened() as db:
             for job in jobs(db, factory(db, root), "worktree is not null and state='inside'"):
                 if not works(job) and not runs.alive(job["session"]):
-                    with contextlib.suppress(Refused):
-                        tidy(job["worktree"])
+                    # Only a handover that was not finished can have left something in the main folder.
+                    for place in (job["worktree"], *([root] if not job["base"] else [])):
+                        with contextlib.suppress(Refused):
+                            tidy(place)
         while True:
             with opened() as db:
                 fab = factory(db, root)
@@ -808,6 +900,11 @@ def switch_on(root, parallel, base, args):
     if not shutil.which("claude"):
         raise Refused("there is no `claude` command in PATH")
     asked, base = base, base or default_base(root)
+    with opened() as db:
+        leaving = db.execute("select 1 from factory join project on project.id=project where root=? and "
+                             "state='off'", (root,)).fetchone()
+    if leaving:
+        wait(lambda: not is_on(root), "it is still ending its tickets, try again in a while", 60)
     with opened() as db:
         db.execute("insert or ignore into project(root, name) values(?,?)", (root, Path(root).name))
         key = db.execute("select id from project where root=?", (root,)).fetchone()[0]
@@ -907,6 +1004,13 @@ def start(db, fab, tickets):
     return out
 
 
+def abandon(db, run):
+    if run and run["state"] not in ("done", "dropped"):
+        runs.interrupt(db, run)
+        runs.withdraw(db, run)
+        runs.touch(db, run, state="dropped", finished=now())
+
+
 def discard(db, fab, picked):
     for job in picked:
         if runs.alive(job["session"]) and not works(job):
@@ -918,11 +1022,7 @@ def discard(db, fab, picked):
                 put(db, r, state="ready")
                 print(f"{r['ticket']} waited for it and is in Ready again")
         # A run begun by hand that the factory has not taken over yet stays with its person.
-        run = run_of(db, fab, job) if job["worktree"] else None
-        if run and run["state"] not in ("done", "dropped"):
-            runs.interrupt(db, run)
-            runs.withdraw(db, run)
-            runs.touch(db, run, state="dropped", finished=now())
+        abandon(db, run_of(db, fab, job) if job["worktree"] else None)
         put(db, job, state="dropped", error=None, worktree=job["worktree"] or "")
 
 
@@ -1053,7 +1153,8 @@ def act(args, root):
         fab = factory(db, root)
         if args.command in ("off", "pause", "resume") and not getattr(args, "tickets", None):
             to = {"off": "off", "pause": "paused", "resume": "on"}[args.command]
-            db.execute("update factory set state=? where project=?", (to, fab["project"]))
+            if args.command != "resume" or fab["state"] != "off":  # then it is switched on below
+                db.execute("update factory set state=? where project=?", (to, fab["project"]))
         elif args.command == "pause":
             for ticket in args.tickets:
                 job = find(db, fab, ticket)
@@ -1107,7 +1208,7 @@ def act(args, root):
             discard(db, fab, picked)
     if args.command == "off":
         wait(lambda: not is_on(root), "it is still ending its tickets", 60)
-    elif args.command == "resume" and not is_on(root):
+    elif args.command == "resume" and (fab["state"] == "off" or not is_on(root)):
         switch_on(root, None, fab["base"], None)
     elif args.command in ("discard", "empty"):
         settle(root, lambda: gone(root, picked), "not everything is gone yet, see `status`")

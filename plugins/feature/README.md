@@ -324,6 +324,8 @@ folder, on a branch of its own.
 - **`status` says which finished tickets will not merge together**, and in which files, before anybody tries.
 - A worktree the factory made goes away by itself when the ticket is merged and nothing is uncommitted in it.
 - A ticket whose process dies three times in a row, or that hits a usage limit, waits for you: `start` it again.
+- A server a ticket started for you to try out may run on while the ticket waits for you. It ends when the ticket is
+  paused, discarded or done, or the factory is switched off.
 - A backlog ticket has to be committed on the base branch, a worktree would not see it otherwise.
 
 Its log and the last output of every ticket are in `~/.claude/sdlc/factory/`.

@@ -26,7 +26,8 @@ ve stejné konverzaci. Příkazy projektu najde první ticket, ostatní na ně p
   jsou v `docs/experiments/README.md`.
 - Živý běh ukázal, že souběžné tickety se vždy střetnou v `BACKLOG.md` a `BACKLOG.done.md`. Proto factory slučuje backlog po ticketech
   a `refresh` dožene hotové větve po sloučení jiné.
-- Jen v testech s náhradním `claude`: přeskládání závislého ticketu po změně předchůdce, pozastavení a vyprázdnění.
+- Nezávislá revize našla 12 chyb, hlavně v pádech uprostřed operace a v předání. Všechny jsou opravené, většina má vlastní test.
+- Jen v testech s náhradním `claude`: přeskládání závislého ticketu po změně předchůdce, pokračování po pozastavení a vyprázdnění.
 - Nezkoušeno: macOS, push a PR na GitHub, dosažený limit předplatného, tickety s `--codex`.
 
 ### BL-28 — Příkazy projektu se najdou samy při prvním ticketu

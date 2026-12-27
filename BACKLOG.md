@@ -112,4 +112,15 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P09.
 **Hotovo když:** druhý runner a druhý agent prokážou společný formát výsledků bez změny pravidel
 uzavření
 
-<!-- last-id: BL-28 -->
+### BL-29 — Claudemon: přetažení ticketu z Ready do factory
+**Oblast:** UX · plugins/claude-monitor
+
+Ticket z Ready se dnes spouští příkazem, na stránce to bude tlačítko z BL-23. Přetažení kartičky do rámu factory je
+rychlejší a je z něj hned vidět, co se stane. Závisí na BL-23.
+
+**Pozor:** přetažení je jen zkratka za tlačítko Start, to musí zůstat kvůli mobilu a klávesnici; ticket s nespuštěnou
+závislostí spustí i ji, stránka to má ukázat už při tažení
+**Hotovo když:** přetažení ticketu z Ready do rámu factory ho spustí stejně jako Start, puštění mimo rám nic neudělá a
+totéž jde i bez přetahování
+
+<!-- last-id: BL-29 -->

@@ -13,6 +13,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_state  # noqa: E402
@@ -480,6 +481,141 @@ class Handover(FactoryCase):
         in_the_way.unlink()
 
 
+class Died(BaseException):
+    """The factory killed at one exact place."""
+
+
+class Accidents(FactoryCase):
+    begin = Handover.begin
+
+    def die(self, name, after=None):
+        """One round that ends in the middle of the function, or right after it did its work."""
+        real = getattr(factory, name)
+
+        def dying(*args, **more):
+            if after is None or after(*args):
+                if after:
+                    real(*args, **more)
+                raise Died
+            return real(*args, **more)
+        with mock.patch.object(factory, name, dying), self.assertRaises(Died):
+            self.tick()
+
+    def test_a_worktree_it_had_begun_is_found_again(self):
+        self.do("start", "BL-1", "BL-2")
+        self.die("make_worktree", lambda *_: True)
+        self.assertIn("worktree", self.do("discard", "BL-1", code=1))
+        self.turn("BL-1", "BL-2")
+        self.assertEqual(self.job("BL-1")["base_commit"], state.git("rev-parse", "main"))
+
+    def test_a_handover_cut_off_is_finished(self):
+        for name, after in (("pack", lambda *_: True), ("must", lambda *a: a[:2] == ("worktree", "add"))):
+            with self.subTest(name):
+                self.begin()
+                self.do("start", "BL-9")
+                self.die(name, after)
+                self.turn("BL-9")
+                place = self.job("BL-9")["worktree"]
+                self.assertEqual(state.git("log", "-1", "--format=%s", "feature/BL-9"), "one")
+                self.assertEqual(Path(place, "tracked.txt").read_text(), "2")
+                self.assertEqual(state.git("branch", "--show-current"), "main")
+                self.do("discard", "BL-9", "--yes")
+
+    def test_a_process_without_a_number_is_not_started_twice(self):
+        self.do("start", "BL-1")
+        self.turn("BL-1")
+        self.do("say", "BL-1", "slowly")
+        before = self.job("BL-1")["pid"]
+        self.die("born", lambda pid: pid != before)
+        self.assertIsNone(self.job("BL-1")["pid"])
+        self.until(lambda: factory.works(self.job("BL-1")))
+        with factory.opened() as db:
+            fab = factory.factory(db, self.root)
+        self.assertEqual(factory.left(self.root, self.job("BL-1")), [self.job("BL-1")["pid"]])
+        self.assertEqual(fab["state"], "on")
+
+    def test_an_answer_is_not_lost(self):
+        self.do("start", "BL-1")
+        self.turn("BL-1")
+        self.do("say", "BL-1", "the blue one")
+        self.die("message", lambda *_: True)
+        self.until(lambda: "blue" in self.job("BL-1")["said"])
+
+    def test_a_process_gone_before_it_was_looked_at_is_no_live_one(self):
+        self.assertFalse(factory.works({"pid": 2 ** 22 + 1, "born": None}))
+
+    def test_what_an_agent_left_running_ends_with_the_ticket(self):
+        server = "import signal,time; signal.signal(15, signal.SIG_IGN); time.sleep(60)"
+        self.do("start", "BL-1")
+        self.turn("BL-1")
+        for own_group in (True, False):
+            child = subprocess.Popen([sys.executable, "-c", server], start_new_session=own_group, env={
+                **os.environ, "SDLC_FACTORY_JOB": factory.mark(self.root, self.job("BL-1"))})
+            self.addCleanup(child.wait)
+            time.sleep(0.3)
+        self.assertEqual(len(factory.left(self.root, self.job("BL-1"))), 2)
+        self.do("discard", "BL-1", "--yes")
+        self.assertEqual(factory.left(self.root, self.job("BL-1")), [])
+
+    def test_a_run_opened_after_the_discard_does_not_stay(self):
+        self.do("start", "BL-1")
+        self.turn("BL-1")
+        with factory.opened() as db:
+            fab, job = factory.factory(db, self.root), db.execute("select * from job").fetchone()
+            with mock.patch.object(factory, "run_of", lambda *_: None):
+                factory.discard(db, fab, [job])
+        self.tick()
+        self.do("start", "BL-1")
+        self.turn("BL-1")
+
+    def test_a_conversation_not_taken_over_yet_stays_with_its_person(self):
+        self.begin()
+        with factory.opened() as db:
+            db.execute("update factory set parallel=0")
+        self.do("start", "BL-9")
+        self.tick()
+        self.assertEqual(self.job("BL-9")["session"], "mine")
+        self.do("discard", "BL-9", "--yes")
+        self.assertTrue(Path(os.environ["CLAUDE_CONFIG_DIR"], "projects/p/mine.jsonl").exists())
+
+    def test_handed_over_in_the_middle_of_a_round_with_its_terminal_open(self):
+        self.begin()
+        Path(os.environ["CLAUDE_CONFIG_DIR"], "sessions", "person.json").write_text(
+            json.dumps({"sessionId": "mine", "pid": os.getpid()}))
+        real = factory.sweep
+
+        def late(fab):
+            self.do("start", "BL-9")
+            real(fab)
+        # The round must not spin over a ticket it cannot start either.
+        with mock.patch.object(factory, "sweep", late):
+            self.tick()
+        self.assertEqual(state.git("branch", "--show-current"), "feature/BL-9")
+        self.assertIsNone(self.job("BL-9")["turn"])
+
+    def test_work_the_new_base_already_has_takes_no_commit_with_it(self):
+        self.do("start", "BL-1")
+        self.do("start", "BL-2", "--after", "BL-1")
+        self.turn("BL-1")
+        self.finish("BL-1")
+        self.turn("BL-2")
+        one, two = self.job("BL-1")["worktree"], self.job("BL-2")["worktree"]
+        Bases.commit(self, two, "own.txt", "own")
+        Bases.commit(self, one, "BL-2.txt", "work")
+        self.tick()
+        self.assertEqual(state.git("log", "--format=%s", "-2", cwd=two), "own.txt\nBL-2.txt")
+
+    def test_a_branch_only_the_server_has(self):
+        self.git("checkout", "-qb", "feature/x")
+        Bases.commit(self, self.root, "x.txt", "x")
+        self.git("update-ref", "refs/remotes/origin/feature/x", "HEAD")
+        self.git("checkout", "-q", "main")
+        self.git("branch", "-qD", "feature/x")
+        self.do("start", "BL-1", "--branch", "feature/x")
+        self.turn("BL-1")
+        self.assertTrue(Path(self.job("BL-1")["worktree"], "x.txt").exists())
+
+
 class Program(FactoryCase):
     def test_on_killed_on_again_and_off(self):
         self.addCleanup(self.do, "off")
@@ -493,7 +629,7 @@ class Program(FactoryCase):
         self.do("start", "BL-1")
         self.wait(lambda: self.job("BL-1")["turn"] == "ended")
         self.do("say", "BL-1", "slowly")
-        self.wait(lambda: self.job("BL-1")["pid"])
+        self.wait(lambda: factory.works(self.job("BL-1")))
         ticket = self.job("BL-1")["pid"]
         found = subprocess.run(["pgrep", "-f", "factory.py serve"], capture_output=True, text=True)
         ours = [int(p) for p in found.stdout.split()
