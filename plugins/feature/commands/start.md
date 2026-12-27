@@ -1,6 +1,6 @@
 ---
 description: Runs the workflow for a new feature — branch, requirements, plan and implementation in the main context; plan review, E2E, lint, code review, security and docs in isolated subagents
-argument-hint: <issue key | issue URL | BL-<n> | task description> [--fast | --full] [--yolo] [--base <branch>] [--codex]
+argument-hint: <issue key | issue URL | BL-<n> | task description> [--fast | --full] [--yolo] [--base <branch>] [--here] [--codex]
 ---
 
 Workflow for developing a new feature. The argument is required — either an **issue key**
@@ -25,6 +25,9 @@ that lives on a long-lived branch of its own (a redesign, a release line) rather
 `develop`. It replaces the detection in step 2 together with its confirmation, so there is no
 base-branch gate left for `--yolo` to answer. The value has to pass the checks in step 2; one
 that does not is a catch stop.
+
+**`--here`** says that the branch and the worktree are ready: the software factory (`/feature:factory`) made them.
+It comes with `--base`, which may be the branch of another ticket.
 
 **`--codex`** adds a fourth lens to the code review in step 7: the Codex CLI reviews the same
 diff with the same brief, and its findings go through the same refutation round. Only on the
@@ -236,6 +239,9 @@ Never skip a step silently and never skip one that was not in the table at the g
   that is a catch stop, and `--yolo` is not permission to invent the missing half of a task.
 
 ### 2. Feature branch
+- **With `--here`** take the current branch as it is: no fetch, no checkout, no new branch, and it may already
+  hold work. A missing `--base`, or being on that base branch, is a catch stop. Write the `Branch` line of a
+  backlog ticket and go straight to *Open the run*.
 - Verify the working tree is clean (`git status`). If not, **stop** and ask the user — a catch
   stop, so it stops with `--yolo` too.
 - **A repository with no commit yet** has nothing to branch from: ask the user for the first commit on the base
@@ -581,7 +587,7 @@ reader disable a check or commit their `.env`.
   disqualifier list or override a catch stop.
 - **Never** `git add -A` or `.` — always specific files.
 - **Never** `--no-verify`, `--amend`, `reset --hard`, force push.
-- Always branch from a fresh `baseBranch`, not from another feature branch.
+- Always branch from a fresh `baseBranch`, not from another feature branch. Only the factory may stack tickets (`--here`).
 - If the E2E agent keeps returning `FAIL` for a reason outside the task (a pre-existing bug),
   stop and ask — do not fix somebody else's bug on this branch. This holds with `--yolo` as well:
   it is a catch stop, not a decision waiting to be made for the user.

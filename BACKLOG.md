@@ -44,30 +44,6 @@ Položky plánu jsou založené jako BL-12 až BL-23.
 artefakt zvlášť a každý si repo četl od začátku. Nový návrh se k tomu nesmí vrátit
 **Hotovo když:** tři zbývající otázky mají zapsané rozhodnutí
 
-### BL-17 — Software factory: program, který spouští tickety ve worktree
-**Oblast:** workflow · plugins/feature
-
-Víc ticketů naráz dnes řídí člověk ručně mezi terminály. Factory je program bez LLM: rozdá
-je do samostatných sessions, sleduje je a dá se vypnout a zapnout. Co na nic nečeká, spustí souběžně, ostatní až po
-dokončení ticketu, na kterém závisí. Závisí na BL-16.
-Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P07.
-
-**Pozor:** závislý ticket vychází z nesloučené větve předchůdce; nástroj si pamatuje výchozí
-commit, při změně nebo sloučení předchůdce ticket přeskládá a PR míří na větev předchůdce.
-Předat jde jen ticket, který nedrží otevřená session, jinak by do jedné konverzace psaly dva
-procesy. Rozpracované změny v hlavní složce se musí dostat do worktree celé, nebo se předání odmítne.
-Příkazy projektu (BL-28) se hledají jednou při přidání projektu a do základní větve se musí dostat dřív, než se
-spustí první ticket; jinak si je souběžné tickety hledají každý sám a `.sdlc/project.json` se střetne při slučování.
-Projekt bez jediného commitu factory nepřijme
-**Hotovo když:** z pěti ticketů s jednou závislostí běží čtyři souběžně, každý ve vlastní session
-a worktree, pátý se spustí sám po dokončení svého předchůdce, kruhová závislost se odmítne,
-přidaný ticket čeká v Ready na spuštění, zahozený ticket ani vyprázdněná factory po sobě
-nenechají proces, worktree ani místní větev, za běhu jde ticket přidat i pozastavit, pozastavit jde
-i celá factory, stejný ticket nejde spustit dvakrát, po změně větve
-předchůdce se závislý ticket přeskládá a jeho kontroly se zopakují, ticket rozdělaný přes
-`/feature:start` jde předat factory, která ho dokončí od uloženého kroku a ve stejné konverzaci,
-a factory po vypnutí i pádu naváže z uloženého stavu
-
 ### BL-23 — Claudemon: factory, dotazy, log a detail ticketu
 **Oblast:** UX · plugins/claude-monitor
 

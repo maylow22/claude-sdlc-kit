@@ -7,6 +7,7 @@ local database. The progress you see in the terminal and in the `work` view of [
 | Command | What it does |
 |---|---|
 | `/feature:start <issue key \| URL \| BL-<n> \| description> [--fast\|--full] [--yolo] [--base <branch>] [--codex]` | the whole run: task → branch → requirements → plan → implementation → E2E → lint → review → fixes → docs → consultation → commit & PR. Which of the checking steps actually run is decided at the plan gate; `--yolo` answers that gate and the others with the workflow's own proposal, so a ticket with a task and `Done when` set in advance runs unattended to the consultation; `--base` starts the feature from a long-lived branch other than `develop`; `--codex` adds the Codex CLI as a fourth code-review lens |
+| `/feature:factory <what to do, in your own words>` | the software factory: runs tickets side by side, each in its own session and worktree, one after another where one needs the other; see [below](#the-software-factory) |
 | `/feature:codex <what /feature:start takes>` | hands the whole `/feature:start` run over to Codex — a new cmux tab with an interactive Codex next to this session; the diff can come back here for review |
 | `/feature:setup` | finds out what the project has to work with by running it, settles small gaps, files the big ones as tickets |
 | `/feature:plan-review [path to plan]` | adversarial review of the plan against the real code, before anything gets written |
@@ -288,6 +289,44 @@ and answers, the approvals and the last output of test commands.
   agents to the shape of their report.
 
 The tests of all this: `python3 -m unittest discover plugins/feature/tests` from the repository root.
+
+## The software factory
+
+`/feature:factory do BL-1 to BL-5, BL-4 needs BL-3` runs the first four at once and BL-4 when BL-3 is done. The
+factory is a plain program without a model, one per project (`tools/factory.py`, the command only translates what
+you say). Every ticket is one `/feature:start` conversation in `<project>.factory/<ticket>/`, next to the project's
+folder, on a branch of its own.
+
+| You say | It does |
+|---|---|
+| `on`, `off`, `pause`, `resume` | the whole factory; after `off`, a crash or a restart of the computer, `on` goes on from the saved state |
+| `add`, `start` | `add` leaves a ticket in Ready, `start` lets it in with everything it waits for |
+| `status`, `read BL-3`, `say BL-3 "…"` | how it stands, what a ticket says or asks, your answer |
+| `pause BL-3` | back to Ready with its work kept, `start` goes on at the same step |
+| `refresh` | merges what is new in the base branch into tickets that are done, so that they can be merged too |
+| `discard BL-3`, `empty` | deletes the worktree, the local branch and the conversation, after it has shown you what goes |
+
+- **Your approvals stay yours.** A ticket that needs you ends its process and waits, at no cost. Your answer goes on
+  in the same conversation. To step in yourself, `read` prints the `claude --resume` line; while you are there, the
+  factory leaves the ticket alone.
+- **It runs unattended**, with `--permission-mode auto` unless you give it other arguments, and with the hooks and
+  MCP servers of the repository. Four tickets at once at most, `--parallel` changes that. The factory itself has no
+  limit on money; `on -- --permission-mode auto --max-budget-usd 5` gives one to every turn.
+- **A ticket that depends on another starts from its branch**, without waiting for the merge. When that branch changes
+  or is merged, also by a squash, the ticket is moved onto the new base and repeats its checks. A conflict changes
+  nothing and goes to you. At most one of the tickets it depends on may be unmerged.
+- **A ticket begun by hand can be handed over** with `start` once its session is closed. From the main folder its
+  branch moves into a worktree with everything uncommitted; when that cannot be done whole, nothing changes. Files
+  ignored by git (`.env`, `node_modules`) stay behind.
+- **Backlogs merge by tickets.** Every finished ticket leaves `BACKLOG.md` for the top of `BACKLOG.done.md`, so any two
+  that ran side by side conflict there although nobody disagrees. Inside the factory `tools/backlog_merge.py`
+  merges these files. GitHub does not know it: after you merge one PR, `refresh` the others and push them.
+- **`status` says which finished tickets will not merge together**, and in which files, before anybody tries.
+- A worktree the factory made goes away by itself when the ticket is merged and nothing is uncommitted in it.
+- A ticket whose process dies three times in a row, or that hits a usage limit, waits for you: `start` it again.
+- A backlog ticket has to be committed on the base branch, a worktree would not see it otherwise.
+
+Its log and the last output of every ticket are in `~/.claude/sdlc/factory/`.
 
 ## The workflows
 

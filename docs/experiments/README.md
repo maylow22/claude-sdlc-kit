@@ -226,3 +226,24 @@ testy nad původním kódem se v projektu bez `/feature:setup` nespustily **ani 
 Po opravě (`--prepare`, výpis nalezených testů, `--flags=`) prošly tři běhy: oba s testy došly k `RED` na původním kódu a k `GREEN` ve finálním
 běhu. BL-3 stál 1,21 a 1,26 USD a 222 a 270 s, BL-1 1,24 USD a 263 s, vždy i s druhým kolem, protože se opravují i drobné nálezy.
 Druhé review stojí zhruba polovinu prvního, 4 až 6 % běhu. Úspora z oprav nástroje se v rozptylu běhů nepozná.
+
+## Software factory
+
+Malý projekt v Node, pět ticketů, BL-4 závisí na BL-3, sonnet, `--fast`. Schvaloval skript, a to hned, čas tedy neobsahuje čekání na člověka.
+
+| Ticket | Cena | Poznámka |
+|---|---|---|
+| BL-1 | 1,25 USD | našel příkazy projektu, ostatní na ně asi 20 s čekaly |
+| BL-2 | 1,38 USD | |
+| BL-3 | 1,12 USD | |
+| BL-5 | 1,27 USD | |
+| BL-4 | 1,03 USD | spustil se do 2 s po dokončení BL-3 |
+
+- Ceny jsou dopočtené z tokenů v přepisech sazbou 3 a 15 USD za milion, ne z výpisu Claude Code.
+- Po schválení plánů doběhlo všech pět za 248 s. Čas z práce všech dohromady jsme neměřili, zrychlení proto neuvádíme.
+- První verze pravidel nechala tři ze čtyř ticketů zastavit už na potvrzení zadání, před plánem. Teď se zadání potvrzuje spolu s plánem.
+- **9 z 10 dvojic hotových větví se nedalo sloučit**, pokaždé jen kvůli `BACKLOG.md` a `BACKLOG.done.md`. Se sloučením po ticketech a
+  `refresh` prošlo všech pět squash mergem za sebou bez ručního zásahu, na `main` pak prošlo všech 20 testů.
+- Ticket začatý v hlavní složce se přesunul s necommitnutou prací a pokračoval ve stejné konverzaci. Po `kill -9` factory i agenta uprostřed
+  kódu ho nová factory dokončila. Tento běh ukázal chybu, factory zapnutá na větvi ticketu ji brala jako základní; opraveno.
+- Zahození ukončilo i příkaz, který agent zrovna spouštěl ve vlastní skupině procesů.

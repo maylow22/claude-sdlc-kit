@@ -17,6 +17,8 @@ APART = (".sdlc", *BACKLOGS)
 
 def tree(worktree):
     """The ID of the tree, or None when git cannot make one."""
+    if worktree and not os.path.isdir(worktree):
+        return None
     def git(*args, **env):
         done = subprocess.run(["git", *args], cwd=worktree, capture_output=True, text=True,
                               env={**os.environ, **env})

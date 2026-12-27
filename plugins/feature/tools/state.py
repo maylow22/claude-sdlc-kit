@@ -135,6 +135,8 @@ def opened(create=True):
 
 
 def git(*args, cwd=None):
+    if cwd and not os.path.isdir(cwd):
+        return None  # a worktree somebody deleted
     done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
     return done.stdout.strip() if done.returncode == 0 else None
 
