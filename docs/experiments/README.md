@@ -145,3 +145,36 @@ vstupních (cache 1,25 a 0,1, výstup 5) včetně agentů.
 - Je to malý ticket tohoto repozitáře. O projektu s databází, buildem nebo pomalou sadou testů to nic neříká.
 
 Skripty uložené nejsou.
+
+# Pokus: kdo má být autorem a odkud brát stav
+
+2026-12-27, sonnet, základ je `feature` 0.8.0 z `main` a v každé variantě se změnil jen autor. Každý ticket dvakrát.
+Kontroly byly všem předepsané stejně: review plánu, review kódu, dokumentace a security, každá jedním agentem.
+
+- **A** původní verze, analýza, plán i kód v hlavním kontextu
+- **B** plán a kód píšou dva forky, opravy dostane fork s kódem
+- **C** hlavní agent jen řídí, čistý agent `author` udělá analýzu, rozpad a plán jako jeden krok a po schválení i kód
+
+| Ticket | | Tokeny | Hlavní + autor | Cena | Čas |
+|---|---|---|---|---|---|
+| BL-3, malý | A | 470 tisíc | 239 | 0,95 USD | 190 s |
+| | B | 675 | 376 | 1,23 USD | 286 s |
+| | C | 578 | 300 | 1,09 USD | 340 s |
+| BL-1, střední | A | 552 | 272 | 1,09 USD | 220 s |
+| | B | 692 | 406 | 1,26 USD | 270 s |
+| | C | 640 | 388 | 1,19 USD | 324 s |
+| BL-90, větší, se schvalováním a připomínkou na konci | A | 1384 | 664 | 2,48 USD | 624 s |
+| | B | 1754 | 810 | 3,02 USD | 818 s |
+| | C | 1874 | 926 | 3,23 USD | 1076 s |
+
+- **Jeden kontext vyšel nejlevněji i nejrychleji v každém ticketu.** Hlavní kontext se rozdělením zmenšil ze 146 na 70 až
+  75 tisíc, ale platí se za dva. Jednou uložený kontext se čte za desetinu ceny, takže zmenšení ušetří málo.
+- Kvalita vyšla stejně: nezávislé zkoušky BL-1 a BL-90 prošly u všech. U BL-3 se pět běhů ze šesti ve dvou bodech lišilo od
+  tehdejšího řešení, ticket je ale výslovně neurčuje.
+- **Stav jde odvodit z událostí bez forků a bez jediného tokenu.** Hook zapisuje, kdo se spustil, kdo skončil a kdo změnil
+  obsah worktree. Kroky všech šesti běhů A z toho vyšly bez rozporu, včetně návratů a čekání na uživatele.
+- Z událostí samotných se nepozná, zda odpověď uživatele plán schvaluje, nebo ho vrací. To musí zapsat jeden výslovný záznam.
+- Dva běhy na variantu jsou málo na přesná procenta. Pád session, dlouhé pauzy s vychladlou cache a tickety, které přesáhnou jedno
+  okno, zkoušené nejsou. Právě u posledních by rozdělení mohlo mít smysl.
+
+V `authors/` je záznam událostí, odvození stavu, výroba variant, zadání BL-90 a jeho kontrola. Cesty v nich odpovídají zkušebnímu adresáři.
