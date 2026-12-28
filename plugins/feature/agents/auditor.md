@@ -73,7 +73,7 @@ Each item exactly once, `id` as written:
 | `ci` | tests run on their own for every change and the config matches the commands above |
 | `rules` | `CLAUDE.md` or `AGENTS.md` says how to work here and what it says is still true |
 | `docs` | a newcomer can start the project from what is written, and it matches the code |
-| `backlog` | there is one place for work: `BACKLOG.md`, or a tracker of another kind |
+| `backlog` | there is one place for work: `backlog/` with a marked README, a `BACKLOG.md`, or a tracker of another kind |
 | `deploy` | it is written down how a change gets to its users and who approves it |
 
 - `ok` — with evidence. `missing` — it is not there. `broken` — it is there and fails, or says

@@ -303,7 +303,8 @@ def merged(root, commit, base):
 def squashed(root, commit, tip):
     fork = git("merge-base", commit, tip, cwd=root)
     files = fork and git("diff", "--name-only", "-z", fork, commit, "--", ".",
-                         *(f":(exclude){name}" for name in content.BACKLOGS), cwd=root)
+                         *(f":(exclude,{'glob' if '(glob)' in name else 'literal'}){name.removeprefix(':(glob)')}"
+                           for name in content.APART[1:]), cwd=root)
     if not files:
         return False
     brought = git("rev-list", "--first-parent", "-n", "100", f"{fork}..{tip}", "--",
@@ -376,13 +377,13 @@ def slug(text, words=6):
 
 
 def heading(text, key):
-    found = re.search(r"^#{2,4}\s+" + re.escape(key) + r"\b[\s:—–-]*(.*)$", text or "", re.M)
+    found = re.search(r"^#{1,4}\s+" + re.escape(key) + r"\b[\s:—–-]*(.*)$", text or "", re.M)
     return found and found.group(1).strip()
 
 
 def title_of(root, commit, key):
     """The title of a backlog ticket, None when the key belongs to another tracker."""
-    for name in content.BACKLOGS:
+    for name in (f"{content.FOLDER}/{key}.md", *content.BACKLOGS):
         title = heading(git("show", f"{commit}:{name}", cwd=root), key)
         if title is not None:
             return title

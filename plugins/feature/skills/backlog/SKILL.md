@@ -1,13 +1,13 @@
 ---
 name: backlog
-description: Keeps work that is not being done now in the project's versioned BACKLOG.md — both a finding you hit outside the current task and a feature you intend to build later. The backlog is opt-in: it exists in a project only once /feature:backlog-init has set it up, and where it is active, a finding gets offered for filing rather than only mentioned. Use when you run into a previous bug, stale documentation, a weakness, debt or an idea that does not belong in the current task — and whenever you catch yourself asking "should I fix this, or leave it?". Also on requests like "file a ticket", "add it to the backlog", "set up a backlog", "what is left to do", "go through the backlog".
+description: Keeps work that is not being done now in the project's versioned backlog, one file per ticket — both a finding you hit outside the current task and a feature you intend to build later. The backlog is opt-in: it exists in a project only once /feature:backlog-init has set it up, and where it is active, a finding gets offered for filing rather than only mentioned. Use when you run into a previous bug, stale documentation, a weakness, debt or an idea that does not belong in the current task — and whenever you catch yourself asking "should I fix this, or leave it?". Also on requests like "file a ticket", "add it to the backlog", "set up a backlog", "what is left to do", "go through the backlog".
 metadata:
-  version: 1.3.0
+  version: 2.0.0
 ---
 
 # Backlog
 
-One versioned file per project holding **what is not being done now**. It covers two kinds of
+A versioned folder holding **what is not being done now**, one file per ticket. It covers two kinds of
 ticket that behave the same way once written down:
 
 - **A finding** — you were working on task A and hit problem B. Without a backlog there are only
@@ -37,32 +37,31 @@ work gets parked.
 
 ## Where
 
-1. **`BACKLOG.md` in the repository root.** It must be **versioned** — a backlog a fresh clone
-   does not know about is just a private note. Watch out for projects with the whole `.claude/`
-   in `.gitignore`: there the file does **not** belong in `.claude/` unless an exception is added.
-2. If the project already has a live tracker (Jira, GitHub Issues, `TODO.md`, an older
+1. **`backlog/<ID>.md` in the repository root.** They must be **versioned** — a backlog a fresh clone
+   does not know about is just a private note.
+2. **An older project has `BACKLOG.md`** and `BACKLOG.done.md` instead. That works too, see *The older shape*.
+3. If the project already has a live tracker (Jira, GitHub Issues, `TODO.md`, an older
    `serviceDesk.md`), **use that one** and do not create this file — keep its filename, its
    section layout and its **existing ID prefix** (`SD-18` stays `SD-`), because renaming it would
-   orphan every ticket already in it and every reference to one. Everything below then applies to
-   that file. Ask when you are not sure which tracker is actually alive.
-3. **If the file does not exist, do not create it** — offer `/feature:backlog-init` instead and
+   orphan every ticket already in it and every reference to one. Ask when you are not sure which tracker is actually alive.
+4. **If there is none, do not create it** — offer `/feature:backlog-init` instead and
    wait. See the next section.
 
 ## An active backlog is opt-in
 
 The backlog exists in a project only once someone has set it up. **`/feature:backlog-init` is the
-only command that creates the file**; nothing else brings a backlog into a project that does not
+only command that creates one**; nothing else brings a backlog into a project that does not
 have one — not a finding, not `/feature:backlog-add`, not the end of a `/feature:start` run.
 
-**The active backlog is the file itself.** `BACKLOG.md` in the root (or the tracker file the
-project already keeps) exists → the project has a backlog. Nothing exists → it does not, and the
-right move is to offer the init in one sentence, not to create the file.
+**The active backlog is `backlog/README.md` with its marker**, a `BACKLOG.md`, or the tracker file the
+project already keeps. One of them exists → the project has a backlog. Nothing exists → it does not, and the
+right move is to offer the init in one sentence, not to create it.
 
-Two reasons for the switch. A `BACKLOG.md` that turns up in a diff unasked is noise for the
+Two reasons for the switch. A backlog that turns up in a diff unasked is noise for the
 review, and a project that keeps its work in Jira does not want a second, parallel list of
 tickets — that is the surest way to have both go stale. The backlog is meant for projects
 **without** a tracker; with a tracker, work belongs there, unless the user has explicitly decided
-during the init that they want both (then the header of the file says which goes where).
+during the init that they want both (then its README says which goes where).
 
 **What to do when a backlog is not active:**
 
@@ -93,32 +92,23 @@ passing**. Offer it:
 The rules in "When to write" decide **what** counts as a finding worth offering. This section
 decides only **how** it gets offered.
 
-## The file
+## A ticket
+
+`backlog/BL-3.md`:
 
 ```markdown
-# Backlog
-
-Work that is not being done now. Priority is the order of the sections; a closed ticket moves to
-`BACKLOG.done.md`. A ticket is picked up with `/feature:start BL-<n>`.
-
-## High priority
-
-### BL-3 — Monitor: switch polling to SSE
+# BL-3 — Monitor: switch polling to SSE
+**Priority:** medium
 **Area:** performance · plugins/claude-monitor/tools/claude_monitor.py
 
 The dashboard polls once a second even when nothing happens — with 8 open sessions it keeps
 the CPU busy and the fan on. It grows linearly with the number of sessions.
 
 **Done when:** the dashboard updates without polling and idle CPU stays under 1 %
-
-## Medium priority
-
-### BL-4 — ...
-
-## Low priority
-
-<!-- last-id: BL-4 -->
 ```
+
+Use the tool, `python3 "${CLAUDE_PLUGIN_ROOT}/tools/backlog.py"`: `list`, `show`, `add`, `branch`, `close`. It knows
+both shapes and takes the numbers. Edit a file by hand only to change its words or its priority.
 
 Two optional lines, only when they carry something:
 
@@ -127,94 +117,48 @@ Two optional lines, only when they carry something:
 - `**Branch:** feature/BL-3-monitor-sse` — added by `/feature:start` when it picks the ticket
   up, so an open ticket does not look untouched.
 
-**Write the file in the language the repo uses** (its commits, its README) — headings, fields and
-text alike. The ID prefix `BL-` and the `<!-- last-id: BL-N -->` marker stay as they are in any
-language: they are read by machine.
+**Write it in the language the repo uses** (its commits, its README). What a program reads is the same in every
+language: the file name, the heading `# <ID> — `, `Priority` (`high`, `medium`, `low`), `Branch` and `Closed`,
+the last three right under the heading, before the first empty line.
 
 ## Rules for a ticket
 
-- **Priority is the position of the section**, not a field. Moving a ticket between sections is
-  how priority changes.
+- **Priority is a line in the ticket.** There is no order within one priority.
 - **One ticket is one thing** that can be closed. "Go through security" is not a ticket.
 - **Always state the impact** — what breaks, or what is lost, if nobody does it. A ticket that
   only describes a state ("this function is long") never gets opened. One that says what goes
   wrong does.
 - **`Done when` is a verifiable condition**, not a restatement of the title. Not "fix X" but the
   state in which it is fixed.
-- **The file holds open items only.** A ticket that is finished, or that is going away for any
-  other reason, **leaves `BACKLOG.md` and lands in `BACKLOG.done.md`** — see the next section.
-  It is never crossed out in place and never left in a "Done" section: a backlog you have to read
-  past finished items to use is a backlog nobody reads.
-- **Numbers are never recycled.** Because closed tickets leave the file, the highest number in it
-  is not enough — keep the `<!-- last-id: BL-N -->` marker at the end and raise it after every
-  addition. The marker lives in `BACKLOG.md` and is never lowered, not even when the highest
-  ticket moves to the archive.
-- **The next number comes from a shared counter, not from the marker alone.** The marker is in
-  git, so every branch has its own copy — two sessions on two branches would hand out the same
-  number. `/feature:backlog-add` takes it from `backlog-max-id`, one number in the Claude Code
-  project folder of the main checkout, which all worktrees of the repository share, and raises
-  both. The counter is never lowered either; the marker stays as the fallback for a clone that
-  has no counter.
+- **A finished ticket is closed, never deleted** and never crossed out — see the next section.
+- **Numbers are never recycled.** `add` takes the next one from a counter outside git that all worktrees of the
+  repository share, and checks every branch. The same number taken on two machines ends in a git conflict over one
+  file; the later ticket then gets a new number.
 
-## Closing a ticket — `BACKLOG.done.md`
+## Closing a ticket
 
-A ticket never just disappears. It moves, verbatim, to **`BACKLOG.done.md`** in the repository
-root — the same directory, the same versioning as `BACKLOG.md`.
+`backlog.py close BL-3 --as done --why "commit 8c48187"` adds one line under the heading:
 
-This applies to **every** way a ticket leaves the backlog, not just success: done, no longer
-relevant, merged into another one, dropped by decision. What differs is a single added line
-saying why.
+`**Closed:** 2026-09-18 · done · commit 8c48187`
 
-### How to move it
+That line is what makes it closed. The file stays where it is with all its words, so two tickets finished side by side
+never touch the same file. It applies to **every** way a ticket leaves, not just success: `done`, `stale`, `dropped`,
+`"duplicate of BL-4"`. `--why` is what makes the entry worth keeping — six months later the question is *what closed it*:
+a commit, a branch, one clause of reasoning.
 
-1. **Cut the whole ticket** out of `BACKLOG.md` — heading, `Area`, description, `Done when`, all
-   of it. No trace stays behind: no strikethrough, no "(done)" in the title, no "Done" section.
-2. **Paste it at the top** of `BACKLOG.done.md`, under the header. Newest first, so the file reads
-   as a history without scrolling to the bottom.
-3. **Add a `Closed` line** right under the heading, before everything else:
+- **Closed tickets are not a second backlog.** Nothing in them is waiting for anyone, `list` leaves them out and nobody
+  grooms them. Read them only when someone asks what happened to a ticket, or what got done.
+- **A ticket that is still open is not closed to make the backlog look tidier.** When it stops being worth doing, that
+  is `dropped` and it needs a reason.
+- **They are not trimmed.** Nobody reads them front to back.
+- **A ticket does come back** if it was closed too early: remove the `Closed` line. It keeps its number.
 
-   `**Closed:** 2026-09-18 · done · commit 8c48187`
+## The older shape
 
-   The date from `date +%F` (never guessed), then one of `done` / `stale` / `duplicate of BL-4` /
-   `dropped`, and where relevant the evidence: a commit, a branch, one clause of reasoning. For
-   `done` this is what makes the entry worth keeping — six months later the question is *what
-   closed it*, and the answer is in that line.
-4. **Leave the `<!-- last-id: BL-N -->` marker in `BACKLOG.md`** where it is. The archive has no
-   marker of its own.
-
-If `BACKLOG.done.md` does not exist yet, create it when the first ticket closes — header only,
-no empty sections. It is not set up in advance by the init.
-
-```markdown
-# Backlog — closed
-
-Tickets that have left BACKLOG.md. Newest first. Nothing here is work waiting to be done.
-
-### BL-3 — Monitor: switch polling to SSE
-**Closed:** 2026-09-18 · done · commit 8c48187
-**Area:** performance · plugins/claude-monitor/tools/claude_monitor.py
-
-The dashboard polls once a second even when nothing happens — with 8 open sessions it keeps
-the CPU busy and the fan on. It grows linearly with the number of sessions.
-
-**Done when:** the dashboard updates without polling and idle CPU stays under 1 %
-```
-
-### What the archive is not
-
-- **It is not a second backlog.** Nothing in it is waiting for anyone. `/feature:backlog-list`
-  never reads it, `/feature:backlog-groom` never grooms it, and `/feature:start` never picks a
-  ticket out of it. Read it only when someone asks what happened to a ticket, or asks what got
-  done.
-- **It is not a place to park work.** A ticket that is still open does not go there to make the
-  backlog look tidier. When a ticket stops being worth doing, that is `dropped` and it needs a
-  reason in the `Closed` line.
-- **It is not trimmed.** The archive grows and that is fine — nobody reads it front to back. Do
-  not "clean it up", do not split it by year unless the user asks.
-- **A ticket does come back** if it turns out it was closed too early: move it back to
-  `BACKLOG.md`, drop the `Closed` line, and **keep its original number**. Numbers are not
-  recycled, and reusing the old one is what keeps the archive entry and the reopened ticket
-  legible as the same thing.
+`BACKLOG.md` holds the open tickets as `### BL-3 — …` under one `##` heading per priority, which may be in any language,
+and `<!-- last-id: BL-N -->` at the end, which is never lowered. A closed ticket moves whole to the top of
+`BACKLOG.done.md`. `backlog.py` does all that. Because every ticket goes through the same two files, branches that ran
+side by side do not merge. `/feature:backlog-init` offers the conversion; **never convert without being asked**.
 
 ## Rules of conduct
 
@@ -224,5 +168,5 @@ the CPU busy and the fan on. It grows linearly with the number of sessions.
 - **Do not close a ticket you have not verified.** Only something that meets its own
   `Done when` gets closed as `done` — anything else leaves with an honest reason in the `Closed`
   line, not with `done`.
-- On "what is left" or "go through the backlog", **read the file and summarize it** by priority —
+- On "what is left" or "go through the backlog", **run `list` and summarize it** by priority —
   do not recite it verbatim.

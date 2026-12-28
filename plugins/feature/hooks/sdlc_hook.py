@@ -21,7 +21,6 @@ ATTEMPTS = 3
 TOOL = Path(__file__).resolve().parent.parent / "tools" / "sdlc.py"
 EDITS = ("Edit", "Write", "NotebookEdit")
 # Tickets are the main agent's own work: it marks the branch, files a finding, closes the ticket.
-BACKLOGS = content.BACKLOGS
 
 def deny(why):
     print(why, file=sys.stderr)  # exit 2 refuses the call and hands the reason to the agent
@@ -46,10 +45,10 @@ def before_edit(db, run, given):
     file = in_worktree(run, given)
     if file is None or file.parts[0] == ".sdlc":
         return
-    if str(file) == "BACKLOG.done.md":
+    if str(file) in ("BACKLOG.done.md", f"{content.FOLDER}/{run['ticket']}.md"):
         before_closing(db, run, given)
         return
-    if str(file) in BACKLOGS or str(file) == tracker(run):
+    if content.is_backlog(file) or str(file) == tracker(run):
         return
     if not state.latest(db, run, "code"):
         raise state.Refused(f"{run['ticket']}: the code starts with the approval of the plan, "
@@ -66,7 +65,8 @@ def before_edit(db, run, given):
 def before_closing(db, run, given):
     """The ticket moves to the archive only when it is proven; another ticket may go there freely."""
     text = given.get("new_string") or given.get("content") or ""
-    if re.search(r"^###\s+" + re.escape(run["ticket"]) + r"(?![\w-])", text, re.M):
+    own = given.get("file_path", "").endswith(f"{content.FOLDER}/{run['ticket']}.md")
+    if re.search(r"^\*\*Closed:\*\*" if own else r"^###\s+" + re.escape(run["ticket"]) + r"(?![\w-])", text, re.M):
         problems = sdlc.unproven(db, run)
         if problems:
             raise state.Refused(f"{run['ticket']} cannot be closed: {'; '.join(problems)}")
@@ -91,7 +91,7 @@ def before_run(wish, event):
         except state.Refused:
             return
         file = in_worktree({"worktree": worktree}, given)
-        if file is None or file.parts[0] == ".sdlc" or str(file) in BACKLOGS:
+        if file is None or file.parts[0] == ".sdlc" or content.is_backlog(file):
             return
     elif given.get("subagent_type") not in report.AGENTS and \
             given.get("name") not in report.WORKFLOWS:

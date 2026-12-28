@@ -13,7 +13,7 @@ local database. The progress you see in the terminal and in the `work` view of [
 | `/feature:plan-review [path to plan]` | adversarial review of the plan against the real code, before anything gets written |
 | `/feature:commit` | git commit, no emoji and no Co-Authored-By, in the language of the repo's history |
 | `/feature:wiki [--scope=full\|incremental]` | the project wiki in `docs/wiki/` following the LLM-wiki pattern — discovers the stack itself |
-| `/feature:backlog-add <what should be done>` | files a ticket in `BACKLOG.md` — work that is not being done now |
+| `/feature:backlog-add <what should be done>` | files a ticket in the backlog — work that is not being done now |
 | `/feature:backlog-list [filter]` | overview of the backlog by priority, what is in progress, what to pick up next |
 | `/feature:backlog-groom [BL-<n> ...]` | confronts the tickets with the real code: what is done, duplicated, stale or unpickable |
 
@@ -59,27 +59,31 @@ For a project without Jira — and for everything that would otherwise be lost i
 `backlog` **skill** holds the format and triggers on its own the moment you hit something outside
 the current task ("should I fix this, or leave it?"); the three commands are the manual way in.
 
-Everything lives in a single **`BACKLOG.md` in the repository root**, versioned, because a backlog
-a fresh clone does not know about is a private note. Priority is the **order of the sections**,
-not a field. A ticket is one closeable thing and always states its **impact** — what breaks if
-nobody does it — plus a verifiable `Done when`. Finished tickets **move, verbatim, to
-`BACKLOG.done.md`** with a `Closed` line, so a ticket never just disappears.
+Every ticket is **a file of its own, `backlog/BL-<n>.md`**, versioned, because a backlog a fresh clone does not know
+about is a private note. Its priority is a line in it (`high`, `medium`, `low`). A ticket is one closeable thing and
+always states its **impact** — what breaks if nobody does it — plus a verifiable `Done when`. A finished one stays where
+it is and gets a `Closed` line, so a ticket never just disappears and two tickets finished side by side never touch the
+same file: their branches merge with a plain `git merge`. The overview by priority is put together when somebody asks.
+
+`tools/backlog.py` does the reading and writing: `list [word] [--closed]`, `show`, `add`, `branch`, `close`. The folder
+counts as a backlog only with the marker `<!-- sdlc-backlog: BL -->` in its `README.md`, a product may have a folder of
+that name too.
+
+**An older project keeps `BACKLOG.md` and `BACKLOG.done.md`** and everything works with them as before, only every
+finished ticket moves between the same two files, so branches that ran side by side conflict there. `/feature:backlog-init`
+offers the conversion and never does it unasked. Every ticket keeps its number, text and priority; what is lost is the
+order within one priority. Merge the branches that changed the old files first, the tool names them.
 
 Numbers are never recycled. The next one comes from a shared counter **outside git** —
 `backlog-max-id` in the Claude Code project folder of the repository's main checkout
-(`~/.claude/projects/<main checkout path, non-alphanumerics as ->/`). A number in a versioned
-file cannot do this job: every branch carries its own copy, so two sessions in two worktrees
-would hand out the same `BL-N` and collide only at the merge. All worktrees of a repository
-resolve to the same folder and share the counter. `/feature:backlog-add` also scans the backlog
-and its archive on every branch and worktree, takes the highest number it sees plus one, and
-writes the counter before the ticket. The `<!-- last-id: BL-N -->` marker at the end of
-`BACKLOG.md` is still raised with every ticket — it is the fallback for a clone that has no
-counter (another machine, a colleague).
+(`~/.claude/projects/<main checkout path, non-alphanumerics as ->/`) — and from every number seen in the backlog on any
+branch or worktree, whichever is higher. Two sessions in two worktrees therefore never get the same one. Two machines
+can; that ends in a git conflict over one file, never in one ticket silently replacing the other.
 
 The loop closes with `/feature:start`: `BL-7` is a fourth kind of argument next to an issue key,
 a URL and a description. The workflow reads the ticket, makes its `Done when` the acceptance
-criterion for the plan and the E2E, writes the branch back into the ticket, and moves it to
-`BACKLOG.done.md` in step 12 — but only once the condition is really met. In the other direction, whatever the review
+criterion for the plan and the E2E, writes the branch back into the ticket, and closes it
+in step 12 — but only once the condition is really met. In the other direction, whatever the review
 throws out as out of scope in step 8 goes through `/feature:backlog-add` instead of into the consultation,
 where it would die with the conversation.
 
@@ -163,7 +167,7 @@ answers with `2/3 requirements · 3/4 scenarios` and the reasons. A ticket close
 - every agreed check has seen the final content, and you have dealt with a critical or high hole.
 
 A failed, skipped, missing or outdated result is never a pass. `--yolo` does not help: the hook refuses to move
-the ticket into `BACKLOG.done.md` and `finish` refuses to end the run. `sdlc.py drop` ends it without a claim that it is done.
+the ticket among the closed ones and `finish` refuses to end the run. `sdlc.py drop` ends it without a claim that it is done.
 A failing test unrelated to the ticket is tolerated only when it failed on the original code too.
 
 **What runs again after a change.** The tool keeps a git tree of the content before and after each step
@@ -325,9 +329,10 @@ folder, on a branch of its own.
 - **A ticket begun by hand can be handed over** with `start` once its session is closed. From the main folder its
   branch moves into a worktree with everything uncommitted; when that cannot be done whole, nothing changes. Files
   ignored by git (`.env`, `node_modules`) stay behind.
-- **Backlogs merge by tickets.** Every finished ticket leaves `BACKLOG.md` for the top of `BACKLOG.done.md`, so any two
-  that ran side by side conflict there although nobody disagrees. Inside the factory `tools/backlog_merge.py`
-  merges these files. GitHub does not know it: after you merge one PR, `refresh` the others and push them.
+- **Backlogs of the older shape merge by tickets.** Every finished ticket leaves `BACKLOG.md` for the top of
+  `BACKLOG.done.md`, so any two that ran side by side conflict there although nobody disagrees. Inside the factory
+  `tools/backlog_merge.py` merges these files. GitHub does not know it: after you merge one PR, `refresh` the others
+  and push them. With a file per ticket none of this is needed.
 - **`status` says which finished tickets will not merge together**, and in which files, before anybody tries.
 - A worktree the factory made goes away by itself when the ticket is merged and nothing is uncommitted in it.
 - A ticket whose process dies three times in a row, or that hits a usage limit, waits for you: `start` it again.

@@ -58,7 +58,7 @@ Zobrazení v Claudemonu (třetí vydání, do té doby stejné údaje vypíše C
 3. **Testy a výchozí běh.** U malého ticketu píše testy autor kódu. U většího je před krokem 4 napíše izolovaný tester, který dostane schválené scénáře a výchozí revizi, smí přidat testy a fixture a produktový kód měnit nesmí. Výchozí výsledek v obou případech pořizuje **nástroj, ne agent**: založí dočasný worktree z výchozího commitu, přenese do něj pouze testy, fixture a konfiguraci testů, spustí cílené testy, zaznamená výsledek a worktree uklidí. Běh nezávisí na stavu implementace, proto jde provést i po ní. Využije se nejnižší vhodná úroveň, která skutečně ověří uživatelský výsledek. E2E zůstává pro celý průchod aplikací.
 4. **Implementace.** Hlavní agent postupuje po funkčních celcích, průběžně spouští dotčené scénáře a po opravách kontroluje regrese. Zachovat stávající rozdělení kontextu, lint, E2E, nezávislé review, opravy a dokumentaci.
 5. **Finální kontrola.** Security zůstává poslední kontrolou diffu. Teprve po ní a po opravách jejích nálezů se jednou spustí celá schválená sada včetně dříve zelených scénářů a dohodnuté regresní sady. Jakákoli další změna kódu, testů či dokumentace produktu zneplatní výsledek finálního běhu a sada se spustí znovu. Která automatická kontrola je změnou „dotčená“, se neodhaduje. Review a security se před sadou zopakují nad rozdílem od verze, kterou viděly naposledy. Celý okruh popisuje Vracení mezi kroky v části 4.
-6. **Konzultace a uzavření.** Krok 11 ukáže výsledky i při blokaci. Krok 12 znovu ověří shodu schválené revize, obsahu a důkazů před přesunem do BACKLOG.done.md. Samotný administrativní přesun ticketu evidovat odděleně. Zachovat výslovný souhlas s commitem a pushem i ruční otevření PR přes URL.
+6. **Konzultace a uzavření.** Krok 11 ukáže výsledky i při blokaci. Krok 12 znovu ověří shodu schválené revize, obsahu a důkazů před uzavřením v backlogu. Samotný administrativní přesun ticketu evidovat odděleně. Zachovat výslovný souhlas s commitem a pushem i ruční otevření PR přes URL.
 
 ## 4. Co znamená červená a zelená
 
@@ -207,13 +207,13 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 
 **Backlog v GUI není.** Claudemon zná jen tickety, které už jsou v Ready, uvnitř factory nebo hotové. Díky tomu se neváže na Jiru ani na jiný tracker.
 
-- **Tickety přicházejí z pole na stránce nebo přes Clauda v terminálu.** Do pole se napíše klíč nebo popis práce. Zadání ticketu z klíče načte agent až při startu prostředky, které má projekt připojené, například Atlassian MCP nebo BACKLOG.md. Když je načíst nejde, požádá o vložení textu.
+- **Tickety přicházejí z pole na stránce nebo přes Clauda v terminálu.** Do pole se napíše klíč nebo popis práce. Zadání ticketu z klíče načte agent až při startu prostředky, které má projekt připojené, například Atlassian MCP nebo backlog. Když je načíst nejde, požádá o vložení textu.
 - **Výběr z trackeru dělá Claude v terminálu.** Na „ukaž moje nehotové tasky“ vypíše přiřazené neuzavřené tickety a vybrané přidá do Ready. Nic se nesynchronizuje ani neukládá předem.
 - **Zadání se uloží do složky ticketu**, až ticket opravdu začíná. Je tak zpětně vidět, z čeho agent vycházel.
-- **Do trackeru GUI nic nezapisuje.** Příkazy /feature:backlog-* nad lokálním BACKLOG.md zůstávají beze změny. Přehled backlogu a změny stavu v trackeru se mohou doplnit později.
+- **Do trackeru GUI nic nezapisuje.** Příkazy /feature:backlog-* nad lokálním backlogem zůstávají beze změny. Přehled backlogu a změny stavu v trackeru se mohou doplnit později.
 - **Diagram není archiv.** U hotových ukáže jen počet a poslední ticket. Všechny jsou v seznamu s hledáním.
 - **Diagram ukazuje jen nedokončenou práci.** Hotový ticket z factory hned zmizí, i když na něm něco záviselo. Všechny hotové jsou v dialogu od nejnovějšího, s hledáním, a otevře ho tlačítko pod diagramem i počet v záhlaví.
-- **Historie nemizí.** Požadavky, plán a shrnutí jsou v Gitu ve složce ticketu, výsledky a cena v SQLite. Lokální ticket se přesune do BACKLOG.done.md, u Jiry zůstává v Jiře.
+- **Historie nemizí.** Požadavky, plán a shrnutí jsou v Gitu ve složce ticketu, výsledky a cena v SQLite. Lokální ticket se uzavře ve svém souboru (BL-30), u staršího formátu v BACKLOG.done.md, u Jiry zůstává v Jiře.
 
 **Z čeho ticket vychází.** Podticket ze story začíná z větve story, do které se slévají hotové podtickety. Závislý samostatný ticket začíná z větve ticketu, na kterém závisí, dokud není sloučená. Ostatní začínají ze základní větve.
 

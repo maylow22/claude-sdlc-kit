@@ -5,6 +5,7 @@ new and changed files alike and is the same before and after the commit. Two of 
 with `git diff`, which is how a check sees only what is new since it looked last.
 """
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -12,7 +13,14 @@ from pathlib import Path
 
 # Tickets and the paperwork of the run: they change after the last check and prove nothing.
 BACKLOGS = ("BACKLOG.md", "BACKLOG.done.md", "TODO.md", "ISSUES.md", "serviceDesk.md")
-APART = (".sdlc", *BACKLOGS)
+# Where every ticket has a file of its own. Only those names: a product may have a folder called so.
+FOLDER = "backlog"
+APART = (".sdlc", *BACKLOGS, f"{FOLDER}/README.md", f":(glob){FOLDER}/[A-Za-z]*-[0-9]*.md")
+
+
+def is_backlog(path):
+    return str(path) in BACKLOGS or bool(
+        re.fullmatch(FOLDER + r"/(README|[A-Za-z][A-Za-z0-9]*-\d+)\.md", str(path)))
 
 
 def tree(worktree):

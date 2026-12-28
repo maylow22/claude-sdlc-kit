@@ -34,6 +34,7 @@ import sys
 import time
 from pathlib import Path
 
+import backlog_merge
 import baseline
 import closing
 import content
@@ -128,17 +129,17 @@ def unclaimed(text, quotes):
 def backlog_section(root, source):
     """The ticket as the backlog has it, or None when there is nothing to compare with."""
     name = source.get("file", "BACKLOG.md")
-    heading = re.compile(r"^###\s+" + re.escape(source["ref"]) + r"(?![\w-]).*$", re.M)
-    for candidate in (root / name, root / "BACKLOG.done.md"):
+    heading = re.compile(r"^#{1,3}\s+" + re.escape(source["ref"]) + r"(?![\w-]).*$", re.M)
+    for candidate in (root / content.FOLDER / f"{source['ref']}.md", root / name, root / "BACKLOG.done.md"):
         if root.resolve() not in candidate.resolve().parents:
             continue
         try:
-            content = candidate.read_text(encoding="utf-8")
+            text = candidate.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
-        match = heading.search(content)
-        if match:
-            return re.split(r"^#{1,3}\s|^<!--", content[match.end():], maxsplit=1, flags=re.M)[0]
+        for part in backlog_merge.split(text, re.compile(r"#{1,3}\s|<!--")):
+            if heading.match(part):
+                return part.partition("\n")[2]
     return None
 
 

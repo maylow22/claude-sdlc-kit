@@ -247,3 +247,9 @@ Malý projekt v Node, pět ticketů, BL-4 závisí na BL-3, sonnet, `--fast`. Sc
 - Ticket začatý v hlavní složce se přesunul s necommitnutou prací a pokračoval ve stejné konverzaci. Po `kill -9` factory i agenta uprostřed
   kódu ho nová factory dokončila. Tento běh ukázal chybu, factory zapnutá na větvi ticketu ji brala jako základní; opraveno.
 - Zahození ukončilo i příkaz, který agent zrovna spouštěl ve vlastní skupině procesů.
+
+### Jeden soubor na ticket (BL-30)
+
+Stejný projekt, sonnet: `/feature:backlog-init` převedl `BACKLOG.md` s pěti tickety, pak běžely BL-2 a BL-5 souběžně ve factory, obě hotové za
+230 s se skriptem, který hned schvaloval. Každá větev změnila z backlogu jen svůj soubor a obě se sloučily obyčejným `git merge` bez
+`refresh`. Dříve skončilo konfliktem 9 z 10 dvojic. `/feature:backlog-add` s nálezem, který už v backlogu byl, doplnil existující ticket.

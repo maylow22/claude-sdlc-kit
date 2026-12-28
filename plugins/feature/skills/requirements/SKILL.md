@@ -27,7 +27,7 @@ When `Done when` is a single unambiguous condition, it *is* FR-01; do not inflat
 | `decisions.md` | what was decided at the gates and in catch stops, one dated line each: the question, the answer, who answered (the user, or `--yolo`) | as it happens |
 | `summary.md` | what was done, which steps ran and were dropped, what was left out | step 11 |
 
-`BACKLOG.md` keeps its short `Done when`; tickets already in it need no change. The files are in
+The backlog keeps its short `Done when`; tickets already in it need no change. The files are in
 git, so nothing sensitive goes into them: from a Jira issue take what the work needs, not customer
 data, names or internal addresses, and replace what you leave out with a neutral word.
 
@@ -91,7 +91,7 @@ data, names or internal addresses, and replace what you leave out with a neutral
 
 - **`source.text`** is the text that has to be covered in full. `kind` is `backlog` · `issue` ·
   `text`. For a backlog ticket it is the whole `Done when`, word for word — the script compares it
-  with the backlog (`source.file` names it when it is not `BACKLOG.md`). For an issue it is its
+  with the backlog (`source.file` names it when it is neither `backlog/` nor `BACKLOG.md`). For an issue it is its
   acceptance criteria; for a free-form task, or an issue without criteria, the description itself.
 - **`clauses`** cut the task into single obligations. Those of kind `done_when` are verbatim quotes
   of `source.text` and together cover **every word** of it, conjunctions included. Obligations from

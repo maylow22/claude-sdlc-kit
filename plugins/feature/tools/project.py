@@ -20,6 +20,8 @@ import time
 from collections import Counter
 from pathlib import Path
 
+import backlog_merge
+import content
 import junit
 import state as runs
 from state import Refused, line
@@ -363,7 +365,10 @@ def keep(prepare, junit_command):
 
 
 def closed(ticket):
-    """Is the ticket in the archive of the backlog? Another tracker cannot be asked from here."""
+    """Has the ticket left the backlog? Another tracker cannot be asked from here."""
+    with contextlib.suppress(OSError, UnicodeDecodeError):
+        own = file().parent.parent / content.FOLDER / f"{ticket}.md"
+        return bool(re.search(r"^\*\*Closed:\*\*", backlog_merge.header(own.read_text(encoding="utf-8")), re.M))
     try:
         archive = (file().parent.parent / "BACKLOG.done.md").read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):

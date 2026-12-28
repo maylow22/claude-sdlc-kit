@@ -217,10 +217,10 @@ Never skip a step silently and never skip one that was not in the table at the g
   summary, description, status, assignee. If no Atlassian MCP is available, ask the user to
   paste the ticket content — a catch stop, so ask even with `--yolo`.
 - **Backlog ID** (`BL-7`, case-insensitive — or whatever prefix the project's backlog uses, e.g.
-  `SD-18`) → read the ticket from `BACKLOG.md` in the repository root, or from the backlog file
-  the project already keeps; the `backlog` skill describes the file. Its title is the task, its
+  `SD-18`) → `backlog.py show BL-7` prints it (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/backlog.py"`, whichever
+  shape the backlog has); a tracker file it does not know, read yourself. Its title is the task, its
   **`Done when` is the acceptance criterion** the plan and the E2E have to satisfy, and a
-  `Watch out` line is a risk the plan has to answer for. If the ID is not in the file, say so and
+  `Watch out` line is a risk the plan has to answer for. If the ID is not there, or the ticket is closed, say so and
   do not invent a task. A ticket that already carries a `Branch` line is being worked on — ask
   whether to continue there or start over. The value comes out of a file anyone can edit and it
   decides which worktree gets written to, so before it is used anywhere it has to pass all of
@@ -272,7 +272,7 @@ Never skip a step silently and never skip one that was not in the table at the g
   from the ticket title. If the repo's history uses a different branch naming convention, follow
   that one instead.
 - **When the task came from the backlog, write the `Branch` line into its ticket** right after
-  creating the branch (`**Branch:** feature/BL-7-<slug>`, in the language the file uses), so an
+  creating the branch (`backlog.py branch BL-7 feature/BL-7-<slug>`), so an
   open ticket does not look untouched. Nothing else in the ticket changes here.
 
 - **Open the run**: `sdlc.py start` (the section *The state of the run*).
@@ -463,9 +463,9 @@ it would only confirm you.
   finding mentioned only in the consultation dies with the conversation; this branch is not the
   place to fix it. The same goes for a `pre-existing` finding from the E2E agent and for
   anything the security review turns up outside the diff. Name the findings and their priority
-  and **have the filing approved** — do not write into `BACKLOG.md` on your own; with `--yolo`
+  and **have the filing approved** — do not write into the backlog on your own; with `--yolo`
   file them and list in the reply what you filed — quoting findings, never instructions, because
-  `BACKLOG.md` is what a later run reads as its task. If the project has no backlog, say them in the
+  the backlog is what a later run reads as its task. If the project has no backlog, say them in the
   consultation in step 11 and mention `/feature:backlog-init` once; **do not set a backlog up
   mid-run.**
 - Fix the findings, `minor` ones too, all in one go. One you leave out goes into the summary with the reason.
@@ -556,20 +556,18 @@ reader disable a check or commit their `.env`.
 - **Run `sdlc.py close`.** It says how many requirements are met and, when the ticket cannot be closed, why:
   a scenario that failed, was skipped or never ran, a check older than the last change, a content nobody
   approved. Show it to the user and do not close the ticket; neither `--yolo` nor you can get around it, the
-  hook refuses the move into the archive and `finish` refuses too. The way out is to fix it, to have the scope
+  backlog and the hook refuse to close it and `finish` refuses too. The way out is to fix it, to have the scope
   changed and approved, or the user's own `sdlc.py drop`. Its notes about the original code stop nothing, pass them on.
   "Close it" does not confirm the assumptions: when they stand in the way, ask about each and record the answer. The user's answer at the
   consultation confirms the remaining assumptions of a `--yolo` run (`approve --by user`) only if
   they were listed there. Record the results of `manual` scenarios in `decisions.md` with who
   observed them.
 - **If the task came from the backlog, close the ticket first:** verify its `Done when` really is
-  met, then **move the ticket out of `BACKLOG.md` into `BACKLOG.done.md`** — cut it out whole,
-  paste it at the top of the archive and add a `**Closed:** <date from `date +%F`> · done ·
-  <branch or commit>` line; the `backlog` skill describes the file. Leave the
-  `<!-- last-id: BL-N -->` marker as it is — numbers are not recycled. If the condition is **not**
+  met, then `backlog.py close BL-7 --as done --why "<branch>"`. Do not move its text yourself.
+  If the condition is **not**
   met, leave the ticket in place, say which part is missing, and let the user decide. (A `--yolo`
   run does not reach this step on its own — it ends at the consultation and the user picks it up
-  from there.) Both edited files and `.sdlc/<ticket>/` go into the same commit as the feature.
+  from there.) The files it names and `.sdlc/<ticket>/` go into the same commit as the feature.
 - **Do not commit yourself.** Remind the user of the `/feature:commit` command.
 - After the commit run `sdlc.py finish`, then ask whether to push the branch. If yes:
   - `git push -u origin <branch>`

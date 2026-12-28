@@ -196,6 +196,16 @@ class Order(FactoryCase):
         self.do("start", "BL-1")
         self.turn("BL-1")
         self.assertEqual(self.job("BL-1")["branch"], "feature/BL-1-zluty-kun")
+        (self.repo / "backlog").mkdir()
+        (self.repo / "backlog" / "BL-2.md").write_text("# BL-2 — Second one\n**Priority:** low\n")
+        self.do("start", "BL-2")
+        self.tick()
+        self.assertIn("commit backlog/BL-2.md first", self.text("BL-2"))
+        self.git("add", "-A")
+        self.git("commit", "-qm", "b")
+        self.do("start", "BL-2")
+        self.turn("BL-2")
+        self.assertEqual(self.job("BL-2")["branch"], "feature/BL-2-second-one")
 
 
 class Turns(FactoryCase):
@@ -561,6 +571,7 @@ class Questions(FactoryCase):
     def test_a_finished_one_is_told_once_and_the_wait_ends_with_the_work(self):
         self.do("questions")
         self.finish("BL-1", "BL-2")
+        self.turn("BL-1", "BL-2")  # nobody moves the factory during the wait below
         with mock.patch.object(factory, "is_on", lambda _: True):
             self.assertIn("BL-1 is done · NEW", self.do("questions", "--wait"))
             self.assertIn("nothing waits for you\nnothing is running", self.do("questions", "--wait"))

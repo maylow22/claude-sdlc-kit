@@ -858,7 +858,7 @@ def build_state() -> dict:
         # test the board itself uses: a file that parses to nothing is not a backlog.
         "backlogs": sum(
             1 for r in {r for r in roots.values() if r}
-            if read_backlog(Path(r) / "BACKLOG.md")
+            if project_backlog(Path(r))[0]
         ),
         # the same question for the work view: did the `feature` plugin ever run here
         "runs": work.count(),
@@ -1111,23 +1111,49 @@ def build_stats() -> dict:
 # it. The structure is small and fixed - `##` is the priority, `###` a ticket - but the
 # words are not: the file is written in the language of the repo, so nothing here
 # matches on a label. `**Foo:** bar` is a field whatever `Foo` happens to say.
-TICKET_RE = re.compile(r"^###\s+([A-Za-z]{1,8}-\d+)\s*[-\u2013\u2014]\s*(.+?)\s*$")
+TICKET_RE = re.compile(r"^###\s+([A-Za-z][A-Za-z0-9]{0,7}-\d+)\b\s*(?:[:\u2013\u2014-]\s+)?(.*?)\s*$")
 FIELD_RE = re.compile(r"^\*\*(.+?):\*\*\s*(.*)$")
 LAST_ID_RE = re.compile(r"<!--\s*last-id:\s*([^\s>]+)\s*-->")
 COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+FENCE_RE = re.compile(r" {0,3}(?:(`{3,})[^`]*|(~{3,}).*)$")
 RULE_RE = re.compile(r"^-{3,}$")
 _backlog_cache: dict[str, tuple[float, dict]] = {}
 
 
-def parse_backlog(text: str) -> dict:
+def rows(text: str):
+    """(line, is it inside a block of code) - an example of a ticket is not a ticket. A fence
+    nobody closes is a plain line, or it would swallow every ticket below it."""
+    lines, fence = text.splitlines(), None
+    for i, line in enumerate(lines):
+        if fence:
+            yield line, True
+            if re.match(fence, line):
+                fence = None
+            continue
+        m = FENCE_RE.match(line)
+        if m:
+            mark = m.group(1) or m.group(2)
+            fence = r" {0,3}" + mark[0] + "{%d,}\\s*$" % len(mark)
+            if not any(re.match(fence, later) for later in lines[i + 1:]):
+                fence = None
+        yield line, bool(fence)
+
+
+def parse_backlog(text: str, one: bool = False) -> dict:
+    """`one`: a single ticket, so another heading in it is a part of its text."""
     sections: list[dict] = []
     ticket: dict | None = None
-    for line in text.splitlines():
-        if line.startswith("## "):
+    for line, code in rows(text):
+        if code:
+            if ticket:
+                ticket["body"].append(line)
+            continue
+        inside = one and ticket is not None
+        if line.startswith("## ") and not inside:
             sections.append({"title": line[3:].strip(), "tickets": []})
             ticket = None
             continue
-        m = TICKET_RE.match(line)
+        m = None if inside else TICKET_RE.match(line)
         if m:
             if not sections:  # a ticket above any priority heading still has to land
                 sections.append({"title": "", "tickets": []})
@@ -1156,6 +1182,78 @@ def parse_backlog(text: str) -> dict:
             "lastId": last.group(1) if last else None}
 
 
+# The other shape of a backlog: `backlog/BL-7.md`, a file per ticket. Two labels in it are fixed
+# in every language, because a program reads them: `Priority`, and `Closed` on a finished one.
+# The marker in its README tells it from a folder of the product that happens to be called so.
+FOLDER_MARK_RE = re.compile(r"<!--\s*sdlc-backlog:\s*([A-Za-z][A-Za-z0-9]*)\s*-->")
+FILE_TICKET_RE = re.compile(r"^#\s+([A-Za-z][A-Za-z0-9]{0,7}-\d+)\b\s*(?:[:\u2013\u2014-]\s+)?(.*?)\s*$")
+RANKS = ("high", "medium", "low")
+_ticket_cache: dict[str, tuple[int, dict]] = {}
+
+
+def backlog_folder(root: Path) -> bool:
+    try:
+        return bool(FOLDER_MARK_RE.search((root / "backlog" / "README.md").read_text(encoding="utf-8")))
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+def read_ticket(path: Path) -> dict | None:
+    """One file, read again only when it has changed."""
+    try:
+        stat = path.stat()
+        hit = _ticket_cache.get(str(path))
+        if not hit or hit[0] != stat.st_mtime_ns:
+            head, _, rest = path.read_text(encoding="utf-8-sig", errors="replace").partition("\n")
+            m = FILE_TICKET_RE.match(head)
+            if not m:
+                return None
+            # The same parser for the same prose; only the heading is one level higher.
+            data = parse_backlog(f"### {m.group(1)} - {m.group(2)}\n{rest}", one=True)
+            ticket = data["sections"][0]["tickets"][0]
+            # What decides stands right under the heading; further down it is an example.
+            top = re.match(r"\s*(?:.*\S.*(?:\n|$))*", rest).group()
+            ticket["labels"] = dict(reversed([f.groups() for x in top.splitlines() if (f := FIELD_RE.match(x.strip()))]))
+            ticket["mtime"] = stat.st_mtime
+            hit = _ticket_cache[str(path)] = (stat.st_mtime_ns, ticket)
+        return hit[1]
+    except (OSError, IndexError):
+        return None
+
+
+def read_folder(root: Path) -> tuple[dict, dict | None]:
+    """(open, closed) in the shape `parse_backlog` gives for the two files."""
+    sections: dict[str, list[dict]] = {}
+    closed, last, newest = [], None, 0.0
+    for path in (root / "backlog").glob("*-*.md"):
+        t = read_ticket(path)
+        if not t:
+            continue
+        newest = max(newest, t["mtime"])
+        number = int(t["id"].rpartition("-")[2])
+        last = max(last or (0, ""), (number, t["id"]))
+        labels = t["labels"]
+        if "Closed" in labels:
+            closed.append((labels["Closed"][:10], number, t))
+        else:
+            shown = {**t, "fields": [f for f in t["fields"] if f[0] != "Priority"]}
+            sections.setdefault(labels.get("Priority", "").lower(), []).append((number, shown))
+    order = sorted(sections, key=lambda s: (RANKS.index(s) if s in RANKS else len(RANKS), s))
+    open_ = {"sections": [{"title": f"{s} priority" if s in RANKS else s or "no priority",
+                           "tickets": [t for _, t in sorted(sections[s], key=lambda x: x[0])]} for s in order],
+             "count": sum(map(len, sections.values())), "lastId": last and last[1], "mtime": newest}
+    done = [t for *_, t in sorted(closed, key=lambda x: x[:2], reverse=True)]
+    return open_, {"sections": [{"title": "", "tickets": done}], "count": len(done), "lastId": None,
+                   "mtime": newest} if done else None
+
+
+def project_backlog(root: Path) -> tuple[dict | None, dict | None]:
+    """(open, closed), whichever shape the project keeps."""
+    if backlog_folder(root):
+        return read_folder(root)
+    return read_backlog(root / "BACKLOG.md"), read_backlog(root / "BACKLOG.done.md")
+
+
 def read_backlog(path: Path) -> dict | None:
     """Parsed only when the file has changed - the view is repainted every tick."""
     try:
@@ -1180,7 +1278,7 @@ def backlog_root(cwd: str, cache: dict[str, str | None]) -> str | None:
         return cache[cwd]
     root, p = None, Path(cwd) if cwd else None
     while p and p != p.parent:
-        if (p / "BACKLOG.md").is_file():
+        if (p / "BACKLOG.md").is_file() or backlog_folder(p):
             root = str(p)
             break
         if (p / ".git").exists():
@@ -1224,10 +1322,9 @@ def build_backlog() -> dict:
     procs = proc_table() if groups else {}
     projects = []
     for root, group in groups.items():
-        open_ = read_backlog(Path(root) / "BACKLOG.md")
+        open_, done = project_backlog(Path(root))
         if not open_:
             continue
-        done = read_backlog(Path(root) / "BACKLOG.done.md")
         # one branch per project, not per session: the sessions of a group share a root,
         # a root sits in one worktree, and a branch belongs to the worktree
         branch = git_branch(root, {})
@@ -2087,7 +2184,7 @@ function setSel(id){ blSel = id; save("blSel", id); }
 
 function board(d){
   if(!d.projects.length) return `<div class="bl-none">No open session sits in a project
-    with a <code>BACKLOG.md</code>. <code>/feature:backlog-init</code> sets one up.</div>`;
+    with a backlog. <code>/feature:backlog-init</code> sets one up.</div>`;
   let p = d.projects.find(x => x.root === blProj);
   if(!p){ p = d.projects[0]; setProj(p.root); }
   const groups = p.open.sections.map(s => [s.title, s.tickets, false]);

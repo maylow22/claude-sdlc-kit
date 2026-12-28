@@ -11,9 +11,50 @@ import subprocess
 import sys
 from pathlib import Path
 
-START = re.compile(r"(?=^#{2,3} )", re.M)
-TICKET = re.compile(r"### ([A-Za-z][A-Za-z0-9]*-\d+)\b")
-LAST = re.compile(r"^[ \t]*<!--\s*last-id:\s*([A-Za-z][A-Za-z0-9]*)-(\d+)\s*-->[ \t]*\n?", re.M)
+START = re.compile(r"#{2,3}[ \t]")
+TICKET = re.compile(r"###[ \t]+([A-Za-z][A-Za-z0-9]*-\d+)\b")
+LAST = re.compile(r"[ \t]*<!--\s*last-id:\s*([A-Za-z][A-Za-z0-9]*)-(\d+)\s*-->[ \t]*\n?")
+FENCE = re.compile(r" {0,3}(?:(`{3,})[^`]*|(~{3,}).*)$")
+
+
+def rows(text):
+    """(line, is it inside a block of code). A fence nobody closes is taken for a plain line."""
+    lines, fence = text.splitlines(keepends=True), None
+    for i, row in enumerate(lines):
+        if fence:
+            yield row, True
+            if re.match(fence, row):
+                fence = None
+            continue
+        found = FENCE.match(row.rstrip("\r\n"))
+        mark = found and (found.group(1) or found.group(2))
+        if mark:
+            fence = r" {0,3}" + mark[0] + "{%d,}\\s*$" % len(mark)
+            if not any(re.match(fence, later) for later in lines[i + 1:]):
+                fence = None
+        yield row, bool(fence)
+
+
+def split(text, start=START):
+    """At every heading, but not at a line of a block of code that only looks like one."""
+    out = [""]
+    for row, code in rows(text):
+        if not code and start.match(row):
+            out.append("")
+        out[-1] += row
+    return out
+
+
+def header(text):
+    """The labels of a ticket: from under its heading to the first empty line. The same words
+    further down are its text, an example for instance."""
+    out = []
+    for row, code in list(rows(text))[1:]:
+        if code or (not row.strip() and out):
+            break
+        if row.strip():
+            out.append(row)
+    return "".join(out)
 
 
 class Conflict(Exception):
@@ -23,9 +64,13 @@ class Conflict(Exception):
 def parse(text):
     """The parts in their order, {key: (section, text)}, and the last ID. The marker stands at the
     end of the file, inside whatever ticket happens to be the last."""
-    marks = LAST.findall(text)
+    marks, rest = [], []
+    for row, code in rows(text):
+        found = None if code else LAST.match(row)
+        marks += [found.groups()] if found else []
+        rest += [] if found else [row]
     parts, section = {}, "top"
-    for part in START.split(LAST.sub("", text)):
+    for part in split("".join(rest)):
         found = TICKET.match(part)
         key = found.group(1) if found else "top" if not part.startswith("## ") else \
             part.splitlines()[0].strip()

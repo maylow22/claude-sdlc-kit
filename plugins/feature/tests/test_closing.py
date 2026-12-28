@@ -1,5 +1,6 @@
 """Run from the repository root: python3 -m unittest discover plugins/feature/tests"""
 import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -15,6 +16,9 @@ import spend  # noqa: E402
 
 LINT, REVIEW, SECURITY, DOCS, E2E = (f"feature:{n}" for n in (
     "linter", "reviewer", "security-reviewer", "doc-writer", "e2e-tester"))
+
+
+BACKLOG = Path(__file__).resolve().parent.parent / "tools" / "backlog.py"
 
 
 def found(what="x is wrong", where="shop.py:3", agent=REVIEW):
@@ -202,9 +206,31 @@ class Close(ClosingCase):
         self.implement()
         self.assertEqual(move("BL-7")[0], 2)
         self.assertEqual(move("BL-70")[0], 0)
+        own = {"file_path": "backlog/BL-7.md", "new_string": "# BL-7 — T\n**Closed:** today\n"}
+        self.assertEqual(self.hook("PreToolUse", tool_name="Edit", tool_input=own)[0], 2)
+        own["new_string"] = "**Branch:** x"
+        self.assertEqual(self.hook("PreToolUse", tool_name="Edit", tool_input=own)[0], 0)
         self.checks()
         self.ok("final")
         self.assertEqual(move("BL-7")[0], 0)
+
+    def test_the_backlog_tool_closes_it_only_when_it_is_proven(self):
+        def close(how):
+            return subprocess.run([sys.executable, str(BACKLOG), "close", "BL-7", "--as", how],
+                                  cwd=self.repo, capture_output=True, text=True)
+
+        self.write("backlog/README.md", "<!-- sdlc-backlog: BL -->\n")
+        self.write("backlog/BL-7.md", "# BL-7 — T\n**Priority:** low\n")
+        self.agree()
+        self.implement()
+        done = close("done")
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("BL-7 cannot be closed", done.stderr)
+        self.checks()
+        self.ok("final")
+        done = close("done")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.ok("close")  # the closing itself is no change that would outdate the checks
 
     def test_doubts_about_the_original_code_are_said_and_do_not_stop_it(self):
         self.done()

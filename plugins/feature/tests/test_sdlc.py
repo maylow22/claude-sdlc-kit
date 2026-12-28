@@ -117,6 +117,18 @@ class Case(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertNotIn("not compared", out)
 
+    def test_ticket_with_a_file_of_its_own(self):
+        (self.root / "BACKLOG.md").unlink()
+        (self.root / "backlog").mkdir()
+        file = self.root / "backlog" / "BL-7.md"
+        file.write_text(f"# BL-7 — Export\n**Priority:** low\n\nWhy.\n\n**Done when:** {DOC['source']['text']}\n",
+                        encoding="utf-8")
+        code, out = self.run_tool("check")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("not compared", out)
+        file.write_text("# BL-7 — Export\n**Done when:** something else\n", encoding="utf-8")
+        self.fails("not the whole Done when of BL-7")
+
     def test_ticket_missing_in_backlog_is_a_note(self):
         (self.root / "BACKLOG.md").unlink()
         code, out = self.run_tool("check")
