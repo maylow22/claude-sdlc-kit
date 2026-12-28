@@ -1,6 +1,8 @@
 # Claude SDLC Kit a Claudemon
 ## Plán vývoje od zadání po prokázané splnění požadavků
 
+> **Neplatí, nestaví se podle něj.** Co z něj zbylo, je v [poznatcích z větve factory](poznatky-z-vetve-factory.md).
+
 Návrh k rozhodnutí · 24. 12. 2026 · [maylow22/claude-sdlc-kit](https://github.com/maylow22/claude-sdlc-kit)
 
 **Cíl první verze** — u každé změny chování ukázat, který požadavek ji vyvolal, jak se projevovalo původní chování a jaký výsledek má stejná kontrola nad finální změnou. Uživatel v Claudemonu rozklikne konkrétní důkaz. O uzavření rozhoduje člověk.
