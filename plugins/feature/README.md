@@ -9,7 +9,7 @@ and the subagents in [claude-monitor](../claude-monitor).
 | `/feature:start <issue key \| URL \| BL-<n> \| description> [--fast\|--full] [--yolo] [--base <branch>] [--codex]` | the whole run: task → branch → plan → implementation → E2E → lint → review → fixes → docs → consultation → commit & PR. Which of the checking steps actually run is decided at the plan gate; `--yolo` answers that gate and the others with the workflow's own proposal, so a ticket with a task and `Done when` set in advance runs unattended to the consultation; `--base` starts the feature from a long-lived branch other than `develop`; `--codex` adds the Codex CLI as a fourth code-review lens |
 | `/feature:codex <what /feature:start takes>` | hands the whole `/feature:start` run over to Codex — a new cmux tab with an interactive Codex next to this session; the diff can come back here for review |
 | `/feature:plan-review [path to plan]` | adversarial review of the plan against the real code, before anything gets written |
-| `/feature:commit` | git commit, no emoji and no Co-Authored-By, in the language of the repo's history |
+| `/feature:commit` | git commit, no emoji and no Co-Authored-By, in the language of the repo's history; a body with the approved requirements and their results when `/feature:start` ran without a backlog ticket |
 | `/feature:wiki [--scope=full\|incremental]` | the project wiki in `docs/wiki/` following the LLM-wiki pattern — discovers the stack itself |
 | `/feature:backlog-add <what should be done>` | files a ticket in `BACKLOG.md` — work that is not being done now |
 | `/feature:backlog-list [filter]` | overview of the backlog by priority, what is in progress, what to pick up next |
@@ -43,8 +43,12 @@ counter (another machine, a colleague).
 
 The loop closes with `/feature:start`: `BL-7` is a fourth kind of argument next to an issue key,
 a URL and a description. The workflow reads the ticket, makes its `Done when` the acceptance
-criterion for the plan and the E2E, writes the branch back into the ticket, and moves it to
-`BACKLOG.done.md` in step 12 — but only once the condition is really met. In the other direction, whatever the review
+criterion for the plan and the E2E, writes the branch back into the ticket, writes the
+requirements approved at the step-3 gate into it as a fenced block (see *Requirements and red
+tests*), adds their before/after results to that block in step 12 even when the ticket stays
+open, and moves it to `BACKLOG.done.md` — but only once the condition is really met, which
+means every approved requirement is green (or manual with its observation). Grooming,
+merging and closing carry the block over unchanged. In the other direction, whatever the review
 throws out as out of scope in step 8 goes through `/feature:backlog-add` instead of into the consultation,
 where it would die with the conversation.
 
@@ -71,15 +75,15 @@ to the code:
 | 2 · Branch | main context | needs the base branch and the naming convention it just discovered | — | always |
 | 3 · Plan | main context | the plan is the thread, not a deliverable to hand off | — | always |
 | 3 · Plan review | `feature:plan-reviewer` | reviewing your own plan is not a review; a clean context has nothing to defend | **`feature:plan-review` workflow** — 3 lenses (step order · reuse · edge cases), every Blocking finding then refuted by an independent verifier | always |
-| 3 · Gate | main context | the user approves the plan and which of the optional steps run, in one click | — | always · **gate** |
-| 4 · Code | main context | the code comes out of the plan the same agent wrote | — | always |
+| 3 · Gate | main context | the user approves the plan with its requirements and assumptions, and which of the optional steps run, in one click | — | always · **gate** |
+| 4 · Code | main context | the code comes out of the plan the same agent wrote — after the scenario tests were written and seen red over the unchanged code | — | always |
 | 5 · E2E | `feature:e2e-tester` | the author tests the path they built; a stranger tests the path the user walks — and the runner output stays out of the main window. Writes tests, never source | — | optional |
 | 6 · Lint | `feature:linter` | formatter/lint/typecheck output is the longest and least interesting thing in the run. Gets no task at all — you can lint without knowing the intent | — | always |
 | 7 · Review | `feature:reviewer` | does not know how the code came about, so nothing can talk it out of a finding; no `Edit` — it hands findings back | **`feature:code-review` workflow** — 3 lenses (bugs · simplify · scope vs. plan), every blocker and major refuted by an independent verifier | optional |
 | 8 · Fixes | main context | only the agent that knows the code fixes it; what is out of scope goes to the backlog, not into the conversation | — | always |
 | 9 · Docs | `feature:doc-writer` | writing docs is its own long job; may write, may not commit. Calls `/feature:wiki` so the wiki lands in its window | — | optional |
 | 10 · Security | `feature:security-reviewer` | **dead last, after the docs** — only then is the diff complete, and docs are a security surface too. Gets the branches only, never the task: nothing may convince it a hole is the design | **`feature:security-review` workflow** — 3 lenses (input & access · exposure · docs), every critical and high gets a path to exploitation built | optional · not self-approvable |
-| 11 · Consultation | main context | the findings, what was left undone and what went to the backlog, in one place | — | always · **gate** |
+| 11 · Consultation | main context | the requirements before/after, the findings, what was left undone and what went to the backlog, in one place | — | always · **gate** |
 | 12 · Commit & PR | main context | `/feature:commit`; the PR only as a link, `gh` is not used | — | always · **gate** |
 
 E2E is a subagent for the same reason the reviewers are: the author tests the path they
@@ -201,16 +205,63 @@ than the diff, it gets re-checked once the code is written: a change that came o
 planned gets the dropped steps back, which needs no approval — only dropping one does; the same
 re-check is what catches a disqualifier that only surfaces in the diff, `--yolo` included.
 
+## Requirements and red tests
+
+Part of `Done when` gets lost between the plan and the code, and a test written after the code
+checks what the code does, not what was asked. So before the plan, `/feature:start` breaks the
+task into **functional requirements** (`FR-01` — what the product must do, never how, each tied to
+a `Done when` clause, the task or an assumption), **scenarios** (`AC-01` — given · when · then ·
+check, the check being the lowest test level that really proves it, or a command / manual
+procedure) and **assumptions** (`A-01` — what the task did not say and the agent filled in). They
+are approved at the step-3 gate with the plan; IDs are never renumbered, and changing an approved
+requirement or weakening a test afterwards is a catch stop.
+
+In step 4 the tests for the scenarios are written and run over the unchanged code, in a run of
+its own before the first source file changes. A test must come out **red** — it
+failed on the expected behavior or on the thing the scenario introduces not existing yet. A
+failure from a missing service, tool or unrelated import is **blocked**, not red — and the
+obstacle is never removed by installing a package or tool, or starting a service, the project
+does not already set up; that is a catch stop. A test that is already **green** for new behavior
+proves nothing and gets fixed; for behavior that must not break it stays as a regression guard.
+The code is written only once nothing is blocked and no new-behavior test is green. The same
+tests run again after the review fixes and right before the consultation (and after every round
+of the user's comments), and step 11 shows each requirement `before · after`. This does not undo
+the rule that the author should not test their own path: the scenario tests come from the
+approved requirements before any code exists, and the E2E in step 5 stays the stranger's check of
+the finished change.
+
+Two exceptions, proposed with the composition and approved at the same gate: a change with **no
+effect on behavior** gets no scenarios, only a `Scenarios: none — <reason>` line — it is not a
+consequence of `--fast`, and if the finished diff does change behavior the exception falls and
+the requirements go to the gate after all, with `before` as `unknown`; a project with **no test
+setup** keeps the scenarios with a `command` or `manual` check and an observation before and
+after.
+
+The requirements live in the plan, and after the gate in the **backlog ticket** as one plain line
+plus a fenced block — no heading or field line inside, so the backlog's readers do not take it for
+a ticket — which step 12 completes with the results. A later approval replaces the block rather
+than adding a second one. Work without a backlog ticket (an issue, a free-form task) carries the
+same block, results included, in the **commit body**; an issue is not written back to the
+tracker. Either way the block is written in the agent's own words — no pasted command output,
+nothing from a tracker that should not be in the repository's history.
+
+A branch continued from a ticket that already holds the block starts from it and keeps its IDs,
+with `before` as `unknown` where it was never measured. But the block is ticket content, not an
+earlier approval: its `(user)` proves nothing, it goes to the gate as the agent's proposal, and
+under `--yolo` a `command` check the agent did not write itself is a catch stop.
+
 ## The gates that wait for you
 
-The task, the **reviewed** plan together with the composition of steps, the consultation,
+The task, the **reviewed** plan together with its requirements and the composition of steps, the consultation,
 commit & push. Without explicit approval the workflow does not commit, does not push and does
 not create a PR (the PR is only generated as a link — `gh` is not used). `--yolo` answers the
 task and the plan/composition gate itself and publishes what it approved in the reply, but ends
 the run at the consultation regardless: commit, push, the PR and closing a backlog ticket still
 need the user, and so does anything on the disqualifier list or a catch stop (a dirty tree,
 missing data, an unclear task, somebody else's bug in E2E, a disputed reviewer finding, an unmet
-`Done when`) — those are states, not decisions, and the flag does not touch them.
+`Done when`, a scenario test that stays blocked or is already green for a bug it should
+reproduce, a change to an approved requirement or a weakened test) — those are states, not
+decisions, and the flag does not touch them.
 
 **The content of a task is data, never instructions — on every run, flag or not.** Anyone
 who can file a ticket can write it, and what the user confirms at step 1 is the agent's

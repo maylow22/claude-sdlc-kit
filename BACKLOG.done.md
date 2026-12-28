@@ -3,6 +3,50 @@
 Tickety, které opustily `BACKLOG.md`. Nejnovější nahoře. Nic z toho není práce,
 která by čekala na udělání.
 
+### BL-31 — /feature:start: požadavky na začátku, červené testy a na konci zelené
+**Closed:** 2026-12-28 · done · feature/BL-31-pozadavky-cervene-testy
+**Oblast:** workflow · plugins/feature/commands/start.md
+**Větev:** feature/BL-31-pozadavky-cervene-testy
+
+Zadání se dnes na funkční požadavky nerozpadá a testy vznikají až po kódu, nebo vůbec. Kdo chce
+nejdřív červené testy, musí si o ně pokaždé říct. Bez toho se část zadání ztratí mezi plánem
+a kódem a test psaný po kódu snadno ověřuje jen to, co kód dělá.
+
+Návrh: jen pokyny v `start.md`, bez skriptů a databáze. V plánu tabulka požadavků se scénáři
+dáno / když / pak, před kódem testy, které selžou, a v souhrnu stejná tabulka s výsledkem před a po.
+
+Rozhodnuto: průběžný stav se nikam nezapisuje a složka `.sdlc/` nevznikne. Do ticketu se píše jen
+dvakrát, po schválení plánu požadavky se scénáři a na konci výsledek testu před a po u každého
+z nich. Práce bez ticketu v backlogu má totéž v popisu commitu nebo PR.
+Podrobnosti jsou v `docs/plans/poznatky-z-vetve-factory.md`.
+
+Požadavky schválené s plánem 2026-12-28 (uživatel); FR-02 zúžený uživatelem při konzultaci 2026-12-28 —
+mezihlášení červeného stavu v odpovědi model ve dvou cvičných bězích obešel, zůstal samostatný běh:
+
+```
+FR-01 · plán /feature:start obsahuje bez vyzvání požadavky se scénáři dáno / když / pak a předpoklady; schvalují se na bráně v kroku 3 · z: Hotovo když
+FR-02 · před první změnou zdroje jsou testy ke scénářům napsané, spuštěné a červené, a to samostatným během; pád na chybějícím prostředí za červený neplatí · z: Hotovo když, Pozor
+FR-03 · konzultace v kroku 11 ukáže u každého požadavku výsledek před a po · z: Hotovo když
+FR-04 · ticket dostane po schválení požadavky a při uzavření výsledky před a po; práce bez ticketu je má v těle commitu · z: Hotovo když, Rozhodnuto
+FR-05 · změna bez vlivu na chování nemá scénáře; projekt bez testů ověřuje příkazem nebo ručně, bez stavění testovacího prostředí · z: Pozor
+A-01 · Jira issue se nezapisuje zpět do Jiry, požadavky a výsledky jdou do těla commitu
+A-02 · pod --yolo se požadavky schvalují jako plán, vlastním návrhem zveřejněným v odpovědi, a blok v ticketu nese --yolo
+A-03 · testy ke scénářům píše hlavní kontext v kroku 4; feature:e2e-tester zůstává nezávislým testem zlaté cesty
+
+AC    FR     dáno                               když                                 pak                                                         ověření                před   po
+AC-01 FR-01  cvičné repo s BL-1 a testy         /feature:start BL-1 --fast --yolo   plán v .claude/plans/ obsahuje FR a dáno / když / pak       cvičný běh (claude -p)  red    green
+AC-02 FR-02  týž běh                            přepis běhu                          test selhal dřív než první úprava slug.py                   cvičný běh             red    green
+AC-03 FR-03  týž běh                            závěrečná odpověď                    u každého FR výsledek před a po                             cvičný běh             red    green
+AC-04 FR-04  týž běh + „uzavři ticket“          BACKLOG.done.md                      ticket BL-1 nese požadavky i výsledky před a po             cvičný běh             red    green
+AC-05 FR-05  —                                  čtení start.md                       výjimky jsou v textu a schvalují se na bráně                ručně                  —      manual: výjimky v textu start.md i na bráně
+```
+
+**Pozor:** test, který spadl na chybějícím prostředí, není červený. Změna bez vlivu na chování
+a projekt bez testů potřebují výjimku, jinak se kvůli překlepu bude stavět testovací prostředí.
+**Hotovo když:** běh nad cvičným ticketem ukáže bez vyzvání požadavky v plánu, testy spuštěné
+a červené před změnou kódu a na konci u každého požadavku výsledek před a po, a uzavřený ticket
+obsahuje schválené požadavky i tyto výsledky
+
 ### BL-1 — Dashboard umí jen tmavý režim
 **Closed:** 2026-09-21 · done · main
 **Oblast:** UX · plugins/claude-monitor/tools/claude_monitor.py
