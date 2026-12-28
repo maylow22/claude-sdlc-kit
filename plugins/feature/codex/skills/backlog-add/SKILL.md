@@ -1,6 +1,6 @@
 ---
 name: backlog-add
-description: "Files a ticket in the project backlog (BACKLOG.md) — work that is not being done now"
+description: "Files a ticket in the project backlog (backlog/ or BACKLOG.md) — work that is not being done now"
 ---
 
 This is the `/feature:backlog-add` command of this plugin. Codex migrates only short Claude Code commands to

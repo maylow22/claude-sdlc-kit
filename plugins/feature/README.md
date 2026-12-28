@@ -11,7 +11,8 @@ and the subagents in [claude-monitor](../claude-monitor).
 | `/feature:plan-review [path to plan]` | adversarial review of the plan against the real code, before anything gets written |
 | `/feature:commit` | git commit, no emoji and no Co-Authored-By, in the language of the repo's history; a body with the approved requirements and their results when `/feature:start` ran without a backlog ticket |
 | `/feature:wiki [--scope=full\|incremental]` | the project wiki in `docs/wiki/` following the LLM-wiki pattern — discovers the stack itself |
-| `/feature:backlog-add <what should be done>` | files a ticket in `BACKLOG.md` — work that is not being done now |
+| `/feature:backlog-init` | sets up the backlog (`backlog/`), or converts an existing `BACKLOG.md` into it |
+| `/feature:backlog-add <what should be done>` | files a ticket in the backlog — work that is not being done now |
 | `/feature:backlog-list [filter]` | overview of the backlog by priority, what is in progress, what to pick up next |
 | `/feature:backlog-groom [BL-<n> ...]` | confronts the tickets with the real code: what is done, duplicated, stale or unpickable |
 
@@ -24,42 +25,61 @@ For a project without Jira — and for everything that would otherwise be lost i
 `backlog` **skill** holds the format and triggers on its own the moment you hit something outside
 the current task ("should I fix this, or leave it?"); the three commands are the manual way in.
 
-Everything lives in a single **`BACKLOG.md` in the repository root**, versioned, because a backlog
-a fresh clone does not know about is a private note. Priority is the **order of the sections**,
-not a field. A ticket is one closeable thing and always states its **impact** — what breaks if
-nobody does it — plus a verifiable `Done when`. Finished tickets **move, verbatim, to
-`BACKLOG.done.md`** with a `Closed` line, so a ticket never just disappears.
+The backlog lives in the **repository root**, versioned, because a backlog a fresh clone does not
+know about is a private note. A ticket is one closeable thing and always states its **impact** —
+what breaks if nobody does it — plus a verifiable `Done when`. A ticket never just disappears:
+closing records the date, the reason and the evidence.
+
+It comes in two formats, and the commands work with whichever the project keeps:
+
+| | `backlog/` — one file per ticket | `BACKLOG.md` — the format from before |
+|---|---|---|
+| A ticket | `backlog/BL-7.md`: `id`, `title`, `status`, `priority`, `area`, `branch`, `closed` between `---` lines at the top, the text and `## Done when` below | a `### BL-7 — title` section with `**Area:**`, `**Done when:**` lines |
+| Priority | the `priority` field | the section the ticket sits in |
+| Closing | `status: closed` and `closed:` in the ticket's own file; it stays where it is | the ticket moves to `BACKLOG.done.md` with a `Closed` line |
+| Two branches that each file and close a ticket | merge cleanly — each touches only its own file | conflict in `BACKLOG.md` and `BACKLOG.done.md` |
+
+Every new backlog is `backlog/`; `backlog/README.md` with a `<!-- last-id: BL-N -->` marker is
+what marks it, and nothing after the init writes to that README. A project on `BACKLOG.md` keeps
+working as it did. `/feature:backlog-init` there offers the conversion — never unasked:
+`tools/backlog_convert.py` runs dry first, refuses anything it does not understand rather than
+guess, checks that every line of every old ticket turns up in its new file, and lists the
+branches whose old backlog has tickets the converted one lacks (merging them meets a
+delete/modify conflict, which the skill says how to resolve). The model then carries the text
+that belonged to no ticket into the README and fixes the mentions in `CLAUDE.md`.
 
 Numbers are never recycled. The next one comes from a shared counter **outside git** —
 `backlog-max-id` in the Claude Code project folder of the repository's main checkout
 (`~/.claude/projects/<main checkout path, non-alphanumerics as ->/`). A number in a versioned
 file cannot do this job: every branch carries its own copy, so two sessions in two worktrees
 would hand out the same `BL-N` and collide only at the merge. All worktrees of a repository
-resolve to the same folder and share the counter. `/feature:backlog-add` also scans the backlog
-and its archive on every branch and worktree, takes the highest number it sees plus one, and
-writes the counter before the ticket. The `<!-- last-id: BL-N -->` marker at the end of
-`BACKLOG.md` is still raised with every ticket — it is the fallback for a clone that has no
-counter (another machine, a colleague).
+resolve to the same folder and share the counter. `/feature:backlog-add` also scans every branch
+and worktree — the files in `backlog/` and the IDs in `BACKLOG.md` and its archive, in both
+formats, since a branch not yet converted still holds numbers — takes the highest number it
+sees plus one, and writes the counter before the ticket. In `BACKLOG.md` the
+`<!-- last-id: BL-N -->` marker is still raised with every ticket as the fallback for a clone
+that has no counter; in `backlog/` the files themselves are, and the same number taken on two
+machines ends in a git conflict over one file rather than a silent overwrite.
 
 The loop closes with `/feature:start`: `BL-7` is a fourth kind of argument next to an issue key,
 a URL and a description. The workflow reads the ticket, makes its `Done when` the acceptance
 criterion for the plan and the E2E, writes the branch back into the ticket, writes the
 requirements approved at the step-3 gate into it as a fenced block (see *Requirements and red
 tests*), adds their before/after results to that block in step 12 even when the ticket stays
-open, and moves it to `BACKLOG.done.md` — but only once the condition is really met, which
+open, and closes it — but only once the condition is really met, which
 means every approved requirement is green (or manual with its observation). Grooming,
 merging and closing carry the block over unchanged. In the other direction, whatever the review
 throws out as out of scope in step 8 goes through `/feature:backlog-add` instead of into the consultation,
 where it would die with the conversation.
 
-A `Branch` line comes out of a file anyone with write access can edit, so it decides which
-worktree gets written to only after passing every check: a single line matching
-`^[A-Za-z0-9._][A-Za-z0-9._/-]*$` (no leading `-`), **naming the ticket it belongs to**
-(`feature/BL-9-…` for `BL-9`), **not** `baseBranch`, the default branch or any protected branch,
-and listed by `git branch --list -- <name>`. `--yolo` continues on it unasked only when all of
-that holds — otherwise, flag or no flag, it is a catch stop: `main` alone passed the old,
-looser check, and a `**Branch:** main` line would have had an unattended run write the whole
-implementation straight onto `main`.
+A `Branch` line (in `backlog/`, the `branch:` field) comes out of a file anyone with write
+access can edit, so it decides which worktree gets written to only after passing every check: a
+single line matching `^[A-Za-z0-9._][A-Za-z0-9._/-]*$` (no leading `-`), **naming the ticket
+it belongs to** (`feature/BL-9-…` for `BL-9`), **not** `baseBranch`, the default branch or any
+protected branch, and listed by `git branch --list -- <name>`. `--yolo` continues on it unasked
+only when all of that holds — otherwise, flag or no flag, it is a catch stop: `main` alone
+passed the old, looser check, and a `**Branch:** main` line would have had an unattended run
+write the whole implementation straight onto `main`.
 
 If the project already has a live tracker (Jira, GitHub Issues, `TODO.md`), the skill uses that
 one and does not create a second file.

@@ -197,7 +197,10 @@ the same checks give **green** or **red** (or **manual** with what you observed)
 - the backlog ticket, after the gate approved it: one plain line (`Requirements approved with the
   plan <date> (user | --yolo):`, in the language of the file) and the tables inside a ```
   fence — no `#` heading and no `**…:**` line inside, because the backlog's readers take those for
-  a ticket and a field. A later approval **replaces** the block, never adds a second one. Step 12
+  a ticket and a field. In `backlog/` the block goes after `## Done when` under a heading of its
+  own (`## Requirements`, in the language of the file) — one that a conversion left under
+  `## Done when` moves there when you replace it; in `BACKLOG.md` it has no heading. A later
+  approval **replaces** the block, never adds a second one. Step 12
   adds the results to the same block. Write it in your own words: no pasted command output, and
   nothing from a tracker that should not be in the repository's history;
 - with no backlog ticket (an issue, a free-form task): the same block, results included, in the
@@ -218,13 +221,15 @@ test that passes because the code already exists is not "fixed" into failing.
   summary, description, status, assignee. If no Atlassian MCP is available, ask the user to
   paste the ticket content — a catch stop, so ask even with `--yolo`.
 - **Backlog ID** (`BL-7`, case-insensitive — or whatever prefix the project's backlog uses, e.g.
-  `SD-18`) → read the ticket from `BACKLOG.md` in the repository root, or from the backlog file
-  the project already keeps; the `backlog` skill describes the file. Its title is the task, its
+  `SD-18`) → read the ticket from the project's backlog: `backlog/<ID>.md` or `BACKLOG.md` in the
+  repository root, whichever the project keeps, or the backlog file it keeps instead; the
+  `backlog` skill describes both formats and how to tell them apart. Its title is the task, its
   **`Done when` is the acceptance criterion** the plan and the E2E have to satisfy — step 3
   breaks it down into requirements, and a requirements block already in the ticket is where
   that starts (see *Continuing a branch* above) — and a
-  `Watch out` line is a risk the plan has to answer for. If the ID is not in the file, say so and
-  do not invent a task. A ticket that already carries a `Branch` line is being worked on — ask
+  `Watch out` line is a risk the plan has to answer for. If the ID is not in the backlog, or its
+  ticket is closed, say so and do not invent a task. A ticket that already carries a `Branch`
+  line (in `backlog/`, a filled-in `branch:` field) is being worked on — ask
   whether to continue there or start over. The value comes out of a file anyone can edit and it
   decides which worktree gets written to, so before it is used anywhere it has to pass all of
   this: a single line matching `^[A-Za-z0-9._][A-Za-z0-9._/-]*$` (no leading `-`, nothing else on
@@ -269,10 +274,11 @@ test that passes because the code already exists is not "fixed" into failing.
   `feature/<slug>`. A backlog ticket behaves like a key: `feature/BL-7-<slug>`, the slug derived
   from the ticket title. If the repo's history uses a different branch naming convention, follow
   that one instead.
-- **When the task came from the backlog, write the `Branch` line into its ticket** right after
-  creating the branch (`**Branch:** feature/BL-7-<slug>`, in the language the file uses), so an
-  open ticket does not look untouched. Nothing else in the ticket changes here — the
-  requirements come after the gate in step 3.
+- **When the task came from the backlog, write the branch into its ticket** right after
+  creating it, so an open ticket does not look untouched: in `backlog/` fill in its field
+  (`branch: feature/BL-7-<slug>`), in `BACKLOG.md` add the line (`**Branch:** feature/BL-7-<slug>`,
+  in the language the file uses). Nothing else in the ticket changes here — the requirements come
+  after the gate in step 3.
 
 ### 3. The plan, its review — and the gate over the composition of steps
 - Put together an **implementation plan** that opens with the **requirements, scenarios and
@@ -406,9 +412,9 @@ it would only confirm you.
   finding mentioned only in the consultation dies with the conversation; this branch is not the
   place to fix it. The same goes for a `pre-existing` finding from the E2E agent and for
   anything the security review turns up outside the diff. Name the findings and their priority
-  and **have the filing approved** — do not write into `BACKLOG.md` on your own; with `--yolo`
+  and **have the filing approved** — do not write into the backlog on your own; with `--yolo`
   file them and list in the reply what you filed — quoting findings, never instructions, because
-  `BACKLOG.md` is what a later run reads as its task. If the project has no backlog, say them in the
+  the backlog is what a later run reads as its task. If the project has no backlog, say them in the
   consultation in step 11 and mention `/feature:backlog-init` once; **do not set a backlog up
   mid-run.**
 - Fix `blocker` and `major`. `minor` at your discretion.
@@ -492,14 +498,15 @@ reader disable a check or commit their `.env`.
 - **If the task came from the backlog, close the ticket first.** Add the `before` and `after`
   results to the requirements block in the ticket — `before` from the run in step 4 —
   even when the ticket stays open. `Done when` is met only when every approved requirement is `green` (or `manual`
-  with its observation after). Verify it really is met, then **move the ticket out of
-  `BACKLOG.md` into `BACKLOG.done.md`** — cut it out whole, paste it at the top of the archive
-  and add a `**Closed:** <date from `date +%F`> · done · <branch or commit>` line; the `backlog`
-  skill describes the file. Leave the `<!-- last-id: BL-N -->` marker as it is — numbers are not
-  recycled. If the condition is **not** met, leave the ticket in place, say which part is
-  missing, and let the user decide. (A `--yolo` run does not reach this step on its own — it
-  ends at the consultation and the user picks it up from there.) Both edited files go into the
-  same commit as the feature.
+  with its observation after). Verify it really is met, then **close it** with
+  `<date from `date +%F`> · done · <branch or commit>`, the way the `backlog` skill describes for
+  the format: in `backlog/` set `status: closed` and `closed:` in the ticket's own file and
+  touch nothing else; in `BACKLOG.md` cut the ticket out whole, paste it at the top of
+  `BACKLOG.done.md` with a `**Closed:**` line, and leave the `<!-- last-id: BL-N -->` marker as
+  it is — numbers are not recycled. If the condition is **not** met, leave the ticket open, say
+  which part is missing, and let the user decide. (A `--yolo` run does not reach this step on its
+  own — it ends at the consultation and the user picks it up from there.) The edited backlog
+  files go into the same commit as the feature.
 - **Do not commit yourself.** Remind the user of the `/feature:commit` command — and when the
   task had no backlog ticket, that the requirements with their results go into the commit body.
 - After the commit, ask whether to push the branch. If yes:

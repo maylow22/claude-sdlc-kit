@@ -44,7 +44,7 @@ link to pass on. Later: `claude plugin update claude-monitor@claude-kit` (a rest
 | Plugin | What it does |
 |---|---|
 | [claude-monitor](plugins/claude-monitor) | Live dashboard of every session on the machine — plan utilization, status, tokens, context occupancy, subagent tree. A second view is the backlog board of the projects the sessions sit in, with `copy` on the open ticket for the `/feature:start <id>` that takes it up. Starts itself at session start, serves on `http://127.0.0.1:8787/`. Safari's **Add to Dock** turns it into a standalone app, **Claudemon**, with its own icon. |
-| [feature](plugins/feature) | `/feature:start` — the whole run of a feature: task → branch → plan → implementation → E2E → lint → review → docs → security → commit & PR. Which of the checking steps run is proposed per change and approved at the plan gate (`--fast`/`--full`); `--yolo` takes the workflow's own proposal at every approval gate instead of asking, up to the consultation — except dropping security, which still needs the user. Plus standalone `/feature:plan-review`, `/feature:commit`, `/feature:wiki`, and an opt-in backlog (`/feature:backlog-init` sets it up, then `/feature:backlog-add`, `/feature:backlog-list`, `/feature:backlog-groom`) in a versioned `BACKLOG.md` for projects without Jira — once it is set up, findings outside the task get offered for filing — `/feature:start BL-7` picks a ticket up and moves it to `BACKLOG.done.md` once its `Done when` is met. |
+| [feature](plugins/feature) | `/feature:start` — the whole run of a feature: task → branch → plan → implementation → E2E → lint → review → docs → security → commit & PR. Which of the checking steps run is proposed per change and approved at the plan gate (`--fast`/`--full`); `--yolo` takes the workflow's own proposal at every approval gate instead of asking, up to the consultation — except dropping security, which still needs the user. Plus standalone `/feature:plan-review`, `/feature:commit`, `/feature:wiki`, and an opt-in backlog (`/feature:backlog-init` sets it up, then `/feature:backlog-add`, `/feature:backlog-list`, `/feature:backlog-groom`) in a versioned `backlog/`, one file per ticket, for projects without Jira (an older `BACKLOG.md` keeps working, and the init offers to convert it) — once it is set up, findings outside the task get offered for filing — `/feature:start BL-7` picks a ticket up and closes it once its `Done when` is met. |
 | [flow-status](plugins/flow-status) | A mod: a status line under the prompt with the topic the session works on, the step of the feature flow it stands at and the address of what the session started for you to try out (`◆ Levé menu konverzace  │  ▸ implementace 4/12  │  ⇗ http://localhost:5176`). The model names the topic, the address and its own steps through a tool; the steps `feature` runs in subagents are read off the calls. |
 
 ## The feature workflow at a glance
@@ -100,6 +100,19 @@ component inventory and token cost, `claude plugin tag` cuts a release tag `{nam
 
 For quick iteration without publishing, symlink the plugin into `~/.claude/skills/` — it
 auto-loads as `<name>@skills-dir`.
+
+### Tests
+
+A plugin's tests sit in `plugins/<name>/tests/`, stdlib `unittest` like the code. Run them from
+the repository checkout, not from an installed plugin: the two plugins' backlog tests reach into
+each other (the converter's tests load the dashboard's parser, the dashboard's end-to-end test
+runs the converter), and that end-to-end test also needs `git` and starts the dashboard as its
+own process.
+
+```bash
+python3 -m unittest discover -s plugins/claude-monitor/tests
+python3 -m unittest discover -s plugins/feature/tests
+```
 
 ### Versioning
 
