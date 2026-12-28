@@ -301,7 +301,9 @@ folder, on a branch of its own.
 |---|---|
 | `on`, `off`, `pause`, `resume` | the whole factory; after `off`, a crash or a restart of the computer, `on` goes on from the saved state |
 | `add`, `start` | `add` leaves a ticket in Ready, `start` lets it in with everything it waits for |
-| `status`, `read BL-3`, `say BL-3 "…"` | how it stands, what a ticket says or asks, your answer |
+| `questions` | everything that waits for you, from all the tickets, with the options; the longest waiting first |
+| `answer 12 1`, `answer 12 "…"` | your answer to question 12: an option, or your own words |
+| `status`, `read BL-3`, `say BL-3 "…"` | how it stands, all a ticket says, a message to it |
 | `pause BL-3` | back to Ready with its work kept, `start` goes on at the same step |
 | `refresh` | merges what is new in the base branch into tickets that are done, so that they can be merged too |
 | `discard BL-3`, `empty` | deletes the worktree, the local branch and the conversation, after it has shown you what goes |
@@ -309,6 +311,11 @@ folder, on a branch of its own.
 - **Your approvals stay yours.** A ticket that needs you ends its process and waits, at no cost. Your answer goes on
   in the same conversation. To step in yourself, `read` prints the `claude --resume` line; while you are there, the
   factory leaves the ticket alone.
+- **You need not look for questions.** The session you started the tickets from leaves `questions --wait` running in the
+  background. It wakes up when a ticket asks something, is done or cannot go on, and shows it to you.
+- **An answer belongs to a question, not to a ticket.** One that has been answered, replaced, or asked before the ticket
+  was moved onto a new base is refused. The factory writes your words into the decisions of the run itself, the agent
+  only gets them.
 - **It runs unattended**, with `--permission-mode auto` unless you give it other arguments, and with the hooks and
   MCP servers of the repository. Four tickets at once at most, `--parallel` changes that. The factory itself has no
   limit on money; `on -- --permission-mode auto --max-budget-usd 5` gives one to every turn.

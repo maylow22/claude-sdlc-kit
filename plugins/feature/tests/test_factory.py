@@ -47,6 +47,9 @@ if text.startswith("/feature:start"):
     subprocess.run([sys.executable, %r, "start", name, "--title", "t", "--base", base], check=True,
                    stdout=subprocess.DEVNULL)
     Path(name + ".txt").write_text("work")
+if "ask " in text:
+    subprocess.run([sys.executable, %r, "ask", "Which colour for " + name + "?", "--option", "red", "--option",
+                    "the blue one"], check=True, stdout=subprocess.DEVNULL)
 if "slowly" in text:
     time.sleep(60)
 if "commit it" in text:
@@ -54,7 +57,7 @@ if "commit it" in text:
     subprocess.run(["git", "commit", "-qm", name], check=True)
     sql("update run set state='done' where session=?", (sid,))
 print(json.dumps({"is_error": "limit" in text, "result": f"{name} heard: {text[-60:]}"}))
-''' % (sys.executable, str(factory.SDLC))
+''' % (sys.executable, str(factory.SDLC), str(factory.SDLC))
 
 
 class FactoryCase(unittest.TestCase):
@@ -483,6 +486,84 @@ class Handover(FactoryCase):
 
 class Died(BaseException):
     """The factory killed at one exact place."""
+
+
+class Questions(FactoryCase):
+    def setUp(self):
+        super().setUp()
+        self.do("start", "BL-1", "BL-2")
+        self.turn("BL-1", "BL-2")
+        for t in ("BL-1", "BL-2"):
+            self.do("say", t, "ask me")
+            self.until(lambda: self.question(t) and self.job(t)["turn"] == "ended")
+        self.one, self.two = self.question("BL-1"), self.question("BL-2")
+
+    def question(self, ticket):
+        with factory.opened() as db:
+            row = db.execute("select decision.id from decision join run on run.id=run where ticket=? and answered "
+                             "is null and withdrawn is null", (ticket,)).fetchone()
+            return row and str(row[0])
+
+    def decision(self, number):
+        with factory.opened() as db:
+            return db.execute("select * from decision where id=?", (number,)).fetchone()
+
+    def test_all_in_one_place_and_each_answer_to_its_ticket(self):
+        out = self.do("questions")
+        self.assertLess(out.index(f"question {self.one} · BL-1"), out.index(f"question {self.two} · BL-2"))
+        self.assertIn("  2. the blue one", out)
+        self.do("answer", self.two, "2", "but darker")
+        self.assertEqual(self.decision(self.two)["answer"], "the blue one — but darker")
+        self.assertEqual(self.decision(self.two)["answered_by"], "user")
+        self.assertIsNone(self.decision(self.one)["answer"])
+        self.assertNotIn("BL-2", self.do("questions"))
+        session = self.job("BL-2")["session"]
+        self.until(lambda: len(self.heard("BL-2")) == 3)
+        self.turn("BL-2")
+        self.assertIn("Which colour for BL-2?\":\n\nthe blue one — but darker", self.heard("BL-2")[-1]["text"])
+        self.assertEqual((self.job("BL-2")["session"], len(self.heard("BL-1"))), (session, 2))
+
+    def test_an_answer_to_something_else_is_refused(self):
+        self.do("answer", self.one, "green")
+        self.assertIn("has been answered: green", self.do("answer", self.one, "red", code=1))
+        self.assertIn("options 1 to 2", self.do("answer", self.two, "3", code=1))
+        self.assertIn("no question 999", self.do("answer", "999", "1", code=1))
+        self.do("say", "BL-2", "ask again")
+        self.until(lambda: self.question("BL-2") != self.two)
+        self.turn("BL-2")
+        self.assertIn("does not hold any more", self.do("answer", self.two, "1", code=1))
+
+    def test_answered_while_the_factory_is_off(self):
+        self.tick(False)
+        self.assertIn("is off", self.do("answer", self.one, "1"))
+        self.until(lambda: len(self.heard("BL-1")) == 3)
+
+    def test_waiting_returns_with_what_is_new(self):
+        self.do("questions")
+        self.do("start", "BL-3 slowly")
+        self.tick()
+        naps = []
+
+        def nap(_):
+            naps.append(1)
+            if len(naps) == 3:  # meanwhile another ticket comes with something
+                self.do("say", "BL-1", "ask once more")
+                self.until(lambda: self.question("BL-1") not in (None, self.one))
+                self.turn("BL-1")
+        real = time.sleep
+        with mock.patch.object(factory, "is_on", lambda _: True), \
+                mock.patch.object(factory.time, "sleep", lambda s: nap(s) if s == 2 else real(s)):
+            out = self.do("questions", "--wait")
+            self.assertEqual(len(naps), 3)
+            self.assertEqual(out.count("NEW"), 1)
+            self.assertIn(f"question {self.question('BL-1')} · BL-1", out)
+
+    def test_a_finished_one_is_told_once_and_the_wait_ends_with_the_work(self):
+        self.do("questions")
+        self.finish("BL-1", "BL-2")
+        with mock.patch.object(factory, "is_on", lambda _: True):
+            self.assertIn("BL-1 is done · NEW", self.do("questions", "--wait"))
+            self.assertIn("nothing waits for you\nnothing is running", self.do("questions", "--wait"))
 
 
 class Accidents(FactoryCase):

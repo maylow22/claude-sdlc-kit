@@ -3,6 +3,22 @@
 Tickety, které opustily `BACKLOG.md`. Nejnovější nahoře. Nic z toho není práce,
 která by čekala na udělání.
 
+### BL-18 — Fronta dotazů z běžících ticketů
+**Closed:** 2026-12-28 · done · claude/eloquent-rubin-wdzqbd
+**Oblast:** workflow · plugins/feature
+
+Při souběžném běhu čeká každý agent na odpověď ve svém okně a zapomenutý dotaz ticket zastaví.
+
+**Hotovo když:** dotazy a schválení ze dvou běžících ticketů jsou na jednom místě ve factory,
+odpověď dojde správnému ticketu, zapíše se do jeho rozhodnutí a ticket pokračuje ve stejné konverzaci
+
+**Řešení:** `factory.py questions` a `answer`. Odpovídá se na číslo dotazu, ne na ticket, takže zastaralá odpověď se odmítne.
+Do rozhodnutí ji zapisuje factory doslova, agent ji jen dostane. `questions --wait` běží na pozadí session a probudí ji, když je něco nového.
+
+- Živě se sonnetem: dva tickety a session, která je obsluhovala jen přes `/feature:factory`. Odpověď s dodatkem došla jednomu, druhý
+  čekal dál, a hlídání session samo probudilo u dalšího dotazu.
+- Nezkoušeno: dotaz přes dialog `AskUserQuestion` v obsluhující session, `claude -p` ho nemá.
+
 ### BL-17 — Software factory: program, který spouští tickety ve worktree
 **Closed:** 2026-12-27 · done · claude/eloquent-rubin-wdzqbd
 **Oblast:** workflow · plugins/feature

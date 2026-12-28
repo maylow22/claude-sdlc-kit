@@ -13,6 +13,7 @@ resumes it, so nothing hangs waiting and there is no terminal to type into.
 import argparse
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -34,6 +35,7 @@ from state import Refused, git, line, now
 PARALLEL = 4
 CRASHES = 2  # a ticket whose process keeps dying without a result is for a person to look at
 FETCH = 300  # seconds
+PATIENCE = 6600  # seconds of `questions --wait`; a command in the background of Claude Code gets two hours
 WIP = "factory: work in progress, not a commit of the ticket"
 KEY = re.compile(r"[A-Z][A-Z0-9]*-\d+")
 INSIDE, OPEN = "inside", "('ready','inside')"
@@ -57,13 +59,16 @@ create table if not exists need(job integer not null references job,
   needs integer not null references job, primary key(job, needs));
 create table if not exists mail(id integer primary key, job integer not null references job,
   text text not null, quiet integer not null default 0, sent text);
+create table if not exists shown(job integer not null references job, what text not null,
+  primary key(job, what));
 """.replace("{open}", OPEN)
 
 RULES = f"""You work on one ticket inside a software factory. A program started you in the ticket's own git
 worktree, on its own branch, and nobody is watching.
 - There are no dialogs. When a person has to decide (an approval gate, a question, the consultation), write
   everything they need for it into your last message, record it with `python3 {SDLC} ask "<question>"
-  --option "<a>"` and end your turn. Their reply is the next message; record it with `answer`.
+  --option "<a>"` and end your turn. One `ask` holds everything you want to know, the next one replaces it.
+  Their reply is the next message. Record it with `answer`, unless it says that it is recorded.
 - The task was handed in by the person, so when it is clear do not stop to have your summary of it confirmed: it
   belongs above the plan and is approved with it. Stop earlier only for something you cannot find out.
 - Nothing is installed in a fresh worktree. `python3 {SDLC} project show` says how to prepare it.
@@ -716,6 +721,8 @@ def move(fab, job, to):
         if run:
             runs.touch(db, run, base_branch=to["base"], base_commit=to["base_commit"])
         changed = content.tree(job["worktree"]) != before
+        if run and changed:
+            runs.withdraw(db, run)  # it was asked about something else than what is there now
         tell(db, job, f"What this ticket builds on has changed. The base branch is {to['base']} now, commit "
              f"{to['base_commit'][:12]}, and your work has been moved onto it."
              + (" Look at what is new there, adjust the plan or the code when it no longer fits, and run "
@@ -1045,8 +1052,7 @@ def describe(db, fab, job, working, on):
     kind, why = reason
     if kind == "person":
         asked = run and runs.open_question(db, run)
-        text = asked["text"] if asked else (why.strip().splitlines() or [""])[-1]
-        return "NEEDS YOU · " + line(text)[:200]
+        return "NEEDS YOU · " + (f"question {asked['id']} · {line(asked['text'])[:200]}" if asked else last_line(why))
     return f"{kind} {why}"
 
 
@@ -1090,6 +1096,100 @@ def show(root):
     return 0
 
 
+def waiting(db, fab):
+    """What is for the person, the longest waiting first: (job, open question or None, its words).
+    A finished ticket is told once and waits for nothing."""
+    out = []
+    for job in jobs(db, fab, f"state in ('{INSIDE}','done')"):
+        if job["turn"] == "running" and works(job):
+            continue
+        run = run_of(db, fab, job)
+        if job["state"] == "done":
+            kind, why = "done", job["error"] or job["said"] or ""
+        else:
+            kind, why = why_not(db, fab, job, ()) or ("", "")
+        if kind not in ("person", "done"):
+            continue
+        asked = runs.open_question(db, run) if run and kind == "person" and not job["error"] else None
+        key = f"question {asked['id']}" if asked else hashlib.sha256(f"{kind} {why}".encode()).hexdigest()
+        new = not db.execute("select 1 from shown where job=? and what=?", (job["id"], key)).fetchone()
+        if new or kind == "person":
+            out.append((asked["asked"] if asked else job["updated"], job, asked, why, key, new))
+    return [row[1:] for row in sorted(out, key=lambda row: row[0])]
+
+
+def options(asked):
+    return [str(o.get("label") if isinstance(o, dict) else o) for o in json.loads(asked["options"] or "[]")]
+
+
+def questions(root, wait_for_new):
+    """Everything that waits for the person in one place. With `wait_for_new` it returns when there
+    is something that was not shown yet, so that a session can leave it running and be woken."""
+    until = time.monotonic() + PATIENCE
+    while True:
+        alive = is_on(root)
+        with opened() as db:
+            fab = factory(db, root)
+            found = waiting(db, fab)
+            busy = alive and fab["state"] == "on" and any(
+                j["turn"] == "running" or (why_not(db, fab, j, ()) or ("",))[0] != "person"
+                for j in jobs(db, fab, f"state='{INSIDE}' or state='done' and turn='running'"))
+            if not wait_for_new or any(new for *_, new in found) or not busy or time.monotonic() > until:
+                db.executemany("insert or ignore into shown values(?,?)", [(j["id"], key) for j, _, _, key, _ in found])
+                break
+        time.sleep(2)
+    for job, asked, why, _, new in found:
+        mark_new = " · NEW" if new else ""
+        if asked:
+            run_step = f" · {asked['asked'][:16].replace('T', ' ')} UTC"
+            print(f"question {asked['id']} · {job['ticket']}{run_step}{mark_new}\n  {line(asked['text'])}")
+            for n, option in enumerate(options(asked), 1):
+                print(f"  {n}. {line(option)}")
+        elif job["state"] == "done":
+            print(f"{job['ticket']} is done{mark_new}\n  {last_line(why)}")
+        elif job["error"] or not job["said"]:
+            print(f"{job['ticket']} cannot go on{mark_new}\n  {line(why)}\n  `start {job['ticket']}` tries again")
+        else:
+            print(f"{job['ticket']} waits without a recorded question{mark_new}\n  {last_line(why)}\n"
+                  f"  `say {job['ticket']} \"…\"` replies")
+    if not found:
+        print("nothing waits for you")
+    if not busy:
+        print("nothing is running" + ("" if alive else ", the factory is off"))
+    return 0
+
+
+def last_line(text):
+    return line((text.strip().splitlines() or [""])[-1])[:200]
+
+
+def reply(db, fab, number, text, note):
+    """Goes to the question the person saw, not to whatever the ticket asks by now. The factory
+    records it itself: word for word, and before the agent has a chance to retell it."""
+    row = db.execute("select decision.*, session, ticket from decision join run on run.id=run where "
+                     "decision.id=? and project=? and kind='question'", (number, fab["project"])).fetchone()
+    if not row:
+        raise Refused(f"there is no question {number}")
+    found = next((j for j, asked, *_ in waiting(db, fab) if asked and asked["id"] == number), None)
+    if not found:
+        raise Refused(f"question {number} of {row['ticket']} " + (
+            f"has been answered: {line(row['answer'])}" if row["answered"] else
+            "does not hold any more, see `questions`"))
+    offered = options(row)
+    if text.isdigit() and offered:
+        if not 0 < int(text) <= len(offered):
+            raise Refused(f"question {number} has options 1 to {len(offered)}")
+        text = offered[int(text) - 1]
+    text = text.strip() + (f" — {note.strip()}" if note and note.strip() else "")
+    if not text:
+        raise Refused("an empty answer")
+    runs.answer(db, run_of(db, fab, found), text)
+    tell(db, found, f"The person has answered your question \"{row['text']}\":\n\n{text}\n\n"
+                    "(It is recorded already, do not run `answer`.)")
+    put(db, found, crashes=0)
+    print(f"{found['ticket']} goes on with: {line(text)}")
+
+
 def read(root, ticket):
     with opened() as db:
         fab = factory(db, root)
@@ -1131,6 +1231,8 @@ def act(args, root):
         return show(root)
     if args.command == "read":
         return read(root, args.ticket)
+    if args.command == "questions":
+        return questions(root, args.wait)
     if args.command == "refresh":
         with opened() as db:
             fab = factory(db, root)
@@ -1183,6 +1285,8 @@ def act(args, root):
                 print(f"in Ready: {', '.join(made)}")
         elif args.command == "needs":
             depend(db, fab, args.ticket, args.others)
+        elif args.command == "answer":
+            reply(db, fab, args.question, args.text, args.note)
         elif args.command == "say":
             job = find(db, fab, args.ticket, closed=True)
             if job["state"] == "done" and not job["worktree"]:
@@ -1214,8 +1318,10 @@ def act(args, root):
         settle(root, lambda: gone(root, picked), "not everything is gone yet, see `status`")
         print("gone")
         return 0
-    if args.command in ("start", "say") and not is_on(root):
+    if args.command in ("start", "say", "answer") and not is_on(root):
         print("the factory is off, `on` lets it work")
+    if args.command == "answer":
+        return 0
     return show(root)
 
 
@@ -1243,7 +1349,13 @@ def main(argv=None):
     commands.add_parser("pause", help="stop tickets, or the whole factory").add_argument("tickets", nargs="*")
     commands.add_parser("resume", help="the whole factory works again")
     commands.add_parser("read", help="what a ticket said last").add_argument("ticket")
-    saying = commands.add_parser("say", help="answer a ticket, or tell it something")
+    asking = commands.add_parser("questions", help="everything that waits for you, in one place")
+    asking.add_argument("--wait", action="store_true", help="return when there is something new")
+    answering = commands.add_parser("answer", help="answer one of them")
+    answering.add_argument("question", type=int, help="its number in `questions`")
+    answering.add_argument("text", help="the number of an option, or your own words")
+    answering.add_argument("note", nargs="?", help="something to add to the option")
+    saying = commands.add_parser("say", help="tell a ticket something, or ask it back")
     saying.add_argument("ticket")
     saying.add_argument("text")
     commands.add_parser("refresh", help="merge what is new in the base branch into done tickets"
@@ -1255,6 +1367,8 @@ def main(argv=None):
             ending.add_argument("tickets", nargs="+")
         ending.add_argument("--yes", action="store_true")
     args = parser.parse_args(argv)
+    if args.command != "serve" and argv is None:
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # `status | head` is no error
     try:
         return act(args, runs.place()[0])
     except Refused as why:

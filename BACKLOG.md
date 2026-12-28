@@ -62,16 +62,6 @@ i vyprázdnit, na mobilu se nic neposouvá do strany, cizí stránka
 akci nevyvolá, staré okno neschválí novou revizi, animace běží jen u ticketu, který opravdu pracuje,
 a při stovkách hotových ticketů zůstane diagram čitelný
 
-### BL-18 — Fronta dotazů z běžících ticketů
-**Oblast:** workflow · plugins/feature
-
-Při souběžném běhu čeká každý agent na odpověď ve svém okně a zapomenutý dotaz ticket zastaví.
-Závisí na BL-17.
-Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P10.
-
-**Hotovo když:** dotazy a schválení ze dvou běžících ticketů jsou na jednom místě ve factory,
-odpověď dojde správnému ticketu zapíše se do jeho rozhodnutí a ticket pokračuje ve stejné konverzaci
-
 ### BL-19 — Rozpad story, závislosti a společné ověření
 **Oblast:** workflow · plugins/feature
 
