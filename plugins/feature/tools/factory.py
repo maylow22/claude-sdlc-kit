@@ -30,6 +30,7 @@ from pathlib import Path
 import content
 import project
 import state as runs
+import ticket as shape
 from state import Refused, git, line, now
 
 PARALLEL = 4
@@ -245,22 +246,6 @@ def must(*args, cwd):
     return done.stdout.strip()
 
 
-def merging(root):
-    """Git options that make it merge backlogs by tickets. Nothing is written into the repository;
-    the attributes of the user come along, because git reads one such file."""
-    file = home(root) / "attributes"
-    theirs = git("config", "--path", "core.attributesFile", cwd=root) or \
-        Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", "git", "attributes")
-    text = ""
-    with contextlib.suppress(OSError):
-        text = Path(theirs).read_text(encoding="utf-8") + "\n"
-    text += "".join(f"{name} merge=sdlc-backlog\n" for name in content.BACKLOGS)
-    if not file.exists() or file.read_text(encoding="utf-8") != text:
-        file.write_text(text, encoding="utf-8")
-    driver = " ".join(map(shlex.quote, (sys.executable, str(SDLC.with_name("backlog_merge.py")))))
-    return ("-c", f"core.attributesFile={file}", "-c", f"merge.sdlc-backlog.driver={driver} %O %A %B")
-
-
 def fetch(root):
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_SSH_COMMAND": "ssh -oBatchMode=yes"}
     with contextlib.suppress(subprocess.TimeoutExpired):
@@ -309,13 +294,13 @@ def squashed(root, commit, tip):
         return False
     brought = git("rev-list", "--first-parent", "-n", "100", f"{fork}..{tip}", "--",
                   ":(literal)" + files.split("\0")[0], cwd=root) or ""
-    return any(git(*merging(root), "merge-tree", "--write-tree", c, commit, cwd=root)
+    return any(git("merge-tree", "--write-tree", c, commit, cwd=root)
                == git("rev-parse", c + "^{tree}", cwd=root) for c in brought.split())
 
 
 def clash(root, one, other, base=None, cwd=None):
     """The files two branches cannot be merged in. Free to ask: nothing is checked out."""
-    done = subprocess.run(["git", *merging(root), "merge-tree", "--write-tree", "--name-only",
+    done = subprocess.run(["git", "merge-tree", "--write-tree", "--name-only",
                            "--no-messages", *([f"--merge-base={base}"] if base else []), one, other],
                           cwd=cwd or root, capture_output=True, text=True)
     return done.stdout.split("\n\n")[0].splitlines()[1:] if done.returncode == 1 else []
@@ -358,7 +343,7 @@ def rebase(root, worktree, old, new):
         return
     pack(worktree)
     try:
-        must(*merging(root), "-c", "commit.gpgsign=false", "rebase", "-q", "--onto", new, old, cwd=worktree)
+        must("-c", "commit.gpgsign=false", "rebase", "-q", "--onto", new, old, cwd=worktree)
     except Refused:
         files = git("diff", "--name-only", "--diff-filter=U", cwd=worktree) or "its files"
         with contextlib.suppress(Refused):
@@ -376,7 +361,12 @@ def slug(text, words=6):
     return "-".join(re.findall(r"[a-z0-9]+", plain)[:words])[:48].strip("-")
 
 
-def heading(text, key):
+def titled(name, text, key):
+    """The title of the ticket when this text of that file has it."""
+    if name.startswith(content.FOLDER):
+        with contextlib.suppress(shape.Bad):
+            return shape.parse(text or "")[0].get("title")
+        return None
     found = re.search(r"^#{1,4}\s+" + re.escape(key) + r"\b[\s:—–-]*(.*)$", text or "", re.M)
     return found and found.group(1).strip()
 
@@ -384,11 +374,13 @@ def heading(text, key):
 def title_of(root, commit, key):
     """The title of a backlog ticket, None when the key belongs to another tracker."""
     for name in (f"{content.FOLDER}/{key}.md", *content.BACKLOGS):
-        title = heading(git("show", f"{commit}:{name}", cwd=root), key)
+        title = titled(name, git("show", f"{commit}:{name}", cwd=root), key)
         if title is not None:
+            if name in content.OLD:
+                raise Refused(f"{name} has to be converted first, one file per ticket: `/feature:backlog-init`")
             return title
         with contextlib.suppress(OSError, UnicodeDecodeError):
-            if heading(Path(root, name).read_text(encoding="utf-8"), key) is not None:
+            if titled(name, Path(root, name).read_text(encoding="utf-8"), key) is not None:
                 raise Refused(f"{key} is in {name} of this folder, but not in the commit the worktree "
                               f"is made of; commit {name} first")
     return None
@@ -844,7 +836,7 @@ def refresh(fab, job):
         files = clash(root, "HEAD", tip, shared, place)
         if files:
             raise Refused(f"it and {base} disagree in {line(', '.join(files))}")
-        tree = must(*merging(root), "merge-tree", "--write-tree", f"--merge-base={shared}", "HEAD", tip,
+        tree = must("merge-tree", "--write-tree", f"--merge-base={shared}", "HEAD", tip,
                     cwd=place)
         done = must("commit-tree", tree, "-p", "HEAD", "-p", tip, "-m",
                     f"Merge {base} into {job['branch']}", cwd=place)

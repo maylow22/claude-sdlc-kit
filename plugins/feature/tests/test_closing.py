@@ -121,7 +121,7 @@ class Close(ClosingCase):
     def test_paperwork_changes_nothing(self):
         self.done()
         self.write(".sdlc/BL-7/summary.md", "s")
-        self.write("BACKLOG.done.md", "### BL-7 — T\n")
+        self.write("backlog/BL-7.md", "x\n")
         self.ok("close")
 
     def test_a_broken_test_of_somebody_else_does_not_count_but_a_new_one_does(self):
@@ -197,19 +197,16 @@ class Close(ClosingCase):
         self.ask("it does not hold, the input is ours")
         self.ok("close")
 
-    def test_the_archive_takes_the_ticket_only_when_it_is_proven(self):
-        def move(ticket):
+    def test_a_hand_closes_the_ticket_only_when_it_is_proven(self):
+        def move(ticket, new="status: closed\nclosed: today\n"):
             return self.hook("PreToolUse", tool_name="Edit", tool_input={
-                "file_path": "BACKLOG.done.md", "new_string": f"### {ticket} — T\n"})
+                "file_path": f"backlog/{ticket}.md", "new_string": new})
 
         self.agree()
         self.implement()
         self.assertEqual(move("BL-7")[0], 2)
         self.assertEqual(move("BL-70")[0], 0)
-        own = {"file_path": "backlog/BL-7.md", "new_string": "# BL-7 — T\n**Closed:** today\n"}
-        self.assertEqual(self.hook("PreToolUse", tool_name="Edit", tool_input=own)[0], 2)
-        own["new_string"] = "**Branch:** x"
-        self.assertEqual(self.hook("PreToolUse", tool_name="Edit", tool_input=own)[0], 0)
+        self.assertEqual(move("BL-7", "status: open\nbranch: x\nclosed:\n---\nx")[0], 0)
         self.checks()
         self.ok("final")
         self.assertEqual(move("BL-7")[0], 0)
@@ -220,7 +217,7 @@ class Close(ClosingCase):
                                   cwd=self.repo, capture_output=True, text=True)
 
         self.write("backlog/README.md", "<!-- sdlc-backlog: BL -->\n")
-        self.write("backlog/BL-7.md", "# BL-7 — T\n**Priority:** low\n")
+        self.write("backlog/BL-7.md", "---\nid: BL-7\ntitle: T\nstatus: open\npriority: low\n---\nx\n")
         self.agree()
         self.implement()
         done = close("done")
@@ -411,7 +408,7 @@ class Tree(ClosingCase):
         second = content.tree(self.repo)
         self.assertNotEqual(first, second)
         self.assertIn("?? new.py", closing.runs.git("status", "--porcelain", cwd=self.repo))
-        self.write("BACKLOG.md", "1")
+        self.write("backlog/BL-8.md", "1")
         self.write(".sdlc/x", "1")
         self.write("__pycache__/x", "1")
         self.assertEqual(content.tree(self.repo), second)

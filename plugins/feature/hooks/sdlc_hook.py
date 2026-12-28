@@ -45,7 +45,7 @@ def before_edit(db, run, given):
     file = in_worktree(run, given)
     if file is None or file.parts[0] == ".sdlc":
         return
-    if str(file) in ("BACKLOG.done.md", f"{content.FOLDER}/{run['ticket']}.md"):
+    if str(file) == f"{content.FOLDER}/{run['ticket']}.md":
         before_closing(db, run, given)
         return
     if content.is_backlog(file) or str(file) == tracker(run):
@@ -63,10 +63,9 @@ def before_edit(db, run, given):
 
 
 def before_closing(db, run, given):
-    """The ticket moves to the archive only when it is proven; another ticket may go there freely."""
+    """The ticket is closed only when it is proven; another one is not the business of this run."""
     text = given.get("new_string") or given.get("content") or ""
-    own = given.get("file_path", "").endswith(f"{content.FOLDER}/{run['ticket']}.md")
-    if re.search(r"^\*\*Closed:\*\*" if own else r"^###\s+" + re.escape(run["ticket"]) + r"(?![\w-])", text, re.M):
+    if re.search(r"""^(status:\s*["']?closed|closed:[ \t]*\S)""", text, re.M):
         problems = sdlc.unproven(db, run)
         if problems:
             raise state.Refused(f"{run['ticket']} cannot be closed: {'; '.join(problems)}")

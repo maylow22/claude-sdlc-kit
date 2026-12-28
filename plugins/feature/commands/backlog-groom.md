@@ -28,8 +28,8 @@ it probably turned out. For each ticket, one verdict:
   state what changed.
 - **ok** — leave it alone.
 
-Tickets with a `Branch` line: check whether the branch exists. Gone plus the condition met means
-**done**; gone with the condition unmet means an abandoned attempt — propose clearing the line.
+Tickets with a `branch`: check whether the branch exists. Gone plus the condition met means
+**done**; gone with the condition unmet means an abandoned attempt — propose clearing it.
 
 ### 2. Present it and wait
 
@@ -42,12 +42,11 @@ not sure about goes into the table as **ok** with a note, not as a closure.
 
 Only what was approved:
 
-- **close finished and stale tickets**: `backlog.py close BL-<n> --as done|stale --why "<evidence>"`. The text stays,
-  with a `Closed` line. Never delete a ticket, and never leave it crossed out.
+- **close finished and stale tickets**: `backlog.py close BL-<n> --as done|stale --why "<evidence>"`. The text stays.
+  Never delete a ticket, and never leave it crossed out.
 - merge duplicates into one ticket; the one that loses is closed `--as "duplicate of BL-<n>"`
-- rewrite unpickable ones and change the priority of mispriced ones: in `backlog/BL-<n>.md` it is the `Priority` line,
-  in a `BACKLOG.md` the section the ticket stands in
-- in a `BACKLOG.md` **never lower the `<!-- last-id: BL-N -->` marker** — numbers are not recycled
+- change the priority of mispriced ones: `backlog.py set BL-<n> priority high`
+- rewrite unpickable ones in `backlog/BL-<n>.md`, below the second `---`
 - clear the branch of an abandoned attempt: `backlog.py branch BL-<n>`
 
 Then say in three lines what changed, how many tickets are left and how many were closed. **Do not commit** — leave it

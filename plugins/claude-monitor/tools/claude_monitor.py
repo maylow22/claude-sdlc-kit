@@ -854,12 +854,8 @@ def build_state() -> dict:
         "context": sum(s["context"] for s in sessions),
         "work": work_today(),
         # how many open projects have a backlog at all - on a machine with none the board
-        # would be an empty page behind a tab, so the page leaves the tab out. The same
-        # test the board itself uses: a file that parses to nothing is not a backlog.
-        "backlogs": sum(
-            1 for r in {r for r in roots.values() if r}
-            if project_backlog(Path(r))[0]
-        ),
+        # would be an empty page behind a tab, so the page leaves the tab out
+        "backlogs": len({r for r in roots.values() if r}),
         # the same question for the work view: did the `feature` plugin ever run here
         "runs": work.count(),
     }
@@ -1106,138 +1102,78 @@ def build_stats() -> dict:
     }
 
 
-# --- The project backlog (the `feature` plugin's `backlog` skill describes the file) ---
-# BACKLOG.md is prose, written for a human and for the model; the dashboard only reads
-# it. The structure is small and fixed - `##` is the priority, `###` a ticket - but the
-# words are not: the file is written in the language of the repo, so nothing here
-# matches on a label. `**Foo:** bar` is a field whatever `Foo` happens to say.
-TICKET_RE = re.compile(r"^###\s+([A-Za-z][A-Za-z0-9]{0,7}-\d+)\b\s*(?:[:\u2013\u2014-]\s+)?(.*?)\s*$")
-FIELD_RE = re.compile(r"^\*\*(.+?):\*\*\s*(.*)$")
-LAST_ID_RE = re.compile(r"<!--\s*last-id:\s*([^\s>]+)\s*-->")
-COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
-FENCE_RE = re.compile(r" {0,3}(?:(`{3,})[^`]*|(~{3,}).*)$")
-RULE_RE = re.compile(r"^-{3,}$")
-_backlog_cache: dict[str, tuple[float, dict]] = {}
-
-
-def rows(text: str):
-    """(line, is it inside a block of code) - an example of a ticket is not a ticket. A fence
-    nobody closes is a plain line, or it would swallow every ticket below it."""
-    lines, fence = text.splitlines(), None
-    for i, line in enumerate(lines):
-        if fence:
-            yield line, True
-            if re.match(fence, line):
-                fence = None
-            continue
-        m = FENCE_RE.match(line)
-        if m:
-            mark = m.group(1) or m.group(2)
-            fence = r" {0,3}" + mark[0] + "{%d,}\\s*$" % len(mark)
-            if not any(re.match(fence, later) for later in lines[i + 1:]):
-                fence = None
-        yield line, bool(fence)
-
-
-def parse_backlog(text: str, one: bool = False) -> dict:
-    """`one`: a single ticket, so another heading in it is a part of its text."""
-    sections: list[dict] = []
-    ticket: dict | None = None
-    for line, code in rows(text):
-        if code:
-            if ticket:
-                ticket["body"].append(line)
-            continue
-        inside = one and ticket is not None
-        if line.startswith("## ") and not inside:
-            sections.append({"title": line[3:].strip(), "tickets": []})
-            ticket = None
-            continue
-        m = None if inside else TICKET_RE.match(line)
-        if m:
-            if not sections:  # a ticket above any priority heading still has to land
-                sections.append({"title": "", "tickets": []})
-            ticket = {"id": m.group(1), "title": m.group(2), "fields": [], "body": []}
-            sections[-1]["tickets"].append(ticket)
-            continue
-        if ticket is None:
-            continue
-        f = FIELD_RE.match(line.strip())
-        if f:  # a field is a field wherever it sits - `Branch` is appended later
-            ticket["fields"].append([f.group(1), f.group(2)])
-            continue
-        # `<!-- last-id -->` and a `---` rule belong to the file, not to the last
-        # ticket that happens to stand above them. Blank lines stay - they are what
-        # separates the paragraphs.
-        line = COMMENT_RE.sub("", line)
-        if not RULE_RE.match(line.strip()):
-            ticket["body"].append(line)
-    count = 0
-    for sec in sections:
-        for t in sec["tickets"]:
-            t["body"] = "\n".join(t["body"]).strip()
-            count += 1
-    last = LAST_ID_RE.search(text)
-    return {"sections": sections, "count": count,
-            "lastId": last.group(1) if last else None}
-
-
-# The other shape of a backlog: `backlog/BL-7.md`, a file per ticket. Two labels in it are fixed
-# in every language, because a program reads them: `Priority`, and `Closed` on a finished one.
-# The marker in its README tells it from a folder of the product that happens to be called so.
+# --- The project backlog (the `feature` plugin's `backlog` skill describes it) ---
+# `backlog/BL-7.md`, a file per ticket: `key: value` lines between two `---`, below them prose.
+# What decides is read from the fields alone, so an example in the prose is never taken for one.
+# The marker in the README tells it from a folder of the product that happens to be called so.
 FOLDER_MARK_RE = re.compile(r"<!--\s*sdlc-backlog:\s*([A-Za-z][A-Za-z0-9]*)\s*-->")
-FILE_TICKET_RE = re.compile(r"^#\s+([A-Za-z][A-Za-z0-9]{0,7}-\d+)\b\s*(?:[:\u2013\u2014-]\s+)?(.*?)\s*$")
+FIELD_RE = re.compile(r"^([a-z][a-z0-9_-]*):(?:\s+(.*))?$")
 RANKS = ("high", "medium", "low")
 _ticket_cache: dict[str, tuple[int, dict]] = {}
 
 
-def backlog_folder(root: Path) -> bool:
+def has_backlog(root: Path) -> bool:
     try:
         return bool(FOLDER_MARK_RE.search((root / "backlog" / "README.md").read_text(encoding="utf-8")))
     except (OSError, UnicodeDecodeError):
         return False
 
 
+def parse_ticket(text: str) -> dict | None:
+    head, *rest = text.splitlines()
+    if head.strip() != "---":
+        return None
+    fields: dict[str, str] = {}
+    for i, line in enumerate(rest):
+        if line.strip() == "---":
+            shown = [[k, v] for k, v in fields.items() if v and k not in ("id", "title", "status", "priority")]
+            return {"id": fields.get("id", ""), "title": fields.get("title", ""), "status": fields.get("status", ""),
+                    "priority": fields.get("priority", ""), "closed": fields.get("closed", ""),
+                    "branch": fields.get("branch", ""), "fields": shown, "body": "\n".join(rest[i + 1:]).strip()}
+        if m := FIELD_RE.match(line.rstrip()):
+            value = (m.group(2) or "").strip()
+            if len(value) > 1 and value[0] == value[-1] == "'":
+                value = value[1:-1].replace("''", "'")
+            elif value.startswith('"'):
+                try:
+                    value = str(json.loads(value))
+                except ValueError:
+                    pass
+            fields[m.group(1)] = value
+    return None
+
+
 def read_ticket(path: Path) -> dict | None:
-    """One file, read again only when it has changed."""
+    """One file, read again only when it has changed - the view is repainted every tick."""
     try:
         stat = path.stat()
         hit = _ticket_cache.get(str(path))
         if not hit or hit[0] != stat.st_mtime_ns:
-            head, _, rest = path.read_text(encoding="utf-8-sig", errors="replace").partition("\n")
-            m = FILE_TICKET_RE.match(head)
-            if not m:
+            ticket = parse_ticket(path.read_text(encoding="utf-8-sig", errors="replace") or "\n")
+            if not ticket or ticket["id"] != path.stem:
                 return None
-            # The same parser for the same prose; only the heading is one level higher.
-            data = parse_backlog(f"### {m.group(1)} - {m.group(2)}\n{rest}", one=True)
-            ticket = data["sections"][0]["tickets"][0]
-            # What decides stands right under the heading; further down it is an example.
-            top = re.match(r"\s*(?:.*\S.*(?:\n|$))*", rest).group()
-            ticket["labels"] = dict(reversed([f.groups() for x in top.splitlines() if (f := FIELD_RE.match(x.strip()))]))
             ticket["mtime"] = stat.st_mtime
             hit = _ticket_cache[str(path)] = (stat.st_mtime_ns, ticket)
         return hit[1]
-    except (OSError, IndexError):
+    except OSError:
         return None
 
 
-def read_folder(root: Path) -> tuple[dict, dict | None]:
-    """(open, closed) in the shape `parse_backlog` gives for the two files."""
-    sections: dict[str, list[dict]] = {}
+def read_backlog(root: Path) -> tuple[dict, dict | None]:
+    """(open, closed): the open ones in a section per priority, the closed ones newest first."""
+    sections: dict[str, list[tuple]] = {}
     closed, last, newest = [], None, 0.0
     for path in (root / "backlog").glob("*-*.md"):
         t = read_ticket(path)
-        if not t:
+        number = path.stem.rpartition("-")[2]
+        if not t or not number.isdecimal():
             continue
         newest = max(newest, t["mtime"])
-        number = int(t["id"].rpartition("-")[2])
-        last = max(last or (0, ""), (number, t["id"]))
-        labels = t["labels"]
-        if "Closed" in labels:
-            closed.append((labels["Closed"][:10], number, t))
+        last = max(last or (0, ""), (int(number), t["id"]))
+        if t["status"] == "closed":
+            closed.append((t["closed"][:10], int(number), t))
         else:
-            shown = {**t, "fields": [f for f in t["fields"] if f[0] != "Priority"]}
-            sections.setdefault(labels.get("Priority", "").lower(), []).append((number, shown))
+            sections.setdefault(t["priority"], []).append((int(number), t))
     order = sorted(sections, key=lambda s: (RANKS.index(s) if s in RANKS else len(RANKS), s))
     open_ = {"sections": [{"title": f"{s} priority" if s in RANKS else s or "no priority",
                            "tickets": [t for _, t in sorted(sections[s], key=lambda x: x[0])]} for s in order],
@@ -1247,30 +1183,6 @@ def read_folder(root: Path) -> tuple[dict, dict | None]:
                    "mtime": newest} if done else None
 
 
-def project_backlog(root: Path) -> tuple[dict | None, dict | None]:
-    """(open, closed), whichever shape the project keeps."""
-    if backlog_folder(root):
-        return read_folder(root)
-    return read_backlog(root / "BACKLOG.md"), read_backlog(root / "BACKLOG.done.md")
-
-
-def read_backlog(path: Path) -> dict | None:
-    """Parsed only when the file has changed - the view is repainted every tick."""
-    try:
-        mtime = path.stat().st_mtime
-    except OSError:
-        return None
-    hit = _backlog_cache.get(str(path))
-    if not hit or hit[0] != mtime:
-        try:
-            data = parse_backlog(path.read_text(encoding="utf-8", errors="replace"))
-        except OSError:
-            return None
-        data["mtime"] = mtime
-        hit = _backlog_cache[str(path)] = (mtime, data)
-    return hit[1]
-
-
 def backlog_root(cwd: str, cache: dict[str, str | None]) -> str | None:
     """The backlog lives in the repository root, which is not always the session's
     cwd - so walk up for it, but never out of the repository."""
@@ -1278,7 +1190,7 @@ def backlog_root(cwd: str, cache: dict[str, str | None]) -> str | None:
         return cache[cwd]
     root, p = None, Path(cwd) if cwd else None
     while p and p != p.parent:
-        if (p / "BACKLOG.md").is_file() or backlog_folder(p):
+        if has_backlog(p):
             root = str(p)
             break
         if (p / ".git").exists():
@@ -1289,23 +1201,19 @@ def backlog_root(cwd: str, cache: dict[str, str | None]) -> str | None:
 
 
 def live_tickets(open_: dict, branch: str | None) -> list[str]:
-    """Ids of the open tickets somebody is sitting on right now - the ones carrying a field
-    whose value *is* the branch the worktree is on (`**Branch:** feature/BL-7-x`, backticks
-    allowed). Not a field that merely mentions it: `parse_backlog` calls every `**Foo:** bar`
-    line a field, prose included, so a ticket warning that "merge do `main` must stay green"
-    would otherwise claim to be in progress the moment anybody sits on `main`.
+    """Ids of the open tickets somebody is sitting on right now - the ones whose `branch` *is* the
+    branch the worktree is on.
 
-    The flag is returned beside the tickets, never written into them: `read_backlog` hands
-    out the very dict it keeps in `_backlog_cache`, so a flag set once would outlive the
+    The flag is returned beside the tickets, never written into them: `read_ticket` hands
+    out the very dict it keeps in `_ticket_cache`, so a flag set once would outlive the
     branch - and mutating it would race the `json.dumps` the GET path runs under the lock.
 
-    `BACKLOG.done.md` is deliberately not searched: a closed ticket cannot be in progress,
-    and it keeps its `Branch` field when it moves to the archive - so a merged branch nobody
-    has deleted yet would light up the ticket it finished."""
+    Only the open ones: a closed ticket keeps its `branch`, so a merged one nobody has deleted
+    yet would light up the ticket it finished."""
     if not branch:
         return []
     return [t["id"] for sec in open_["sections"] for t in sec["tickets"]
-            if any(v.replace("`", "").strip() == branch for _, v in t["fields"])]
+            if t["branch"] == branch]
 
 
 def build_backlog() -> dict:
@@ -1322,9 +1230,7 @@ def build_backlog() -> dict:
     procs = proc_table() if groups else {}
     projects = []
     for root, group in groups.items():
-        open_, done = project_backlog(Path(root))
-        if not open_:
-            continue
+        open_, done = read_backlog(Path(root))
         # one branch per project, not per session: the sessions of a group share a root,
         # a root sits in one worktree, and a branch belongs to the worktree
         branch = git_branch(root, {})
@@ -1602,7 +1508,8 @@ h1{font-size:16px;margin:0 0 16px;font-weight:650}
 .tk-f{font-size:12.5px;color:var(--dim)}
 .tk-f b{color:var(--fg);font-weight:550}
 .tk-b{font-size:13px;color:var(--dim);margin-top:8px;max-width:78ch}
-.tk-b p{margin:0 0 8px}
+.tk-b p,.tk-b ul{margin:0 0 8px}
+.tk-b ul{padding-left:18px}
 .tk-b pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;
           overflow-x:auto;font-size:11.5px;margin:0 0 8px}
 .tk-b code,.tk-f code{background:var(--bar2);border-radius:4px;padding:0 3px;font-size:11.5px}
@@ -2083,7 +1990,7 @@ function card(s, now){
 }
 
 // The backlog is the same file the model reads - a ticket is prose, so render it as
-// prose. No labels are hardcoded: whatever `**Foo:**` the file uses is what shows up.
+// prose. No field is hardcoded: whatever stands between the `---` lines is what shows up.
 const md = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>")
                       .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
 
@@ -2122,17 +2029,24 @@ function sayMd(text){
 // inline-code regex let loose across one swallows the rest of the ticket.
 function body(t){
   const out = [];
-  let para = [], pre = null;
-  const flush = () => { if(para.length){ out.push(`<p>${md(para.join(" "))}</p>`); para = []; } };
+  let para = [], list = [], pre = null;
+  const flush = () => {
+    if(para.length){ out.push(`<p>${md(para.join(" "))}</p>`); para = []; }
+    if(list.length){ out.push(`<ul>${list.map(l => `<li>${md(l)}</li>`).join("")}</ul>`); list = []; }
+  };
   for(const line of t.body.split("\n")){
     if(line.trimStart().startsWith("```")){
       if(pre === null){ flush(); pre = []; }
       else { out.push(`<pre>${esc(pre.join("\n"))}</pre>`); pre = null; }
       continue;
     }
+    const s = line.trim(), li = s.match(/^[-*+]\s+(.*)/), h = s.match(/^#{1,6}\s+(.*)/);
     if(pre !== null) pre.push(line);
-    else if(line.trim()) para.push(line.trim());
-    else flush();
+    else if(h){ flush(); out.push(`<p><b>${md(h[1])}</b></p>`); }
+    else if(li){ if(para.length) flush(); list.push(li[1]); }
+    else if(!s) flush();
+    else if(list.length) list[list.length - 1] += " " + s;  // a bullet wrapped in the file
+    else para.push(s);
   }
   if(pre !== null) out.push(`<pre>${esc(pre.join("\n"))}</pre>`);  // unclosed fence
   flush();
@@ -2885,7 +2799,7 @@ const VIEWS = ["sessions", "work", "backlog", "stats"];
 let view = load("view", "sessions");
 if(!VIEWS.includes(view)) view = "sessions";
 
-// The board is only meaningful where an open project has a BACKLOG.md; on a machine with
+// The board is only meaningful where an open project has a backlog; on a machine with
 // none the tab opens an empty page, so it is not shown at all. The answer arrives with the
 // first poll, which is a tick away - so the last one is remembered, otherwise the tab would
 // flicker in or out on every load.

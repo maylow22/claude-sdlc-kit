@@ -15,11 +15,11 @@ not asked for it, do not run it.
 ### 1. Is there already a backlog?
 
 - **`backlog/README.md` with `<!-- sdlc-backlog: … -->`** → it is set up, say so and **stop**.
-- **`BACKLOG.md`** → it works as it is. Its weakness: every finished ticket moves between the same two files, so
-  branches that ran side by side do not merge. Offer the conversion, see step 6, and **stop** when the user does
-  not want it.
+- **`BACKLOG.md`** → the shape from before, no command works with it any more. Offer the conversion, see step 6, and
+  **stop** when the user does not want it.
 - **Another file the project keeps instead** (`TODO.md`, `serviceDesk.md`, `ISSUES.md`) → say which and **stop**.
-  That file is the backlog, with its name, its layout and its ID prefix.
+  That file is the backlog, with its name, its layout and its ID prefix. When its tickets stand under `### SD-18 — title`
+  and the user wants them here, step 6 converts it too, with `--file serviceDesk.md`.
 
 ### 2. Is there a live tracker?
 
@@ -75,7 +75,9 @@ current task will be offered for the backlog.
    would end in a conflict, which git may put into `backlog/<ID>.md` because it takes the file for a renamed one. When
    the tool asks for the priority of a section it does not know, the user decides: `--section "Bugs=high"`. What it
    refuses, correct in `BACKLOG.md` with the user's consent and commit it; never convert by hand around it.
-2. After the user agrees, `backlog.py convert --yes`. Every ticket keeps its number, text and priority, open or closed.
+2. After the user agrees, `backlog.py convert --yes`. Every ticket keeps its number, text and priority, open or closed;
+   its labels (`Area`, `Branch`, `Closed`, `Done when`, also in Czech) become fields and headings. For an open ticket it names
+   as one without `Done when`, propose the condition.
    What belonged to no ticket is at the end of `backlog/README.md`; leave there what still holds, such as what goes to
    which tracker, and drop what described the old files.
 3. Replace `BACKLOG.md` in `CLAUDE.md` and in the docs where they describe the convention. Links to a single ticket now

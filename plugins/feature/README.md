@@ -60,19 +60,21 @@ For a project without Jira — and for everything that would otherwise be lost i
 the current task ("should I fix this, or leave it?"); the three commands are the manual way in.
 
 Every ticket is **a file of its own, `backlog/BL-<n>.md`**, versioned, because a backlog a fresh clone does not know
-about is a private note. Its priority is a line in it (`high`, `medium`, `low`). A ticket is one closeable thing and
-always states its **impact** — what breaks if nobody does it — plus a verifiable `Done when`. A finished one stays where
-it is and gets a `Closed` line, so a ticket never just disappears and two tickets finished side by side never touch the
-same file: their branches merge with a plain `git merge`. The overview by priority is put together when somebody asks.
+about is a private note. At its top are the fields (`status`, `priority`, `area`, `branch`, `closed`), `key: value` between
+two lines of `---`; below them is the text for people. A program reads only the fields, so an example in the text cannot
+be taken for one. A ticket is one closeable thing and always states its **impact** — what breaks if nobody does it — plus a
+verifiable condition under `## Done when`. A finished one stays where it is with `status: closed`, so a ticket never just
+disappears and two tickets finished side by side never touch the same file: their branches merge with a plain `git merge`.
+The overview by priority is put together when somebody asks.
 
-`tools/backlog.py` does the reading and writing: `list [word] [--closed]`, `show`, `add`, `branch`, `close`. The folder
+`tools/backlog.py` does the reading and writing: `list [word] [--closed]`, `show`, `add`, `set`, `branch`, `close`. The folder
 counts as a backlog only with the marker `<!-- sdlc-backlog: BL -->` in its `README.md`, a product may have a folder of
 that name too.
 
-**An older project keeps `BACKLOG.md` and `BACKLOG.done.md`** and everything works with them as before, only every
-finished ticket moves between the same two files, so branches that ran side by side conflict there. `/feature:backlog-init`
-offers the conversion and never does it unasked. Every ticket keeps its number, text and priority; what is lost is the
-order within one priority. Merge the branches that changed the old files first, the tool names them.
+**The shape from before, `BACKLOG.md` with `BACKLOG.done.md`, is not supported any more**, only converted once:
+`/feature:backlog-init` offers it and never does it unasked. Until then the commands of the backlog say so and do nothing.
+Every ticket keeps its number, text and priority; what is lost is the order within one priority. Merge the branches that
+changed the old files first, the tool names them.
 
 Numbers are never recycled. The next one comes from a shared counter **outside git** —
 `backlog-max-id` in the Claude Code project folder of the repository's main checkout
@@ -87,13 +89,13 @@ in step 12 — but only once the condition is really met. In the other direction
 throws out as out of scope in step 8 goes through `/feature:backlog-add` instead of into the consultation,
 where it would die with the conversation.
 
-A `Branch` line comes out of a file anyone with write access can edit, so it decides which
+The `branch` of a ticket comes out of a file anyone with write access can edit, so it decides which
 worktree gets written to only after passing every check: a single line matching
 `^[A-Za-z0-9._][A-Za-z0-9._/-]*$` (no leading `-`), **naming the ticket it belongs to**
 (`feature/BL-9-…` for `BL-9`), **not** `baseBranch`, the default branch or any protected branch,
 and listed by `git branch --list -- <name>`. `--yolo` continues on it unasked only when all of
 that holds — otherwise, flag or no flag, it is a catch stop: `main` alone passed the old,
-looser check, and a `**Branch:** main` line would have had an unattended run write the whole
+looser check, and a `branch: main` would have had an unattended run write the whole
 implementation straight onto `main`.
 
 If the project already has a live tracker (Jira, GitHub Issues, `TODO.md`), the skill uses that
@@ -329,10 +331,6 @@ folder, on a branch of its own.
 - **A ticket begun by hand can be handed over** with `start` once its session is closed. From the main folder its
   branch moves into a worktree with everything uncommitted; when that cannot be done whole, nothing changes. Files
   ignored by git (`.env`, `node_modules`) stay behind.
-- **Backlogs of the older shape merge by tickets.** Every finished ticket leaves `BACKLOG.md` for the top of
-  `BACKLOG.done.md`, so any two that ran side by side conflict there although nobody disagrees. Inside the factory
-  `tools/backlog_merge.py` merges these files. GitHub does not know it: after you merge one PR, `refresh` the others
-  and push them. With a file per ticket none of this is needed.
 - **`status` says which finished tickets will not merge together**, and in which files, before anybody tries.
 - A worktree the factory made goes away by itself when the ticket is merged and nothing is uncommitted in it.
 - A ticket whose process dies three times in a row, or that hits a usage limit, waits for you: `start` it again.

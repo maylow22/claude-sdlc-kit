@@ -2,7 +2,7 @@
 name: backlog
 description: Keeps work that is not being done now in the project's versioned backlog, one file per ticket — both a finding you hit outside the current task and a feature you intend to build later. The backlog is opt-in: it exists in a project only once /feature:backlog-init has set it up, and where it is active, a finding gets offered for filing rather than only mentioned. Use when you run into a previous bug, stale documentation, a weakness, debt or an idea that does not belong in the current task — and whenever you catch yourself asking "should I fix this, or leave it?". Also on requests like "file a ticket", "add it to the backlog", "set up a backlog", "what is left to do", "go through the backlog".
 metadata:
-  version: 2.0.0
+  version: 3.0.0
 ---
 
 # Backlog
@@ -39,7 +39,8 @@ work gets parked.
 
 1. **`backlog/<ID>.md` in the repository root.** They must be **versioned** — a backlog a fresh clone
    does not know about is just a private note.
-2. **An older project has `BACKLOG.md`** and `BACKLOG.done.md` instead. That works too, see *The older shape*.
+2. **`BACKLOG.md` is the shape from before.** Nothing works with it, `/feature:backlog-init` converts it; **never without
+   being asked**.
 3. If the project already has a live tracker (Jira, GitHub Issues, `TODO.md`, an older
    `serviceDesk.md`), **use that one** and do not create this file — keep its filename, its
    section layout and its **existing ID prefix** (`SD-18` stays `SD-`), because renaming it would
@@ -53,8 +54,8 @@ The backlog exists in a project only once someone has set it up. **`/feature:bac
 only command that creates one**; nothing else brings a backlog into a project that does not
 have one — not a finding, not `/feature:backlog-add`, not the end of a `/feature:start` run.
 
-**The active backlog is `backlog/README.md` with its marker**, a `BACKLOG.md`, or the tracker file the
-project already keeps. One of them exists → the project has a backlog. Nothing exists → it does not, and the
+**The active backlog is `backlog/README.md` with its marker**, or the tracker file the
+project already keeps. Either exists → the project has a backlog. Nothing exists → it does not, and the
 right move is to offer the init in one sentence, not to create it.
 
 Two reasons for the switch. A backlog that turns up in a diff unasked is noise for the
@@ -97,33 +98,43 @@ decides only **how** it gets offered.
 `backlog/BL-3.md`:
 
 ```markdown
-# BL-3 — Monitor: switch polling to SSE
-**Priority:** medium
-**Area:** performance · plugins/claude-monitor/tools/claude_monitor.py
+---
+id: BL-3
+title: "Monitor: switch polling to SSE"
+status: open
+priority: medium
+area: performance · plugins/claude-monitor/tools/claude_monitor.py
+branch:
+closed:
+---
 
 The dashboard polls once a second even when nothing happens — with 8 open sessions it keeps
 the CPU busy and the fan on. It grows linearly with the number of sessions.
 
-**Done when:** the dashboard updates without polling and idle CPU stays under 1 %
+## Done when
+
+the dashboard updates without polling and idle CPU stays under 1 %
 ```
 
-Use the tool, `python3 "${CLAUDE_PLUGIN_ROOT}/tools/backlog.py"`: `list`, `show`, `add`, `branch`, `close`. It knows
-both shapes and takes the numbers. Edit a file by hand only to change its words or its priority.
+- **Between the lines of `---` are the fields**, `key: value`, each on one line. A program reads only these, so whatever
+  the text below shows as an example decides nothing. A value with `: ` or starting with a sign is in double quotes,
+  because GitHub reads the fields as YAML; the tool does that by itself.
+- `status` is `open` or `closed`, `priority` is `high`, `medium` or `low`, `branch` is filled in by `/feature:start`, so an
+  open ticket does not look untouched, `closed` says when and why.
+- **Below them is the text.** `## Done when` is the one heading that is required and that a program looks for. After it
+  there may be others, `## Solution` for instance.
+- `**Watch out:** <a known trap — what this change invalidates elsewhere>`: write it into the ticket the moment you know
+  it. That is where it gets looked for, not in a conversation log.
 
-Two optional lines, only when they carry something:
+Use the tool, `python3 "${CLAUDE_PLUGIN_ROOT}/tools/backlog.py"`: `list`, `show`, `add`, `set`, `branch`, `close`. Edit by
+hand only the text. A file it cannot read is left out of the list with the reason; repair it.
 
-- `**Watch out:** <a known trap — what this change invalidates elsewhere>` — write it into the
-  ticket the moment you know it. That is where it gets looked for, not in a conversation log.
-- `**Branch:** feature/BL-3-monitor-sse` — added by `/feature:start` when it picks the ticket
-  up, so an open ticket does not look untouched.
-
-**Write it in the language the repo uses** (its commits, its README). What a program reads is the same in every
-language: the file name, the heading `# <ID> — `, `Priority` (`high`, `medium`, `low`), `Branch` and `Closed`,
-the last three right under the heading, before the first empty line.
+**Write the text in the language the repo uses** (its commits, its README). The names of the fields, their fixed values and
+`## Done when` are the same in every language.
 
 ## Rules for a ticket
 
-- **Priority is a line in the ticket.** There is no order within one priority.
+- **Priority is a field of the ticket.** There is no order within one priority.
 - **One ticket is one thing** that can be closed. "Go through security" is not a ticket.
 - **Always state the impact** — what breaks, or what is lost, if nobody does it. A ticket that
   only describes a state ("this function is long") never gets opened. One that says what goes
@@ -137,11 +148,14 @@ the last three right under the heading, before the first empty line.
 
 ## Closing a ticket
 
-`backlog.py close BL-3 --as done --why "commit 8c48187"` adds one line under the heading:
+`backlog.py close BL-3 --as done --why "commit 8c48187"` changes two fields:
 
-`**Closed:** 2026-09-18 · done · commit 8c48187`
+```
+status: closed
+closed: 2026-09-18 · done · commit 8c48187
+```
 
-That line is what makes it closed. The file stays where it is with all its words, so two tickets finished side by side
+The file stays where it is with all its words, so two tickets finished side by side
 never touch the same file. It applies to **every** way a ticket leaves, not just success: `done`, `stale`, `dropped`,
 `"duplicate of BL-4"`. `--why` is what makes the entry worth keeping — six months later the question is *what closed it*:
 a commit, a branch, one clause of reasoning.
@@ -151,14 +165,7 @@ a commit, a branch, one clause of reasoning.
 - **A ticket that is still open is not closed to make the backlog look tidier.** When it stops being worth doing, that
   is `dropped` and it needs a reason.
 - **They are not trimmed.** Nobody reads them front to back.
-- **A ticket does come back** if it was closed too early: remove the `Closed` line. It keeps its number.
-
-## The older shape
-
-`BACKLOG.md` holds the open tickets as `### BL-3 — …` under one `##` heading per priority, which may be in any language,
-and `<!-- last-id: BL-N -->` at the end, which is never lowered. A closed ticket moves whole to the top of
-`BACKLOG.done.md`. `backlog.py` does all that. Because every ticket goes through the same two files, branches that ran
-side by side do not merge. `/feature:backlog-init` offers the conversion; **never convert without being asked**.
+- **A ticket does come back** if it was closed too early: set `status: open` and empty `closed`. It keeps its number.
 
 ## Rules of conduct
 
@@ -166,7 +173,7 @@ side by side do not merge. `/feature:backlog-init` offers the conversion; **neve
   that you filed it. They may well decide they want it now.
 - **Do not change other people's priorities** unasked. File new ones where their impact puts them.
 - **Do not close a ticket you have not verified.** Only something that meets its own
-  `Done when` gets closed as `done` — anything else leaves with an honest reason in the `Closed`
-  line, not with `done`.
+  `Done when` gets closed as `done` — anything else leaves with an honest reason, not with
+  `done`.
 - On "what is left" or "go through the backlog", **run `list` and summarize it** by priority —
   do not recite it verbatim.

@@ -295,11 +295,10 @@ appears the moment one does and goes away when the last one closes, taking the v
 that is where you were standing. The last answer is remembered, otherwise the tab would flicker
 in or out on every load while the first poll is in flight.
 
-Both shapes of a backlog are read: a file per ticket in `backlog/`, where the priority and the closing are the lines
-`Priority` and `Closed`, and the older `BACKLOG.md` with `BACKLOG.done.md`. In the older one nothing is hardcoded to
-English: `##` is a priority, `###` a ticket, and a
-`**Foo:** bar` line is a field whatever `Foo` says — the backlog is written in the language of
-the repo, and headings and fields come out of the file as they are.
+A ticket is `backlog/BL-7.md`: the fields between two lines of `---` at its top say its priority, its branch and whether it is
+closed, the text below them is shown as it is, in the language of the repo. Every other field in it is shown by its name. The
+folder counts as a backlog only with the marker in its `README.md`. The older `BACKLOG.md` is not read, `/feature:backlog-init`
+converts it.
 
 ### Taking a ticket up
 
@@ -315,14 +314,11 @@ The dashboard stays a **reader**. It never types into a running session and it n
 one — launching a feature belongs in a terminal you are looking at, not in an HTTP request.
 The clipboard is where the board stops and you take over.
 
-A ticket somebody is already on **spins** in the list. The monitor works that out without any
-agreement about field names: it compares the branch the project's worktree is on against the
-values of the ticket's fields, and a ticket is live when one of them *is* that branch — not
-merely mentions it, or a ticket warning you to keep `main` green would claim to be in progress.
+A ticket somebody is already on **spins** in the list. The monitor compares the branch the
+project's worktree is on with the `branch` of the ticket, which `/feature:start` fills in.
 
-The closed tickets are left out of that search: one cannot be in progress, and it keeps
-its text verbatim — `Branch` line and all, so checking out a merged branch nobody
-deleted would light the finished ticket up again.
+The closed tickets are left out of that search: one cannot be in progress, and it keeps its `branch`, so checking out a
+merged one nobody deleted would light the finished ticket up again.
 
 The buttons report back **in place** — `✓ copied`, `✓`, or the error — which is more than the
 session cards do, as those only ever show a failure. The board is repainted wholesale every
@@ -438,7 +434,7 @@ not run the dashboard (`CLAUDE_MONITOR_AUTOSTART=0`).
 | per-project statistics | every `*.jsonl` under `~/.claude/projects` (the nested subagent and workflow transcripts included) → `.message.usage` by `.timestamp`, grouped by the repository root of `.cwd` |
 | worked time | session transcripts only → `system` lines with `subtype: turn_duration` (`.durationMs` ending at `.timestamp`) |
 | the work view | `~/.claude/sdlc/sdlc.sqlite3` (`CLAUDE_CONFIG_DIR` and `SDLC_DB` move it), written by the `feature` plugin and opened read-only; the session list above says whether a run is alive |
-| the backlog board | `backlog/*.md`, or `BACKLOG.md` + `BACKLOG.done.md`, in the repository root of an open session's `cwd` (parsed only when the file changes) |
+| the backlog board | `backlog/*.md` in the repository root of an open session's `cwd` (parsed only when the file changes) |
 | which ticket is being worked on | `git branch --show-current` in each backlog project's root, matched against the ticket's field values (backticks stripped, compared whole) |
 | the app hosting a session | `ps -Ao pid,ppid,tty,command` — one call per refresh, the parent chain is walked in memory; where the process table is refused, no app is found and the button is simply not rendered |
 

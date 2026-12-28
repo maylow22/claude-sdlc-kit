@@ -12,7 +12,9 @@ import tempfile
 from pathlib import Path
 
 # Tickets and the paperwork of the run: they change after the last check and prove nothing.
-BACKLOGS = ("BACKLOG.md", "BACKLOG.done.md", "TODO.md", "ISSUES.md", "serviceDesk.md")
+TRACKERS = ("TODO.md", "ISSUES.md", "serviceDesk.md")  # a project may keep its work there, in a shape of its own
+OLD = ("BACKLOG.md", "BACKLOG.done.md")  # the backlog before it had a file per ticket, see backlog_convert.py
+BACKLOGS = (*OLD, *TRACKERS)
 # Where every ticket has a file of its own. Only those names: a product may have a folder called so.
 FOLDER = "backlog"
 APART = (".sdlc", *BACKLOGS, f"{FOLDER}/README.md", f":(glob){FOLDER}/[A-Za-z]*-[0-9]*.md")

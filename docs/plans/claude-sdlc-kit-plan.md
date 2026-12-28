@@ -156,7 +156,7 @@ Kontrolní agent kód neopravuje. Vydá verdikt CHANGES s nálezem a ticket se v
 
 ## 6. Backlog v pořadí realizace
 
-Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim odpovídají tickety P01 = BL-13, P02 = BL-14, P13 = BL-25, P12 = BL-24, P03 = BL-15, P04 = BL-16, P07 = BL-17, P11 = BL-23 (část jen ke čtení je hotová jako BL-26), P10 = BL-18, P08 = BL-19, P05 = BL-20, P06 = BL-21, P09 = BL-22. Před nimi se v BL-12 vyhodnotil [klikatelný prototyp UI](../prototypes/claudemon-ui.html). Co z něj plyne pro formát stavu, je zapsané u BL-12 v BACKLOG.done.md.
+Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim odpovídají tickety P01 = BL-13, P02 = BL-14, P13 = BL-25, P12 = BL-24, P03 = BL-15, P04 = BL-16, P07 = BL-17, P11 = BL-23 (část jen ke čtení je hotová jako BL-26), P10 = BL-18, P08 = BL-19, P05 = BL-20, P06 = BL-21, P09 = BL-22. Před nimi se v BL-12 vyhodnotil [klikatelný prototyp UI](../prototypes/claudemon-ui.html). Co z něj plyne pro formát stavu, je zapsané v `backlog/BL-12.md`.
 
 | Vydání | ID | Dodávka | Závisí na | Hotovo, když |
 |---|---|---|---|---|
@@ -213,7 +213,7 @@ Pracovní ID neurčují pořadí. To určuje sloupec Vydání. V backlogu jim od
 - **Do trackeru GUI nic nezapisuje.** Příkazy /feature:backlog-* nad lokálním backlogem zůstávají beze změny. Přehled backlogu a změny stavu v trackeru se mohou doplnit později.
 - **Diagram není archiv.** U hotových ukáže jen počet a poslední ticket. Všechny jsou v seznamu s hledáním.
 - **Diagram ukazuje jen nedokončenou práci.** Hotový ticket z factory hned zmizí, i když na něm něco záviselo. Všechny hotové jsou v dialogu od nejnovějšího, s hledáním, a otevře ho tlačítko pod diagramem i počet v záhlaví.
-- **Historie nemizí.** Požadavky, plán a shrnutí jsou v Gitu ve složce ticketu, výsledky a cena v SQLite. Lokální ticket se uzavře ve svém souboru (BL-30), u staršího formátu v BACKLOG.done.md, u Jiry zůstává v Jiře.
+- **Historie nemizí.** Požadavky, plán a shrnutí jsou v Gitu ve složce ticketu, výsledky a cena v SQLite. Lokální ticket se uzavře ve svém souboru (BL-30), u Jiry zůstává v Jiře.
 
 **Z čeho ticket vychází.** Podticket ze story začíná z větve story, do které se slévají hotové podtickety. Závislý samostatný ticket začíná z větve ticketu, na kterém závisí, dokud není sloučená. Ostatní začínají ze základní větve.
 

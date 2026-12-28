@@ -12,16 +12,19 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import sdlc  # noqa: E402
 
-BACKLOG = """# Backlog
+BACKLOG = """---
+id: BL-7
+title: Export invoices
+status: open
+priority: low
+---
 
-### BL-70 — Another ticket
-**Done when:** something else
+Why.
 
-### BL-7 — Export invoices
-**Done when:** the export respects the period
+## Done when
+
+the export respects the period
 and only an administrator gets it
-
-<!-- last-id: BL-70 -->
 """
 
 
@@ -51,7 +54,9 @@ class Case(unittest.TestCase):
         env = mock.patch.dict("os.environ", {"SDLC_DB": str(self.root / "none.sqlite3")})
         env.start()
         self.addCleanup(env.stop)
-        (self.root / "BACKLOG.md").write_text(BACKLOG, encoding="utf-8")
+        self.ticket = self.root / "backlog" / "BL-7.md"
+        self.ticket.parent.mkdir()
+        self.ticket.write_text(BACKLOG, encoding="utf-8")
         self.folder = self.root / ".sdlc" / "BL-7"
         self.folder.mkdir(parents=True)
         self.doc = copy.deepcopy(DOC)
@@ -106,31 +111,25 @@ class Case(unittest.TestCase):
         self.doc["source"]["text"] = self.doc["clauses"][0]["text"] = "the export works"
         self.fails("not the whole Done when of BL-7")
 
-    def test_tracker_without_labels(self):
-        (self.root / "BACKLOG.md").write_text(
-            "### BL-7 Export\n" + DOC["source"]["text"] + "\n", encoding="utf-8")
+    def test_what_stands_behind_the_condition_is_no_part_of_it(self):
+        self.ticket.write_text(BACKLOG + "\n## Solution\n\nx\n", encoding="utf-8")
         self.assertEqual(self.run_tool("check")[0], 0)
+        self.ticket.write_text(BACKLOG + "\n```\n## Not a heading\n```\n", encoding="utf-8")
+        self.fails("not the whole Done when of BL-7")
 
-    def test_closed_ticket_is_compared_with_the_archive(self):
-        (self.root / "BACKLOG.md").rename(self.root / "BACKLOG.done.md")
-        code, out = self.run_tool("check")
-        self.assertEqual(code, 0, out)
-        self.assertNotIn("not compared", out)
-
-    def test_ticket_with_a_file_of_its_own(self):
-        (self.root / "BACKLOG.md").unlink()
-        (self.root / "backlog").mkdir()
-        file = self.root / "backlog" / "BL-7.md"
-        file.write_text(f"# BL-7 — Export\n**Priority:** low\n\nWhy.\n\n**Done when:** {DOC['source']['text']}\n",
-                        encoding="utf-8")
-        code, out = self.run_tool("check")
-        self.assertEqual(code, 0, out)
-        self.assertNotIn("not compared", out)
-        file.write_text("# BL-7 — Export\n**Done when:** something else\n", encoding="utf-8")
+    def test_tracker_of_the_project(self):
+        self.ticket.unlink()
+        self.doc["source"]["file"] = "TODO.md"
+        for text in ("### BL-7 Export\n%s\n", "### BL-70 x\ny\n\n### BL-7 — Export\nWhy.\n\n**Done when:** %s\n\n### BL-8\n"):
+            (self.root / "TODO.md").write_text(text % DOC["source"]["text"], encoding="utf-8")
+            code, out = self.run_tool("check")
+            self.assertEqual(code, 0, out)
+            self.assertNotIn("not compared", out)
+        (self.root / "TODO.md").write_text("### BL-7 Export\nsomething else\n", encoding="utf-8")
         self.fails("not the whole Done when of BL-7")
 
     def test_ticket_missing_in_backlog_is_a_note(self):
-        (self.root / "BACKLOG.md").unlink()
+        self.ticket.unlink()
         code, out = self.run_tool("check")
         self.assertEqual(code, 0, out)
         self.assertIn("not compared", out)

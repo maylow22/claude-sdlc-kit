@@ -163,17 +163,13 @@ class Settled(ProjectCase):
         self.assertNotIn("tests", out.split("to settle:")[1])
         self.refused("already filed as BL-7", "project", "link", "tests", "BL-8")
 
-        (self.repo / "BACKLOG.done.md").write_text("### BL-7 — Tests\n", encoding="utf-8")
-        out = self.ok("project", "show")
-        self.assertIn("BL-7 was closed and the gap is still here", out)
-        self.ok("project", "link", "tests", "BL-8")
-
         (self.repo / "backlog").mkdir()
-        file = self.repo / "backlog" / "BL-8.md"
-        file.write_text("# BL-8 — Tests\n**Priority:** low\n", encoding="utf-8")
-        self.assertNotIn("BL-8 was closed", self.ok("project", "show"))
-        file.write_text("# BL-8 — Tests\n**Closed:** today\n", encoding="utf-8")
-        self.assertIn("BL-8 was closed", self.ok("project", "show"))
+        file = self.repo / "backlog" / "BL-7.md"
+        file.write_text("---\nid: BL-7\nstatus: open\n---\nstatus: closed\n", encoding="utf-8")
+        self.assertNotIn("BL-7 was closed", self.ok("project", "show"))
+        file.write_text("---\nid: BL-7\nstatus: closed\n---\n", encoding="utf-8")
+        self.assertIn("BL-7 was closed and the gap is still here", self.ok("project", "show"))
+        self.ok("project", "link", "tests", "BL-8")
 
     def test_a_decision_holds_until_the_state_changes(self):
         self.audit()

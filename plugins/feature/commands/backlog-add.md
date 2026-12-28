@@ -18,9 +18,10 @@ skill** — it is the single source of truth for what a ticket says. Load it bef
 
 ## Steps
 
-1. **Look at what is there: `backlog.py list`.** It reads either shape of the backlog. When it says that the
+1. **Look at what is there: `backlog.py list`.** When it says that the
    project has none, **do not create one** — say the ticket in one sentence the way you would have written it,
-   point at `/feature:backlog-init`, and stop. Setting a backlog up is the user's decision. If the project has a
+   point at `/feature:backlog-init`, and stop. Setting a backlog up is the user's decision, and so is the conversion of an
+   old `BACKLOG.md` when it asks for one. If the project has a
    different live tracker (Jira, GitHub Issues, a `TODO.md` of its own shape), use that one and say so.
 2. **Check for a duplicate.** `backlog.py list <word>` searches the whole text of the tickets. If the item is
    already there, **extend that ticket** — a second one about the same thing turns a backlog into noise.
@@ -29,20 +30,20 @@ skill** — it is the single source of truth for what a ticket says. Load it bef
 4. **Write it**, the text on the standard input:
 
    ```sh
-   backlog.py add --title "Monitor: switch polling to SSE" --priority medium <<'TICKET'
-   **Area:** performance · plugins/claude-monitor
-
+   backlog.py add --title "Monitor: switch polling to SSE" --priority medium --area "performance · plugins/claude-monitor" <<'TICKET'
    What breaks if nobody does it.
 
-   **Done when:** a condition that can be verified
+   ## Done when
+
+   a condition that can be verified
    TICKET
    ```
 
-   The title says what is wrong or missing. The text has the area, the **impact** and a verifiable `Done when`, with
-   the labels in the language of the backlog; `Watch out` only if you know of a trap. The priority follows the impact: `high`, `medium`, `low`; when an old
-   `BACKLOG.md` has other sections, the name of one of them.
-   The number is taken by the tool, from a counter all worktrees share and from every branch. When it prints
-   `SHARED COUNTER NOT WRITTEN`, tell the user in one sentence.
+   The title says what is wrong or missing. The text has the **impact** and a verifiable condition; its heading
+   `## Done when` is the same in every language, the tool refuses a ticket without it. Add a trap you know of as
+   `**Watch out:** …`. The priority follows the impact: `high`, `medium`, `low`. The number is taken by the tool, from a
+   counter all worktrees share and from every branch. When it prints `SHARED COUNTER NOT WRITTEN`, tell the user in one
+   sentence.
 5. **Do not commit.** Tell the user in two lines what you filed and where it landed — the ticket
    is a change to the working tree like any other and it is theirs to commit. If the tree is on a
    feature branch mid-workflow, say that the file will show up in that diff.

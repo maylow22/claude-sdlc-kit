@@ -91,7 +91,7 @@ data, names or internal addresses, and replace what you leave out with a neutral
 
 - **`source.text`** is the text that has to be covered in full. `kind` is `backlog` · `issue` ·
   `text`. For a backlog ticket it is the whole `Done when`, word for word — the script compares it
-  with the backlog (`source.file` names it when it is neither `backlog/` nor `BACKLOG.md`). For an issue it is its
+  with the backlog (what stands under `## Done when`; `source.file` names the tracker file when it is not `backlog/`). For an issue it is its
   acceptance criteria; for a free-form task, or an issue without criteria, the description itself.
 - **`clauses`** cut the task into single obligations. Those of kind `done_when` are verbatim quotes
   of `source.text` and together cover **every word** of it, conjunctions included. Obligations from

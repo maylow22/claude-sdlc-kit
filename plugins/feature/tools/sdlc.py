@@ -34,13 +34,13 @@ import sys
 import time
 from pathlib import Path
 
-import backlog_merge
 import baseline
 import closing
 import content
 import project
 import spend
 import state as runs
+import ticket as ticket_file
 from state import line, squash
 
 SCHEMA = 1
@@ -126,25 +126,31 @@ def unclaimed(text, quotes):
     return [p.strip() for p in rest.split("\0") if re.search(r"\w", p)], foreign
 
 
-def backlog_section(root, source):
-    """The ticket as the backlog has it, or None when there is nothing to compare with."""
-    name = source.get("file", "BACKLOG.md")
-    heading = re.compile(r"^#{1,3}\s+" + re.escape(source["ref"]) + r"(?![\w-]).*$", re.M)
-    for candidate in (root / content.FOLDER / f"{source['ref']}.md", root / name, root / "BACKLOG.done.md"):
-        if root.resolve() not in candidate.resolve().parents:
+def backlog_condition(root, source):
+    """(what the backlog has under `Done when`, True), or None when there is nothing to compare with.
+    From a tracker of the project's own shape it is (the whole ticket, False)."""
+    path, name = root / content.FOLDER / f"{source['ref']}.md", source.get("file")
+    for own, candidate in ((True, path), (False, name and root / name)):
+        if not candidate or root.resolve() not in candidate.resolve().parents:
             continue
         try:
-            text = candidate.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+            text = candidate.read_text(encoding="utf-8-sig")
+            if own:
+                condition = ticket_file.done_when(ticket_file.parse(text)[1])
+                return (condition, True) if condition else None
+        except (OSError, UnicodeDecodeError, ticket_file.Bad):
             continue
-        for part in backlog_merge.split(text, re.compile(r"#{1,3}\s|<!--")):
-            if heading.match(part):
-                return part.partition("\n")[2]
+        for part in ticket_file.split(text, re.compile(r"#{1,3}\s|<!--")):
+            if re.match(r"#{1,3}\s+" + re.escape(source["ref"]) + r"(?![\w-])", part):
+                return part.partition("\n")[2], False
     return None
 
 
-def whole_field(section, text):
-    """Is the text one whole `**Label:**` field? A quote cut short would hide what it left out."""
+def whole_field(section, exact, text):
+    """Is the text the whole condition? In a tracker that has no fixed place for it, one whole
+    `**Label:**` field? A quote cut short would hide what it left out."""
+    if exact:
+        return squash(text) == squash(section)
     fields = re.split(r"^\*\*[^*\n]+:\*\*", section, flags=re.M)[1:]
     if not fields:  # a tracker of another shape: the best that can be asked is a quote
         return squash(text) in squash(section)
@@ -161,11 +167,11 @@ def meaning(doc, folder, errors, notes):
     if source["kind"] not in KINDS:
         errors.append(f"source: kind must be one of {', '.join(KINDS)}")
     if source["kind"] == "backlog":
-        section = backlog_section(folder.parent.parent, source)
+        section = backlog_condition(folder.parent.parent, source)
         if section is None:
             notes.append(f"{line(source['ref'])} not found in the backlog, "
                          "the source text was not compared")
-        elif not whole_field(section, source["text"]):
+        elif not whole_field(*section, source["text"]):
             errors.append(f"source: text is not the whole Done when of {line(source['ref'])} "
                           "in the backlog, word for word")
 

@@ -187,17 +187,17 @@ class Order(FactoryCase):
         self.assertEqual(copied.read_text(), found.read_text())
 
     def test_a_ticket_nobody_committed_is_not_sent_off(self):
-        (self.repo / "BACKLOG.md").write_text("### BL-1 — Žlutý kůň\ntext\n")
+        (self.repo / "TODO.md").write_text("### BL-1 — Žlutý kůň\ntext\n")
         self.do("start", "BL-1")
         self.tick()
-        self.assertIn("commit BACKLOG.md first", self.text("BL-1"))
+        self.assertIn("commit TODO.md first", self.text("BL-1"))
         self.git("add", "-A")
         self.git("commit", "-qm", "b")
         self.do("start", "BL-1")
         self.turn("BL-1")
         self.assertEqual(self.job("BL-1")["branch"], "feature/BL-1-zluty-kun")
         (self.repo / "backlog").mkdir()
-        (self.repo / "backlog" / "BL-2.md").write_text("# BL-2 — Second one\n**Priority:** low\n")
+        (self.repo / "backlog" / "BL-2.md").write_text("---\nid: BL-2\ntitle: Second one\nstatus: open\n---\n")
         self.do("start", "BL-2")
         self.tick()
         self.assertIn("commit backlog/BL-2.md first", self.text("BL-2"))
@@ -206,6 +206,14 @@ class Order(FactoryCase):
         self.do("start", "BL-2")
         self.turn("BL-2")
         self.assertEqual(self.job("BL-2")["branch"], "feature/BL-2-second-one")
+
+    def test_a_backlog_of_the_old_shape_is_converted_first(self):
+        (self.repo / "BACKLOG.md").write_text("### BL-1 — One\ntext\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "b")
+        self.do("start", "BL-1")
+        self.tick()
+        self.assertIn("converted first", self.text("BL-1"))
 
 
 class Turns(FactoryCase):
@@ -426,7 +434,7 @@ class Bases(FactoryCase):
         self.do("start", "BL-3")
         self.turn("BL-3")
         for place, n in ((self.one, 1), (self.job("BL-3")["worktree"], 3)):
-            self.commit(place, "BACKLOG.done.md", f"# Done\n\n### BL-{n} — t\n")
+            self.commit(place, f"new-{n}.txt", str(n))
         self.finish("BL-3")
         self.assertNotIn("will not merge", self.do("status"))
         self.commit(self.one, "same.txt", "one")
