@@ -250,6 +250,14 @@ Malý projekt v Node, pět ticketů, BL-4 závisí na BL-3, sonnet, `--fast`. Sc
 
 ### Jeden soubor na ticket (BL-30)
 
-Stejný projekt, sonnet: `/feature:backlog-init` převedl `BACKLOG.md` s pěti tickety, pak běžely BL-2 a BL-5 souběžně ve factory, obě hotové za
-230 s se skriptem, který hned schvaloval. Každá větev změnila z backlogu jen svůj soubor a obě se sloučily obyčejným `git merge` bez
-`refresh`. Dříve skončilo konfliktem 9 z 10 dvojic. `/feature:backlog-add` s nálezem, který už v backlogu byl, doplnil existující ticket.
+Stejný projekt, sonnet, pole `klíč: hodnota` nahoře v souboru: `/feature:backlog-init` převedl `BACKLOG.md` s pěti tickety, `/feature:backlog-add`
+založil šestý a BL-2 a BL-5 pak běžely souběžně ve factory, obě hotové za 188 s se skriptem, který hned schvaloval. Každá větev změnila
+z backlogu jen svůj soubor a obě se sloučily obyčejným `git merge` bez `refresh`. Dříve skončilo konfliktem 9 z 10 dvojic.
+
+Dvě větve proti sobě v Gitu, bez agentů:
+
+| Co větve udělaly | Jeden JSON | Jeden XML | Soubor na ticket |
+|---|---|---|---|
+| každá uzavřela jiný ticket | v pořádku | v pořádku | v pořádku |
+| každá založila nový ticket | konflikt | konflikt | v pořádku |
+| každá jeden uzavřela a jeden založila | konflikt | konflikt | v pořádku |
