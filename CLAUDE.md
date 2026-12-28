@@ -40,8 +40,8 @@ whatever language the user writes in.
 - **No dependencies.** `python3` stdlib and POSIX shell only, so a plugin runs wherever Claude
   Code runs.
 - Detail belongs in the plugin's own `README.md`; the root `README.md` stays an overview.
-- Work that is not being done now goes to `BACKLOG.md` (`/feature:backlog-add`), not into a
-  comment in the code.
+- Work that is not being done now goes to `backlog/`, one file per ticket
+  (`/feature:backlog-add`), not into a comment in the code.
 - A comment says **why**, not what — the surrounding code is written that way throughout.
 
 ## Proposals are not decisions
