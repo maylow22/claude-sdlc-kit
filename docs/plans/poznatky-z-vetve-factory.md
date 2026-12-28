@@ -27,6 +27,27 @@ Při zkoušce se v ní vlastník ztratil a větší projekty na ni převádět n
 - **Projekty se nepřevádějí naráz.** Co mění formát souborů, musí jít zavést v jednom projektu a ostatní nechat být.
 - **Přehled se odvozuje z toho, co Claude Code ukládá sám.** Agent nic nehlásí a nic dalšího se nezapisuje.
 
+## Kde je stav
+
+Rozhodnuto 2026-12-28: **průběžný stav se neudržuje, jen dovozuje.** Zapisuje se pouze to, co se odvodit nedá.
+
+| Co chci vědět | Odkud | Zapisuje se |
+|---|---|---|
+| Co běží, jaký je krok a kdo čeká na člověka | přepisy sessions, které ukládá Claude Code | ne |
+| Co je hotové | Git: větev, commity, rozdělané změny | ne |
+| Co se má udělat, co je schválené a jak dopadly testy | ticket | po schválení plánu a na konci |
+
+Složka `.sdlc/` nevznikne. Zapisovat by do ní musel agent, který na to zapomíná, po pádu by v ní zůstalo „běží“ a v Gitu by byla vidět
+jen na jedné větvi. Záznam v ticketu zastarat nemůže a po uzavření slouží jako doklad. Práce bez ticketu ho má v popisu commitu nebo PR.
+
+Slabiny, se kterými se počítá:
+
+- Plán a psaní kódu se od sebe poznají jen odhadem.
+- Přepisy jsou jen na jednom počítači a Claude Code je po čase maže. Na přehled stačí, na historii ne.
+- Jejich formát se může s novou verzí Claude Code změnit a monitor se pak musí upravit.
+- Po pádu se pokračuje přes `claude --resume`. Bez uložené konverzace zbývají požadavky v ticketu a kód ve větvi, plán se dělá znovu.
+  Ukládat ho zvlášť má smysl, až kdyby to nestačilo.
+
 ## Co stojí za použití
 
 Pořadí je návrh, nic z toho není rozhodnuté.

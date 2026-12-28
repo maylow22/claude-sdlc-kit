@@ -14,12 +14,17 @@ a kódem a test psaný po kódu snadno ověřuje jen to, co kód dělá.
 
 Návrh: jen pokyny v `start.md`, bez skriptů a databáze. V plánu tabulka požadavků se scénáři
 dáno / když / pak, před kódem testy, které selžou, a v souhrnu stejná tabulka s výsledkem před a po.
+
+Rozhodnuto: průběžný stav se nikam nezapisuje a složka `.sdlc/` nevznikne. Do ticketu se píše jen
+dvakrát, po schválení plánu požadavky se scénáři a na konci výsledek testu před a po u každého
+z nich. Práce bez ticketu v backlogu má totéž v popisu commitu nebo PR.
 Podrobnosti jsou v `docs/plans/poznatky-z-vetve-factory.md`.
 
 **Pozor:** test, který spadl na chybějícím prostředí, není červený. Změna bez vlivu na chování
 a projekt bez testů potřebují výjimku, jinak se kvůli překlepu bude stavět testovací prostředí.
 **Hotovo když:** běh nad cvičným ticketem ukáže bez vyzvání požadavky v plánu, testy spuštěné
-a červené před změnou kódu a na konci u každého požadavku výsledek před a po
+a červené před změnou kódu a na konci u každého požadavku výsledek před a po, a uzavřený ticket
+obsahuje schválené požadavky i tyto výsledky
 
 ## Střední priorita
 
