@@ -2,7 +2,7 @@
 name: backlog
 description: Keeps work that is not being done now in the project's versioned BACKLOG.md — both a finding you hit outside the current task and a feature you intend to build later. The backlog is opt-in: it exists in a project only once /feature:backlog-init has set it up, and where it is active, a finding gets offered for filing rather than only mentioned. Use when you run into a previous bug, stale documentation, a weakness, debt or an idea that does not belong in the current task — and whenever you catch yourself asking "should I fix this, or leave it?". Also on requests like "file a ticket", "add it to the backlog", "set up a backlog", "what is left to do", "go through the backlog".
 metadata:
-  version: 1.3.0
+  version: 1.4.0
 ---
 
 # Backlog
@@ -126,6 +126,11 @@ Two optional lines, only when they carry something:
   ticket the moment you know it. That is where it gets looked for, not in a conversation log.
 - `**Branch:** feature/BL-3-monitor-sse` — added by `/feature:start` when it picks the ticket
   up, so an open ticket does not look untouched.
+
+A ticket `/feature:start` has worked on also carries its **requirements block**: one plain line
+and a fenced block of requirements and scenarios, later with their results before and after. It
+is the record of what was approved and how it turned out — grooming, merging and closing carry it
+over unchanged, never shorten or drop it.
 
 **Write the file in the language the repo uses** (its commits, its README) — headings, fields and
 text alike. The ID prefix `BL-` and the `<!-- last-id: BL-N -->` marker stay as they are in any
