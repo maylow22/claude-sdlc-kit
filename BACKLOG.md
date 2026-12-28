@@ -82,6 +82,23 @@ Podrobnosti jsou v `docs/plans/claude-sdlc-kit-plan.md` pod P08.
 **Hotovo když:** podticket se spustí až po splnění závislostí a dvě zelené větve s nefunkční
 integrací nechají rodiče otevřeného
 
+### BL-30 — Backlog: jeden soubor na ticket
+**Oblast:** workflow · plugins/feature, plugins/claude-monitor
+
+Každý ticket při dokončení přesouvá svůj text z `BACKLOG.md` na začátek `BACKLOG.done.md`, takže souběžné tickety píšou na
+stejné místo. V živém běhu factory se kvůli tomu nedalo sloučit 9 z 10 dvojic větví. Uvnitř factory to řeší
+`tools/backlog_merge.py`, GitHub ho ale nezná: po každém sloučeném PR se musí ostatní větve dohnat přes `refresh` a znovu
+pushnout. Návrh: `backlog/BL-<n>.md` se stavem a prioritou uvnitř, dokončení změní jen vlastní soubor a přehled podle priority
+sestaví `/feature:backlog-list` a monitor. Lokální databáze se zamítla, backlog by nebyl v Gitu.
+
+**Pozor:** dotkne se všech příkazů `backlog-*`, `/feature:start`, factory, hooku, seznamu souborů mimo otisk obsahu
+(`tools/content.py`) a pohledu na backlog v monitoru; udělat před BL-23, který na monitoru staví. Projekty se starým
+`BACKLOG.md` musí fungovat dál a převod se nesmí spustit bez dotazu. Stejné číslo založené na dvou počítačích má skončit
+konfliktem, ne tichým přepsáním
+**Hotovo když:** dva souběžně dokončené tickety se sloučí běžným `git merge` bez konfliktu v backlogu a bez `refresh`, převod
+starého backlogu zachová všechny otevřené i uzavřené tickety, jejich text, priority a čísla, příkazy backlogu, factory i monitor
+fungují s novým i starým formátem
+
 ## Nízká priorita
 
 ### BL-20 — Claudemon: detail požadavků
@@ -123,4 +140,4 @@ závislostí spustí i ji, stránka to má ukázat už při tažení
 **Hotovo když:** přetažení ticketu z Ready do rámu factory ho spustí stejně jako Start, puštění mimo rám nic neudělá a
 totéž jde i bez přetahování
 
-<!-- last-id: BL-29 -->
+<!-- last-id: BL-30 -->
