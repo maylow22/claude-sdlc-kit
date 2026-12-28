@@ -19,20 +19,6 @@ odhadem, a karta to musí přiznat. Pojmenování kroků už řeší plugin `flo
 **Hotovo když:** karta session s `/feature:start BL-<n>` ukazuje ticket a poslední krok, který je
 z přepisu doložený, a session bez ticketu vypadá jako dnes
 
-### BL-33 — Backlog: jeden soubor na ticket s poli klíč: hodnota
-**Oblast:** backlog · plugins/feature, plugins/claude-monitor
-
-`BACKLOG.md` mění každá větev, která ticket založí nebo uzavře, takže se souběžné větve nedají
-sloučit bez ručního zásahu. Priorita, větev a stav jsou navíc jen v textu a program je musí hádat.
-S poli nahoře v `backlog/BL-<n>.md` by backlog sloužil jako jednoduchá databáze ticketů v gitu.
-
-Řešení je hotové ve větvi `claude/eloquent-rubin-wdzqbd`, viz `docs/plans/poznatky-z-vetve-factory.md`.
-
-**Pozor:** soubory v gitu neukážou, co právě běží na jiné větvi, od toho je BL-32. Větev starý
-formát úplně zrušila; projekty, které se převádět nemají, by s aktualizací pluginu přišly o backlog
-**Hotovo když:** dvě větve, z nichž každá založí a uzavře jiný ticket, se sloučí bez konfliktu
-a je rozhodnuto a vyzkoušeno, co se stane v projektu, který zůstal u `BACKLOG.md`
-
 ### BL-36 — Převzít PR #9 a #10 do monitoru
 **Oblast:** přehled · plugins/claude-monitor
 

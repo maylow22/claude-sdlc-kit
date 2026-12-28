@@ -237,9 +237,9 @@ min ago` and fell into whatever order the rewrite left them in.
 
 ## The backlog board
 
-The second view, behind the `backlog` tab next to the title: the project's `BACKLOG.md` as a
-list to scan on the left — id and title, grouped by priority in the order the file has them,
-with the closed tickets from `BACKLOG.done.md` dimmed at the end — and the ticket you click open
+The second view, behind the `backlog` tab next to the title: the project's backlog as a list to
+scan on the left — id and title, grouped by priority, with the closed tickets dimmed at the end —
+and the ticket you click open
 on the right, in full. A ticket is several paragraphs of prose, so cards side by side turn into
 a wall of text; one open at a time is what makes a list of fifteen readable. Tickets are still
 added and closed by the `feature` plugin's commands — what the board adds is the command that
@@ -260,9 +260,24 @@ appears the moment one does and goes away when the last one closes, taking the v
 that is where you were standing. The last answer is remembered, otherwise the tab would flicker
 in or out on every load while the first poll is in flight.
 
-Nothing in the parser is hardcoded to English: `##` is a priority, `###` a ticket, and a
-`**Foo:** bar` line is a field whatever `Foo` says — the backlog is written in the language of
-the repo, and headings and fields come out of the file as they are.
+It reads both formats the `feature` plugin's `backlog` skill describes, and gives the page the
+same shape from either:
+
+- **`backlog/`, one file per ticket** — the project has it when `backlog/README.md` carries a
+  `<!-- last-id: BL-N -->` marker (a README without one is somebody else's folder). The fields
+  between the `---` lines at the top of each file decide everything: `priority` the group
+  (`high`, `medium`, `low`, then whatever is left), `status: closed` the dimmed tail, newest
+  `closed:` first; the other filled-in fields show above the text. A file whose fields do not
+  read is still listed, under its file name with the reason, rather than silently dropped. Each
+  file is parsed only when it changes; the folder is listed on every repaint, so a deleted
+  ticket is gone at once. A `BACKLOG.md` still sitting beside the folder is a leftover of the
+  conversion — the board says so above the list instead of mixing it in.
+- **`BACKLOG.md` + `BACKLOG.done.md`** — nothing in the parser is hardcoded to English: `##` is
+  a priority, `###` a ticket, and a `**Foo:** bar` line is a field whatever `Foo` says — the
+  backlog is written in the language of the repo, and headings and fields come out of the file
+  as they are.
+
+A project with an empty backlog — right after `/feature:backlog-init` — is on the board too.
 
 ### Taking a ticket up
 
@@ -283,9 +298,9 @@ agreement about field names: it compares the branch the project's worktree is on
 values of the ticket's fields, and a ticket is live when one of them *is* that branch — not
 merely mentions it, or a ticket warning you to keep `main` green would claim to be in progress.
 
-The closed tickets are left out of that search: one cannot be in progress, and it moves to
-`BACKLOG.done.md` verbatim — `Branch` line and all, so checking out a merged branch nobody
-deleted would light the finished ticket up again.
+The closed tickets are left out of that search: one cannot be in progress, and it keeps its
+branch when it closes — the `branch:` field, or the `Branch` line it takes to `BACKLOG.done.md` —
+so checking out a merged branch nobody deleted would light the finished ticket up again.
 
 The buttons report back **in place** — `✓ copied`, `✓`, or the error — which is more than the
 session cards do, as those only ever show a failure. The board is repainted wholesale every
@@ -400,7 +415,7 @@ not run the dashboard (`CLAUDE_MONITOR_AUTOSTART=0`).
 | the reason for waiting on the user | `hooks/notification.py` → `~/.claude/monitor/notify/<sessionId>.json` |
 | per-project statistics | every `*.jsonl` under `~/.claude/projects` (the nested subagent and workflow transcripts included) → `.message.usage` by `.timestamp`, grouped by the repository root of `.cwd` |
 | worked time | session transcripts only → `system` lines with `subtype: turn_duration` (`.durationMs` ending at `.timestamp`) |
-| the backlog board | `BACKLOG.md` + `BACKLOG.done.md` in the repository root of an open session's `cwd` (parsed only when the file changes) |
+| the backlog board | `backlog/*.md` (marked by `backlog/README.md`), otherwise `BACKLOG.md` + `BACKLOG.done.md`, in the repository root of an open session's `cwd` (each file parsed only when it changes) |
 | which ticket is being worked on | `git branch --show-current` in each backlog project's root, matched against the ticket's field values (backticks stripped, compared whole) |
 | the app hosting a session | `ps -Ao pid,ppid,tty,command` — one call per refresh, the parent chain is walked in memory; where the process table is refused, no app is found and the button is simply not rendered |
 

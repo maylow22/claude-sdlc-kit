@@ -797,7 +797,7 @@ def build_state() -> dict:
             mtime = 0
         active = epoch(t["last_active"]) or mtime  # mtime only before the first prompt
         subs = subagents(path, sid) if path else []
-        backlog_root(s.get("cwd", ""), roots)  # for the tab count below; walks up, no reads
+        backlog_root(s.get("cwd", ""), roots)  # for the tab count below; walks up, reads only a backlog/README.md
         branch = git_branch(s.get("cwd", ""), branches) or t["branch"]
         repo, worktree, repo_url = git_repo(s.get("cwd", ""), repos)
         pr = pull_request(s.get("cwd", ""), branch, repo_url)
@@ -854,7 +854,7 @@ def build_state() -> dict:
         # test the board itself uses: a file that parses to nothing is not a backlog.
         "backlogs": sum(
             1 for r in {r for r in roots.values() if r}
-            if read_backlog(Path(r) / "BACKLOG.md")
+            if has_backlog(r)
         ),
     }
     return {
@@ -1145,12 +1145,13 @@ def parse_backlog(text: str) -> dict:
         for t in sec["tickets"]:
             t["body"] = "\n".join(t["body"]).strip()
             count += 1
-    last = LAST_ID_RE.search(text)
+    # the last one: the marker closes the file, and a ticket may quote the same words before it
+    last = LAST_ID_RE.findall(text)
     return {"sections": sections, "count": count,
-            "lastId": last.group(1) if last else None}
+            "lastId": last[-1] if last else None}
 
 
-def read_backlog(path: Path) -> dict | None:
+def read_backlog(path: Path, parse=parse_backlog) -> dict | None:
     """Parsed only when the file has changed - the view is repainted every tick."""
     try:
         mtime = path.stat().st_mtime
@@ -1159,12 +1160,105 @@ def read_backlog(path: Path) -> dict | None:
     hit = _backlog_cache.get(str(path))
     if not hit or hit[0] != mtime:
         try:
-            data = parse_backlog(path.read_text(encoding="utf-8", errors="replace"))
+            data = parse(path.read_text(encoding="utf-8", errors="replace"))
         except OSError:
             return None
         data["mtime"] = mtime
         hit = _backlog_cache[str(path)] = (mtime, data)
     return hit[1]
+
+
+# --- The backlog as one file per ticket: backlog/<ID>.md ---
+# Unlike BACKLOG.md, a ticket here carries its state in fields - `key: value` lines between
+# the `---` at the top - so the order of the board comes from them and not from the file.
+# Only that leading block is read: a `---` further down, in the text or a fence, means nothing.
+BACKLOG_DIR = "backlog"
+PRIORITIES = ("high", "medium", "low")
+FRONT_RE = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.S)
+SHOWN_APART = ("id", "title", "status", "priority")  # in the heading and the grouping, not as fields
+# a ticket's id is pasted as `/feature:start <id>` from the copy button, so it is held to the shape
+# BACKLOG.md always had - free text there would carry flags like `--yolo` into the command
+TICKET_ID_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*-\d+")
+
+
+def unquote(value: str) -> str:
+    """A value YAML would misread is written in double quotes, `\\"` and `\\\\` inside."""
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] == '"':
+        return re.sub(r"\\(.)", r"\1", value[1:-1])
+    return value
+
+
+def parse_ticket(text: str, name: str) -> dict:
+    """One ticket in the shape `parse_backlog` gives its tickets, plus the state the board
+    groups by. A file without its fields is still shown, under its own name, with the reason -
+    a ticket that silently drops off the board is worse than an ugly one."""
+    text = text.replace("\r\n", "\n")
+    m = FRONT_RE.match(text)
+    fields: dict[str, str] = {}
+    for line in (m.group(1).splitlines() if m else []):
+        key, sep, value = line.partition(":")
+        if sep and key.strip():
+            fields[key.strip()] = unquote(value)
+    if not TICKET_ID_RE.fullmatch(fields.get("id", "")):
+        why = ("no fields between --- lines at the top" if not m else
+               "no id: field" if not fields.get("id") else "id: is not of the form BL-7")
+        stem = name.rsplit(".", 1)[0]
+        return {"id": stem if TICKET_ID_RE.fullmatch(stem) else "?" + re.sub(r"[^A-Za-z0-9-]", "", stem),
+                "title": name, "status": "open", "priority": "", "closed": "",
+                "fields": [["error", why]], "body": text.strip()}
+    return {
+        "id": fields["id"],
+        "title": fields.get("title") or name,
+        "status": fields.get("status", "open"),
+        "priority": fields.get("priority", ""),
+        "closed": fields.get("closed", ""),
+        "fields": [[k, v] for k, v in fields.items() if v and k not in SHOWN_APART],
+        "body": text[m.end():].strip(),
+    }
+
+
+def _number(tid: str | None) -> int:
+    m = re.search(r"(\d+)$", tid or "")
+    return int(m.group(1)) if m else -1
+
+
+def readme_marker(path: Path) -> str | None:
+    """The `last-id` of backlog/README.md - the last one, as in BACKLOG.md, since the README
+    may quote the marker in its text. None: no README, or somebody else's without a marker."""
+    head = read_backlog(path, lambda t: {"lastId": (LAST_ID_RE.findall(t) or [None])[-1]})
+    return head["lastId"] if head else None
+
+
+def load_backlog(root: str) -> tuple[dict | None, dict | None]:
+    """(open, closed) of a project in the shape `parse_backlog` gives, whichever format it keeps.
+    backlog/README.md with its `last-id` marker is the new format and wins; BACKLOG.md beside it
+    is a leftover of the conversion, and the board says so instead of hiding either. A README
+    without the marker is somebody else's folder, not a backlog."""
+    folder = Path(root) / BACKLOG_DIR
+    marker = readme_marker(folder / "README.md")
+    if not marker:
+        open_ = read_backlog(Path(root) / "BACKLOG.md")
+        return (open_, read_backlog(Path(root) / "BACKLOG.done.md")) if open_ else (None, None)
+    tickets = [t for p in sorted(folder.glob("*.md")) if p.name != "README.md"
+               if (t := read_backlog(p, lambda text, n=p.name: parse_ticket(text, n)))]
+    tickets.sort(key=lambda t: _number(t["id"]))
+    live = [t for t in tickets if t["status"] != "closed"]
+    closed = sorted((t for t in tickets if t["status"] == "closed"),
+                    key=lambda t: (t["closed"], _number(t["id"])), reverse=True)  # newest first
+    sections = [{"title": p, "tickets": [t for t in live if t["priority"] == p]} for p in PRIORITIES]
+    if other := [t for t in live if t["priority"] not in PRIORITIES]:
+        sections.append({"title": "no priority", "tickets": other})
+    left = (Path(root) / "BACKLOG.md").is_file()
+    return ({"sections": sections, "count": len(live),
+             "lastId": max([marker, *(t["id"] for t in tickets)], key=_number),
+             "note": "BACKLOG.md is left over beside backlog/ - its tickets are not shown" if left else None},
+            {"sections": [{"title": "closed", "tickets": closed}], "count": len(closed), "lastId": None})
+
+
+def has_backlog(root: str) -> bool:
+    """Whether the board has the project - asked on every poll, so without reading a ticket."""
+    return bool(readme_marker(Path(root) / BACKLOG_DIR / "README.md")) or (Path(root) / "BACKLOG.md").is_file()
 
 
 def backlog_root(cwd: str, cache: dict[str, str | None]) -> str | None:
@@ -1174,7 +1268,7 @@ def backlog_root(cwd: str, cache: dict[str, str | None]) -> str | None:
         return cache[cwd]
     root, p = None, Path(cwd) if cwd else None
     while p and p != p.parent:
-        if (p / "BACKLOG.md").is_file():
+        if readme_marker(p / BACKLOG_DIR / "README.md") or (p / "BACKLOG.md").is_file():
             root = str(p)
             break
         if (p / ".git").exists():
@@ -1218,10 +1312,9 @@ def build_backlog() -> dict:
     procs = proc_table() if groups else {}
     projects = []
     for root, group in groups.items():
-        open_ = read_backlog(Path(root) / "BACKLOG.md")
+        open_, done = load_backlog(root)
         if not open_:
             continue
-        done = read_backlog(Path(root) / "BACKLOG.done.md")
         # one branch per project, not per session: the sessions of a group share a root,
         # a root sits in one worktree, and a branch belongs to the worktree
         branch = git_branch(root, {})
@@ -1821,7 +1914,9 @@ function body(t){
       else { out.push(`<pre>${esc(pre.join("\n"))}</pre>`); pre = null; }
       continue;
     }
+    const h = pre === null && line.match(/^#{1,6}\s+(.*)/);  // `## Done when` of a backlog/ ticket
     if(pre !== null) pre.push(line);
+    else if(h){ flush(); out.push(`<p><b>${md(h[1])}</b></p>`); }
     else if(line.trim()) para.push(line.trim());
     else flush();
   }
@@ -1875,7 +1970,7 @@ function setSel(id){ blSel = id; save("blSel", id); }
 
 function board(d){
   if(!d.projects.length) return `<div class="bl-none">No open session sits in a project
-    with a <code>BACKLOG.md</code>. <code>/feature:backlog-init</code> sets one up.</div>`;
+    with a <code>backlog/</code> or a <code>BACKLOG.md</code>. <code>/feature:backlog-init</code> sets one up.</div>`;
   let p = d.projects.find(x => x.root === blProj);
   if(!p){ p = d.projects[0]; setProj(p.root); }
   const groups = p.open.sections.map(s => [s.title, s.tickets, false]);
@@ -1895,7 +1990,8 @@ function board(d){
         ? `<i class="spin" title="a session is running on this ticket"></i>` : ""}</div>`).join("")).join("");
   const sel = all.find(t => t.id === blSel);
   return picker + `<div class="bl"><div><div class="meta">${p.open.count} open${
-      p.open.lastId ? " &middot; last id " + esc(p.open.lastId) : ""} &middot; ${esc(p.root)}</div>
+      p.open.lastId ? " &middot; last id " + esc(p.open.lastId) : ""} &middot; ${esc(p.root)}${
+      p.open.note ? `<br>&#9888; ${esc(p.open.note)}` : ""}</div>
       ${list}</div><div>${sel ? detail(sel, p) : ""}</div></div>`;
 }
 
