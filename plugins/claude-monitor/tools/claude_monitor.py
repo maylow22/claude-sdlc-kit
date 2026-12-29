@@ -8,7 +8,8 @@ Data sources:
   - ~/.claude/projects/*/<sid>.jsonl -> tokens, model, effort, git branch, activity
   - .../<sid>/subagents/agent-*      -> subagent tree (agentType, spawnDepth, tokens)
   - ~/.claude/monitor/notify/*.json  -> Notification hook: session is waiting on the user
-  - every transcript under projects/  -> the statistics view: tokens per project per day
+  - every transcript under projects/  -> the statistics view: tokens per project per day,
+                                       and the tasks view (tools/tasks.py)
 
 Nothing is registered at start-up and no state is kept between requests: every /api/state
 re-reads all of the above, so a session older than the server appears on the next poll
@@ -29,11 +30,16 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # the tests load this file by its path
+import tasks  # noqa: E402
 
 PROJECTS = Path.home() / ".claude" / "projects"
 SESSIONS = Path.home() / ".claude" / "sessions"
@@ -822,6 +828,7 @@ def build_state() -> dict:
                 "pr": pr,
                 "model": t["model"],
                 "effort": t["effort"],
+                "task": tasks.current(path) if path else None,
                 "turns": t["turns"],
                 "context": t["context"],
                 "contextLimit": limit,
@@ -1341,17 +1348,95 @@ def build_backlog() -> dict:
 def waiting_count(sessions: list[dict]) -> int:
     """The `needs you` count without scanning a single transcript - the backlog view
     has no session cards, but the tab title still has to warn."""
-    k = 0
-    for s in sessions:
-        sid = s.get("sessionId", "")
-        path = transcript(sid)
-        try:
-            mtime = os.stat(path).st_mtime if path else 0
-        except OSError:
-            mtime = 0
-        if attention(s, sid, mtime):
-            k += 1
-    return k
+    return sum(1 for s in sessions if waits(s))
+
+
+def waits(s: dict) -> bool:
+    sid = s.get("sessionId", "")
+    path = transcript(sid)
+    try:
+        mtime = os.stat(path).st_mtime if path else 0
+    except OSError:
+        mtime = 0
+    return attention(s, sid, mtime) is not None
+
+
+# --- The tasks view: what the sessions worked on (tools/tasks.py reads the transcripts) ---
+_task_roots: dict[str, tuple[str, str]] = {}
+
+
+def task_root(cwd: str, cache: dict[str, tuple[str, str]]) -> tuple[str, str]:
+    """project_of() for a directory that may be gone. Worktrees are deleted once their branch is
+    merged and the transcripts stay, so a ticket done half in one and half in the checkout would
+    fall apart. What is left to go by is the path: Claude Code's own `.claude/worktrees/`, or
+    a sibling named after the repository (`repo-night` beside `repo`)."""
+    if cwd in cache:
+        return cache[cwd]
+    found, p = None, Path(cwd or "/")
+    if not p.is_dir():
+        inside, sep, _ = cwd.partition("/.claude/worktrees/")
+        if sep and Path(inside).is_dir():
+            found = inside
+        else:
+            while not p.parent.is_dir():
+                p = p.parent
+            name = p.name
+            while found is None and "-" in name:
+                name = name.rpartition("-")[0]
+                if name and (p.parent / name / ".git").exists():
+                    found = str(p.parent / name)
+    out = cache[cwd] = project_of(found or cwd, {})
+    return out
+
+
+def task_backlog(root: str) -> dict[str, tuple[str, bool]]:
+    """id -> (title, closed) of the project's own tickets."""
+    with _lock:  # the backlog cache is shared with the board
+        open_, done = load_backlog(root)
+    out = {}
+    for data, closed in ((open_, False), (done, True)):
+        for sec in (data or {}).get("sections", ()):
+            for t in sec["tickets"]:
+                out[t["id"].upper()] = (t["title"], closed)
+    return out
+
+
+def all_tasks() -> tuple[list[dict], int]:
+    """Not under `_lock`: the first pass reads the whole archive, and the session cards must not
+    wait for it. Each transcript has a lock of its own. Returned with the number of sessions that
+    wait on the user, for the tab title."""
+    live = {}
+    for s in registry():
+        if waits(s):
+            live[s["sessionId"]] = "waiting"
+        elif working(s.get("status")):
+            live[s["sessionId"]] = "running"
+    known: dict[str, dict] = {}
+
+    def backlog(root: str) -> dict:
+        if root not in known:
+            known[root] = task_backlog(root)
+        return known[root]
+
+    found = tasks.build(tasks.collect(PROJECTS), lambda cwd: task_root(cwd, _task_roots), backlog, live)
+    return found, sum(1 for v in live.values() if v == "waiting")
+
+
+def build_tasks(days: int) -> dict:
+    found, waiting = all_tasks()
+    now = time.time()
+    return {
+        "now": now,
+        "waiting": waiting,
+        "since": min((t["first"] for t in found), default=None),
+        "tasks": [tasks.summary(t) for t in found
+                  if not days or t["last"] >= now - days * 86400 or t["state"] in ("running", "waiting")],
+    }
+
+
+def task_detail(tid: str) -> dict | None:
+    """Looked up among the tasks there are, whatever range the list shows - never used as a path."""
+    return next(({"now": time.time(), "task": t} for t in all_tasks()[0] if t["id"] == tid), None)
 
 
 PAGE = r"""<!doctype html>
@@ -1595,6 +1680,39 @@ h1{font-size:16px;margin:0 0 16px;font-weight:650}
 .tip em{font-style:normal;font-variant-numeric:tabular-nums}
 .tip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
 .st-none{color:var(--dim);font-size:13px}
+/* --- the tasks view: the list of the backlog board, with a second line of numbers --- */
+.tkt{font-size:12px;margin-bottom:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
+.tkt b{color:var(--bar);font-variant-numeric:tabular-nums}
+.bl>div{min-width:0}
+.tkr{display:block}
+.tkr-h{display:flex;gap:8px}
+.tkr-h .ti{flex:1}
+.tkr-m{font-size:11.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+       font-variant-numeric:tabular-nums}
+.tkr-w{color:var(--att-ink);font-size:11.5px;flex:none}
+.tk-p{opacity:.8;font-size:11.5px}
+.tk-ch{display:block;width:100%}
+.tk-ch .hit{fill:var(--fg);fill-opacity:0}
+.tk-ch .hit:hover{fill-opacity:.1}
+.tk-ax{display:flex;justify-content:space-between;color:var(--dim);font-size:11px;margin-top:3px}
+.tk-l{display:flex;gap:10px;font-size:12px;padding:1px 0}
+.tk-l span:first-child,.tk-l i{flex:none;color:var(--dim);font-style:normal;font-variant-numeric:tabular-nums}
+.tk-l i{width:58px}
+.tk-l span:last-child{min-width:0;overflow-wrap:anywhere}
+.tl{margin-bottom:14px}
+.tl-h{font-size:12px;margin-bottom:4px}
+.tl-h span,.tl-n{color:var(--dim);font-size:11.5px}
+.tl-l{position:relative;height:20px;margin-bottom:2px;background:var(--bg);border-radius:4px;overflow:hidden}
+.tl-l.a{height:15px}
+.tl-p,.tl-a{position:absolute;top:0;bottom:0;border-radius:3px;overflow:hidden;white-space:nowrap;
+            text-overflow:ellipsis;padding:0 4px;box-sizing:border-box;border-left:1px solid var(--card)}
+.tl-p{background:var(--bar);color:var(--card);font-size:11px;line-height:20px}
+.tl-p.est{background:none;border:1px dashed var(--bar);color:var(--fg);line-height:18px}
+.tl-a{background:var(--bar2);color:var(--fg);font-size:10px;line-height:15px}
+.tl-p.fin{background:var(--fg);width:3px;padding:0;border:0}
+.tl-b{position:relative}
+.tl-b.fin{padding-right:78px}
+.tl-e{position:absolute;right:0;top:0;width:72px;font-size:11.5px;line-height:20px;white-space:nowrap}
 </style>
 <script>
 // The root has to carry the theme before the first paint, otherwise a light-mode reload
@@ -1615,6 +1733,7 @@ document.documentElement.dataset.theme = _th === "light" || _th === "dark" ? _th
 <h1>Claudemon</h1>
 <div class="tabs">
   <button class="tab on" data-v="sessions" onclick="setView('sessions')"><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect width="5" height="5" rx="1.2"/><rect x="7" width="5" height="5" rx="1.2"/><rect y="7" width="5" height="5" rx="1.2"/><rect x="7" y="7" width="5" height="5" rx="1.2"/></svg>sessions</button>
+  <button class="tab" data-v="tasks" onclick="setView('tasks')"><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect width="7" height="3" rx="1"/><rect x="3" y="4.5" width="6" height="3" rx="1"/><rect x="6" y="9" width="6" height="3" rx="1"/></svg>tasks</button>
   <button class="tab" data-v="backlog" onclick="setView('backlog')"><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect y="1" width="3" height="3" rx="1"/><rect x="4.7" y="2" width="7.3" height="1.4" rx=".7"/><rect y="8" width="3" height="3" rx="1"/><rect x="4.7" y="9" width="7.3" height="1.4" rx=".7"/></svg>backlog</button>
   <button class="tab" data-v="stats" onclick="setView('stats')"><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect y="6" width="3" height="6" rx="1"/><rect x="4.5" y="2" width="3" height="10" rx="1"/><rect x="9" y="4" width="3" height="8" rx="1"/></svg>statistics</button>
 </div>
@@ -1622,6 +1741,7 @@ document.documentElement.dataset.theme = _th === "light" || _th === "dark" ? _th
 <div class="grid" id="grid"></div>
 <div id="backlog" hidden></div>
 <div id="stats" hidden></div>
+<div id="tasks" hidden></div>
 <div class="tip" id="tip" hidden></div>
 <script>
 const n = v => v >= 1e6 ? (v/1e6).toFixed(2)+"M" : v >= 1e3 ? Math.round(v/1e3)+"k" : String(v||0);
@@ -1844,6 +1964,8 @@ function card(s, now){
         title="${esc(s.pr.url)}">PR #${esc(String(s.pr.number))}</a>` : ""}
       <span class="pill ${st}">${st === "busy" ? '<i class="spin"></i>' : ""}${
         a ? "needs you" : s.status || "idle"}</span></div>
+    ${s.task ? `<div class="tkt" title="${esc(s.task.title || "")}"><b>${esc(s.task.ticket)}</b>${
+      s.task.step ? " \u25b8 " + esc(s.task.step) : ""}</div>` : ""}
     <div class="repo">${s.repoUrl
       ? `<a href="${esc(s.repoUrl)}" target="_blank" rel="noreferrer"
           title="${esc(s.repoUrl)}">${esc(s.repo)}</a>` : esc(s.repo)}</div>
@@ -2374,9 +2496,199 @@ async function tickStats(force){
   paintStats();
 }
 
-// which view is painted; only one of the three shows at a time - with eight sessions the
+// --- the tasks view: what the sessions worked on, whichever session it was in ---
+// Read out of the whole archive, like the statistics, but somebody watches it while the work
+// goes on - so it is re-read once a minute, not once an hour. The open task is fetched on its
+// own: the timeline and the log of every task at once would be megabytes.
+const TASKS_TTL = 6e4;
+const TK_RANGES = [[7, "7 days"], [30, "30 days"], [0, "all"]];
+const TK_LOG = 100;  // lines of the log shown before "show all"
+let tkDays = load("tk-days", 7), tkSel = load("tk-sel", null);
+if(!TK_RANGES.some(r => r[0] === tkDays)) tkDays = 7;
+let tkList = null, tkOne = null, tkAt = 0, tkBusy = false, tkAgain = false, tkAll = false, tkErr = "";
+
+const when = t => new Date(t*1000).toLocaleString([], {day:"numeric", month:"numeric",
+  hour:"2-digit", minute:"2-digit", hour12:false});
+const sum4 = a => a[0] + a[1] + a[2] + a[3];
+function usd(c){
+  if(c.usd === null) return "no price yet";
+  return (c.estimated ? "~" : "") + "$" + c.usd.toFixed(2) + (c.incomplete ? " +" : "");
+}
+const tkStep = s => s ? (s.estimated ? "~" : "") + s.name : "";
+
+function tkRow(t, now){
+  return `<div class="tr tkr${t.id === tkSel ? " on" : ""}" data-id="${esc(t.id)}">
+    <div class="tkr-h">${t.ticket ? `<span class="id">${esc(t.ticket)}</span>` : ""}<span class="ti"
+      title="${esc(t.title)}">${esc(t.title)}</span>${t.state === "running" ? `<i class="spin"></i>`
+        : t.state === "waiting" ? `<span class="tkr-w">needs you</span>` : ""}</div>
+    <div class="tkr-m">${esc([t.name, t.state === "done" ? "done" : tkStep(t.step),
+      n(sum4(t.tokens)) + " tokens", usd(t.cost), ago(t.last, now) + " ago"].filter(Boolean).join(" \u00b7 "))}</div></div>`;
+}
+
+// tokens over time: the smallest round step that keeps the columns countable
+const TK_STEPS = [60, 300, 900, 1800, 3600, 10800, 21600, 43200, 86400, 604800];
+function tkTokens(t){
+  if(!t.buckets.length) return "";
+  const from = t.buckets[0][0], to = t.buckets[t.buckets.length - 1][0];
+  const step = TK_STEPS.find(s => (to - from) / s < 60) || TK_STEPS[TK_STEPS.length - 1];
+  const base = Math.floor(from / step) * step, cols = [];
+  for(let i = 0; i <= Math.max(11, Math.floor((to - base) / step)); i++) cols.push([0, 0]);  // 12: no column as wide as the page
+  for(const [m, own, ag] of t.buckets){
+    const c = cols[Math.floor((m - base) / step)];
+    c[0] += own; c[1] += ag;
+  }
+  const max = Math.max(1, ...cols.map(c => c[0] + c[1])), H = 90, w = 100 / cols.length;
+  return `<svg class="tk-ch" viewBox="0 0 100 ${H}" preserveAspectRatio="none" height="${H}">` + cols.map((c, i) => {
+    const a = H * c[0] / max, b = H * c[1] / max, x = (i * w + w * .1).toFixed(2), W = (w * .8).toFixed(2);
+    const tip = `<b>${esc(when(base + i * step))}</b><div><span>session</span><em>${n(c[0])}</em></div>`
+      + `<div><span>agents</span><em>${n(c[1])}</em></div>`;
+    return `<rect x="${x}" y="${(H - a).toFixed(1)}" width="${W}" height="${a.toFixed(1)}" fill="var(--bar)"/>`
+      + `<rect x="${x}" y="${(H - a - b).toFixed(1)}" width="${W}" height="${b.toFixed(1)}" fill="var(--rest)"/>`
+      + `<rect class="hit" x="${(i * w).toFixed(2)}" y="0" width="${w.toFixed(2)}" height="${H}" data-tip="${esc(tip)}"/>`;
+  }).join("") + `</svg><div class="tk-ax"><span>${esc(when(base))}</span><span>one column is ${
+    esc(dur(step))}</span><span>${esc(when(base + cols.length * step))}</span></div>`;
+}
+
+// One session's stretch: its steps on top, its agents as bars under them. Long pauses are cut
+// out by the server (`busy`), here each cut is a gap of a fixed width. A run that ended as done
+// (`done`) stops there, with the final step written behind the axis.
+function tkRun(r){
+  const GAP = 1.5, len = r.busy.reduce((s, b) => s + Math.max(60, b[1] - b[0]), 0);
+  const k = (100 - GAP * (r.busy.length - 1)) / len, at = [];
+  let x = 0;
+  for(const [a, b] of r.busy){ const w = Math.max(60, b - a) * k; at.push([a, b, x, w]); x += w + GAP; }
+  const pos = t => {
+    for(const [a, b, x, w] of at){
+      if(t < a) return x;
+      if(t <= b) return x + (b > a ? w * (t - a) / Math.max(60, b - a) : 0);
+    }
+    const z = at[at.length - 1];
+    return z[2] + z[3];
+  };
+  const bar = (cls, a, b, label, tip) => { const l = pos(a), w = Math.max(.4, pos(b) - l);
+    return `<div class="${cls}" style="left:${Math.min(l, 99.6).toFixed(2)}%;width:${w.toFixed(2)}%" data-tip="${
+      esc(tip)}">${esc(label)}</div>`; };
+  const tipOf = (name, a, b, rest) => `<b>${esc(name)}</b><div><span>${esc(when(a))}</span><em>${
+    esc(dur(b - a))}</em></div>${rest || ""}`;
+  const lanes = [];  // the end of the last bar in each lane; an agent takes the first free one
+  const agents = r.agents.map(a => {
+    const l = pos(a.from), e = Math.max(pos(a.to), l + .4);
+    let i = lanes.findIndex(end => end <= l);
+    if(i < 0) i = lanes.push(0) - 1;
+    lanes[i] = e;
+    return [i, bar("tl-a", a.from, a.to, a.label, tipOf(a.label, a.from, a.to,
+      `<div><span>${esc(a.type)}</span><em>${n(a.tokens)} tokens</em></div>`))];
+  });
+  const fin = r.done != null, last = r.phases[r.phases.length - 1];
+  const steps = fin ? r.phases.slice(0, -1) : r.phases;
+  return `<div class="tl"><div class="tl-h">${esc(when(r.from))} \u2013 ${esc(when(fin ? r.done : r.to))}
+      <span>session ${esc(r.session.slice(0, 8))}${r.busy.length > 1 ? " \u00b7 pauses over 30 min left out" : ""}${
+      fin && r.to - r.done > 300 ? ` \u00b7 the session went on until ${esc(when(r.to))}` : ""}</span></div>
+    <div class="tl-b${fin ? " fin" : ""}">${fin ? `<div class="tl-e">\u2713 ${esc(last.name)}</div>` : ""}
+    <div class="tl-l">${steps.length ? steps.map(p => p.to === p.from && p.name === "hotovo"
+      ? `<div class="tl-p fin" style="left:${Math.min(pos(p.from), 99.6).toFixed(2)}%" data-tip="${
+        esc(tipOf(p.name, p.from, p.to))}"></div>`
+      : bar("tl-p" + (p.estimated ? " est" : ""), p.from, p.to, tkStep(p), tipOf(tkStep(p), p.from, p.to, p.estimated ? `<div><span>estimated from edits and commits</span></div>` : ""))).join("")
+      : `<span class="tl-n">no step recorded</span>`}</div>
+    ${lanes.map((_, i) => `<div class="tl-l a">${agents.filter(a => a[0] === i).map(a => a[1]).join("")}</div>`).join("")}</div></div>`;
+}
+
+function tkDetail(t, now){
+  const f = (k, v) => v ? `<div class="tk-f"><b>${k}</b> ${v}</div>` : "";
+  const total = sum4(t.tokens);
+  const models = Object.entries(t.models).sort((a, b) => b[1] - a[1])
+    .map(([m, v]) => `${esc(m)} ${total ? Math.round(100 * v / total) : 0} %`).join(" \u00b7 ");
+  const log = tkAll ? t.log : t.log.slice(-TK_LOG);
+  return `<div class="pane"><div class="tk-h"><span class="tk-t">${t.ticket
+      ? `<span class="tk-id">${esc(t.ticket)}</span>` : ""}${esc(t.title)}</span><span class="pill ${
+      {running: "busy", waiting: "att"}[t.state] || "idle"}">${esc(t.state === "waiting" ? "needs you" : t.state)}</span></div>
+    ${f("project", `${esc(t.name)} <span class="tk-p">${esc(t.root)}</span>`)}
+    ${f("branch", t.branches.map(esc).join(", "))}
+    ${f("step", esc(tkStep(t.step)))}
+    ${f("cost", esc(usd(t.cost)) + (t.cost.notes.length ? ` <span class="tk-p">${esc(t.cost.notes.join("; "))}</span>` : ""))}
+    ${f("tokens", `${n(total)} <span class="tk-p">input ${n(t.tokens[0])} \u00b7 output ${n(t.tokens[1])} \u00b7 cache read ${
+      n(t.tokens[2])} \u00b7 cache write ${n(t.tokens[3])}</span>`)}
+    ${f("models", models)}
+    ${f("time", `${esc(hrs(t.work))} of work <span class="tk-p">${esc(when(t.first))} \u2013 ${esc(when(t.last))}, ${
+      t.sessions} session${t.sessions > 1 ? "s" : ""}</span>`)}</div>
+    <div class="pane"><h3>Timeline</h3><div class="cap">steps on top, agents under them \u00b7 ~ is an estimate</div>${
+      t.runs.map(tkRun).join("")}</div>
+    <div class="pane"><h3>Tokens over time</h3><div class="cap">everything sent and written</div>${tkTokens(t)}
+      <div class="lg"><span><i style="background:var(--bar)"></i>session</span><span><i
+        style="background:var(--rest)"></i>agents</span></div></div>
+    <div class="pane"><h3>Log</h3>${t.log.length > log.length
+      ? `<div class="cap">the last ${log.length} of ${t.log.length} \u00b7 <a href="#" data-all>show all</a></div>` : `<div class="cap"></div>`}
+      ${log.map(l => `<div class="tk-l"><span>${esc(when(l.at))}</span><i>${esc(l.kind)}</i><span>${esc(l.text)}</span></div>`).join("")}</div>`;
+}
+
+function paintTasks(){
+  const el = document.getElementById("tasks");
+  if(!tkList){ el.innerHTML = `<div class="st-none">${tkErr ? esc(tkErr) : "reading transcripts\u2026"}</div>`; return; }
+  const now = tkList.now, live = tkList.tasks.filter(t => t.state === "running" || t.state === "waiting");
+  const rest = tkList.tasks.filter(t => !live.includes(t));
+  const grp = (name, ts) => ts.length ? `<div class="grp">${name} \u00b7 ${ts.length}</div>` + ts.map(t => tkRow(t, now)).join("") : "";
+  el.innerHTML = `<div class="st-row"><span class="st-lbl">worked on in</span><div class="seg">${TK_RANGES.map(([v, l]) =>
+      `<button data-days="${v}" class="${v === tkDays ? "on" : ""}">${l}</button>`).join("")}</div>
+      <span class="sub">${tkList.since ? "transcripts go back to " + esc(when(tkList.since)) : ""}</span>
+      <button class="rf" data-re title="read the transcripts again now"><b>\u21bb</b>refresh</button></div>`
+    + (tkErr ? `<div class="st-none">${esc(tkErr)}</div>` : "")
+    + `<div class="bl"><div>${grp("active", live) + grp("recent", rest) || `<div class="st-none">no tasks in this range.</div>`}</div>
+      <div>${tkOne && tkOne.task.id === tkSel ? tkDetail(tkOne.task, now)
+        : `<div class="st-none">${tkSel ? "reading\u2026" : "pick a task."}</div>`}</div></div>`;
+}
+
+async function tkFetch(){
+  const id = tkSel;
+  if(!id) return;
+  const r = await fetch("/api/task?id=" + encodeURIComponent(id));
+  if(id !== tkSel) return;  // another one was picked meanwhile
+  // a task without a ticket is known by its topic, so it can turn into another one
+  if(r.status === 404){ tkOne = null; tkPick(null); return; }
+  if(!r.ok) throw new Error("HTTP " + r.status);
+  tkOne = await r.json();
+}
+function tkPick(id){ tkSel = id; tkAll = false; save("tk-sel", id); }
+
+async function tickTasks(force){
+  if(tkBusy){ tkAgain = tkAgain || !!force; return; }  // another range was picked during a read
+  if(!force && Date.now() - tkAt < TASKS_TTL) return;
+  tkBusy = true;
+  if(!tkList) paintTasks();
+  try {
+    const r = await fetch("/api/tasks?days=" + tkDays);
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    tkList = await r.json();
+    if(!tkSel && tkList.tasks.length) tkPick(tkList.tasks[0].id);
+    await tkFetch();
+    tkErr = "";
+  } catch (e) { tkErr = "reading the tasks failed: " + (e.message || e); }
+  finally { tkBusy = false; tkAt = Date.now(); }
+  if(tkAgain){ tkAgain = false; return tickTasks(true); }
+  if(view !== "tasks") return;
+  document.getElementById("sub").textContent = "transcripts read " + new Date(tkAt).toLocaleTimeString()
+    + " \u00b7 re-read every minute";
+  if(tkList) document.title = (tkList.waiting ? `(${tkList.waiting}) ` : "") + "Claudemon";
+  paintTasks();
+}
+
+document.getElementById("tasks").addEventListener("click", async ev => {
+  const hit = s => ev.target.closest(s);
+  if(hit("[data-days]")){ tkDays = Number(hit("[data-days]").dataset.days); save("tk-days", tkDays); paintTasks(); tickTasks(true); }
+  else if(hit("[data-re]")){ hit("[data-re]").disabled = true; tickTasks(true); }
+  else if(hit("[data-all]")){ ev.preventDefault(); tkAll = true; paintTasks(); }
+  else if(hit(".tkr")){
+    const id = hit(".tkr").dataset.id;
+    tkPick(id);
+    paintTasks();
+    try { await tkFetch(); tkErr = ""; }
+    catch (e) { if(id === tkSel) tkErr = "reading the task failed: " + (e.message || e); }
+    paintTasks();
+  }
+});
+
+// which view is painted; only one of them shows at a time - with eight sessions the
 // board would be a scroll away, which is not a board
-const VIEWS = ["sessions", "backlog", "stats"];
+const VIEWS = ["sessions", "tasks", "backlog", "stats"];
 let view = load("view", "sessions");
 if(!VIEWS.includes(view)) view = "sessions";
 
@@ -2409,6 +2721,8 @@ function setView(v){
   document.getElementById("grid").hidden = v !== "sessions";
   document.getElementById("backlog").hidden = v !== "backlog";
   document.getElementById("stats").hidden = v !== "stats";
+  document.getElementById("tasks").hidden = v !== "tasks";
+  if(v === "tasks") tkAt = 0;  // the sub line and the numbers are due the moment it opens
   document.getElementById("tip").hidden = true;
   tick();
 }
@@ -2432,6 +2746,7 @@ async function tick(){
   try {
     if(view === "backlog"){ await tickBacklog(); return; }
     if(view === "stats"){ await tickStats(); return; }
+    if(view === "tasks"){ await tickTasks(); return; }
     const d = await (await fetch("/api/state")).json();
     const T = d.totals, now = d.now;
     setBacklogTab(T.backlogs > 0);
@@ -2518,8 +2833,8 @@ class Handler(BaseHTTPRequestHandler):
         re-points that name at 127.0.0.1, so the browser calls a fetch to it same-origin
         and hands over the reply without any CORS header of ours being consulted. The one
         thing that gives it away is the `Host` the browser still sends, and checking it has
-        to cover the reads - the backlog prose, project paths and the last thing an agent
-        said are all on the GET side."""
+        to cover the reads - the backlog prose, project paths, the beginnings of
+        prompts and the last thing an agent said are all on the GET side."""
         return self.headers.get("Host") in _ORIGINS
 
     def do_GET(self):  # noqa: N802
@@ -2539,6 +2854,16 @@ class Handler(BaseHTTPRequestHandler):
             with _lock:
                 body = json.dumps(build_stats()).encode()
             ctype = "application/json"
+        elif urlsplit(self.path).path == "/api/tasks":
+            days = parse_qs(urlsplit(self.path).query).get("days", [""])[0]
+            body = json.dumps(build_tasks(int(days) if days in ("0", "30") else 7)).encode()
+            ctype = "application/json"
+        elif urlsplit(self.path).path == "/api/task":
+            found = task_detail(parse_qs(urlsplit(self.path).query).get("id", [""])[0])
+            if not found:
+                self.send_error(404)
+                return
+            body, ctype = json.dumps(found).encode(), "application/json"
         elif self.path in ("/", "/index.html"):
             body, ctype = PAGE.encode(), "text/html; charset=utf-8"
         elif self.path == "/api/whoami":
@@ -2635,6 +2960,8 @@ def main() -> None:
         _ORIGINS.update({"127.0.0.1", "localhost"})  # so `Host` arrives bare
     srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     threading.Thread(target=refresh_usage, daemon=True).start()
+    # the first pass over the archive takes seconds, and the cards need the kinds of ticket it finds
+    threading.Thread(target=all_tasks, daemon=True).start()
     print(f"Claude monitor: {url}  (Ctrl-C to quit)")
     if args.open:
         webbrowser.open(url)

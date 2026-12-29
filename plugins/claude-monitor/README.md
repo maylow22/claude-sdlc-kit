@@ -208,6 +208,10 @@ min ago` and fell into whatever order the rewrite left them in.
   it the checkout, a line each: the repository, the branch, and — only for a linked worktree —
   `wt:<worktree>`. The repository is the one the worktree belongs to, not the directory name,
   and it is a **link to `origin`** where that remote is on GitHub or Bitbucket
+- **the ticket** — above the repository, the ticket the session is on and its last step
+  (`BL-7 ▸ plan`), with the `flow-status` topic in the tooltip. Only a step that is
+  documented is shown, never a guessed one, and a session without a ticket has no such line.
+  Where both come from is in [the tasks view](#the-tasks-view)
 - **status** — needs you / busy / idle, and the model the session runs on
 - **`PR #836`** — a badge beside the status pill when the branch has a pull request open,
   linking straight to it. GitHub only, through `gh`; without `gh`, or logged out, no badge
@@ -235,9 +239,58 @@ min ago` and fell into whatever order the rewrite left them in.
   has finished, ○ when it has not finished and written nothing for 15 min (interrupted, or
   its session is gone)
 
+## The tasks view
+
+The second view, behind the `tasks` tab: the work rather than the sessions. One session can go
+through several tickets and one ticket can take several sessions, so the transcripts are cut
+where the work changes and put back together by what it was. The list is on the left, the active
+tasks first; the one you click opens on the right: project, branch, step, price, tokens, models,
+time, and under them a timeline, the tokens over time and a log of the prompts, steps and
+launches.
+
+**What counts as a task.** A ticket comes from the argument of `/feature:start` (an ID or a Jira
+address, typed by you or passed by the agent), or from a branch with an ID in its name. A
+`flow-status` topic that opens with an ID counts too, once a start or a branch has used the same
+prefix. An ID merely mentioned in a prompt never does, or `UTF-8` would be a ticket. Work without
+a ticket goes by its `flow-status` topic, and without one it is that stretch of the session, titled
+by its first prompt. The same ticket in two repositories is two tasks; a worktree belongs to its
+repository, even a deleted one where its path still tells which that was. A ticket in the
+project's own backlog takes its title from there. Jira is never contacted, only the ID is used.
+
+**State** is `running` or `needs you` while a live session works on the task or waits for you over
+it, `done` once its last step is `hotovo` or its backlog ticket is closed, and `idle` otherwise.
+
+**Steps** are those of `/feature:start`, as `flow-status` reported them or as the launched agents,
+skills and workflows give them away. In a session where `flow-status` has not reported, file edits
+and `git commit` stand in for the steps that launch nothing. Such a step is a guess: it carries a
+`~` and a dashed frame in the timeline. The timeline has the steps on top and the agents as bars
+under them, one block per stretch of a session, with pauses over 30 minutes cut out. It ends when
+the task was reported done; if the session went on after that, the block only says until when, while
+the tokens and the price still count that work.
+
+**Tokens** are input, output, cache read and cache write added up, the agents' and their workflows'
+included. **The price** is not computed from them: it is the figure Claude Code itself writes into
+the transcript, and on a subscription that is a conversion, not money you paid. What it cannot
+vouch for it says:
+
+| Price | What it means |
+|---|---|
+| `$1.20` | recorded for the whole task |
+| `~$1.20` | an estimate — a session with several tasks has one price, divided between them by tokens, or a forked session repeats requests of another |
+| `$1.20 +` | incomplete — a session without a price, work after the last recorded one, or a model Claude Code had no price for |
+| `no price yet` | nothing recorded so far |
+
+The **range** (7 days, the default / 30 days / all) picks the tasks by when they were last worked on; the numbers
+of each are always for the whole of it, as far as the transcripts go. Claude Code deletes old
+ones, so the page says how far back they reach.
+
+The first pass over the archive takes a few seconds and starts with the server, in the
+background; after that only what was added is read. The view is re-read once a minute, whenever you
+open the tab, and by its **refresh** button.
+
 ## The backlog board
 
-The second view, behind the `backlog` tab next to the title: the project's backlog as a list to
+The third view, behind the `backlog` tab: the project's backlog as a list to
 scan on the left — id and title, grouped by priority, with the closed tickets dimmed at the end —
 and the ticket you click open
 on the right, in full. A ticket is several paragraphs of prose, so cards side by side turn into
@@ -309,7 +362,7 @@ next tick would eat it.
 
 ## The statistics view
 
-The third view, behind the `statistics` tab: the archive rather than the moment. Every
+The fourth view, behind the `statistics` tab: the archive rather than the moment. Every
 transcript ever written under `~/.claude/projects` is read for `message.usage` and bucketed by
 project and by calendar day, which answers the two questions the session cards cannot — how
 many tokens a project has cost in total, and how that went over time.
@@ -363,7 +416,7 @@ too old to log `turn_duration` contribute nothing, so the earlier archive under-
 
 The sessions view shows `worked today`, with `worked today netto` behind **show more** (read from the
 transcripts written to today, every tick); the statistics view has both over the range as tiles
-and work time per project in the table.
+and work time per project in the table. The detail of a task shows its work time, not the netto.
 
 ## Who may talk to the server
 
@@ -378,9 +431,21 @@ the check that breaks **DNS rebinding**, and it has to cover the reads.
 
 Those reads are not a small matter. `/api/state` hands out the absolute path of every project
 on the machine, the branch each one is on, session pids, and — for a session waiting on you —
-why it is waiting and the last thing it said; `/api/backlog` adds the full prose of every
+why it is waiting and the last thing it said, and for one on a ticket the ticket, the topic
+and the step; `/api/backlog` adds the full prose of every
 backlog found, which of its tickets are being worked on, and the pid and `cwd` of a session
-sitting there. `POST /api/focus` and `POST /api/quit` are the routes that act on the machine
+sitting there.
+
+`/api/tasks` and `/api/task` reach further, into the **archive**: not just the open sessions but
+every project a transcript is left of. `/api/tasks` lists the tasks with the project's absolute
+path, branches, tokens, price and a title — the beginning of a prompt wherever neither the backlog
+nor a topic gives a better one. `/api/task?id=…` adds the log of one task: the first line of
+every prompt, cut at 120 characters, the description of every agent launched, and the session
+ids. A secret pasted at the start of a prompt is therefore readable there for as long as its
+transcript exists. The `id` is only compared with those of the known tasks, never used as a
+path; an unknown one is a `404`.
+
+`POST /api/focus` and `POST /api/quit` are the routes that act on the machine
 rather than reporting on it, and they add two legs: `Content-Type` has to be
 `application/json`, which makes the request non-simple, so a cross-origin attempt needs a
 preflight this server does not answer, and `Origin`/`Sec-Fetch-Site`, when present, has to be
@@ -415,6 +480,10 @@ not run the dashboard (`CLAUDE_MONITOR_AUTOSTART=0`).
 | the reason for waiting on the user | `hooks/notification.py` → `~/.claude/monitor/notify/<sessionId>.json` |
 | per-project statistics | every `*.jsonl` under `~/.claude/projects` (the nested subagent and workflow transcripts included) → `.message.usage` by `.timestamp`, grouped by the repository root of `.cwd` |
 | worked time | session transcripts only → `system` lines with `subtype: turn_duration` (`.durationMs` ending at `.timestamp`) |
+| the ticket and the step (card, tasks) | session transcripts → `/feature:start` and its argument, `gitBranch`, calls of `mcp__flow-status__update`, `Agent`, `Skill` and `Workflow`; guessed steps from `Write`, `Edit`, `NotebookEdit` and `git commit` |
+| tokens of a task | the session's transcript and every `agent-*.jsonl` under its `subagents/`, workflows included → `.message.usage`, each `requestId` once per task |
+| price of a task | the last `cost-state` line of each session transcript → `modelUsage.<model>.costUSD` |
+| title and closing of a backlog ticket (tasks) | the backlog in the root of the task's repository, open session or not |
 | the backlog board | `backlog/*.md` (marked by `backlog/README.md`), otherwise `BACKLOG.md` + `BACKLOG.done.md`, in the repository root of an open session's `cwd` (each file parsed only when it changes) |
 | which ticket is being worked on | `git branch --show-current` in each backlog project's root, matched against the ticket's field values (backticks stripped, compared whole) |
 | the app hosting a session | `ps -Ao pid,ppid,tty,command` — one call per refresh, the parent chain is walked in memory; where the process table is refused, no app is found and the button is simply not rendered |
@@ -427,7 +496,7 @@ whether the file is small or several megabytes.
 - One API request is written as **one line per content block** — the reply's text, then a line
   per tool call — and every one of those lines repeats the request's whole `usage`. Adding up
   the lines counts a turn with ten tool calls eleven times. `requestId` tells the copies apart
-  and they are always consecutive, so both readers skip a line whose id matches the last one.
+  and they are always consecutive, so every reader skips a line whose id matches the last one.
 - The transcript's `message.model` **does not carry the `[1m]` suffix** — you cannot tell the
   1M tier from the log. The context limits therefore live in `CONTEXT_LIMITS` at the top of the
   script (Claude 5 family 1M, Haiku 4.5 200K); Claude Code may auto-compact earlier.
@@ -468,6 +537,6 @@ whether the file is small or several megabytes.
   `ssh -L 127.0.0.1:8787:127.0.0.1:8787 <host>` — and open it as `localhost`. Never `-g`, never
   `GatewayPorts yes`, never `-L '*:8787:...'`: the forward satisfies the **only** access control
   this server has, and it authorizes by origin, not by identity. Whoever reaches the far end of
-  a forward opened to the LAN reads every project path, branch, backlog and session `pid`/`cwd`
-  on your machine, and gets an unauthenticated `POST /api/focus` with it. Take the tunnel down
-  when you are done.
+  a forward opened to the LAN reads every project path, branch, backlog, session `pid`/`cwd`
+  and the beginnings of your prompts, and gets an unauthenticated `POST /api/focus` with it. Take
+  the tunnel down when you are done.
