@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from transcripts import START, Transcript, flow, start  # noqa: E402
+from transcripts import START, Transcript, flow, start, use  # noqa: E402
 
 MONITOR = HERE.parent / "tools" / "claude_monitor.py"
 
@@ -115,10 +115,67 @@ class TasksEndToEnd(unittest.TestCase):
         t = json.loads(self.get("/api/task?id=" + rows["BL-7"]["id"]))["task"]
         self.assertEqual(t["tokens"], [40, 400, 4000, 200])
         self.assertEqual((t["cost"]["usd"], t["work"], t["name"]), (1.25, 120, "proj"))
-        self.assertEqual([p["name"] for p in t["runs"][0]["phases"]], ["analyza", "plan"])
-        self.assertEqual({a["label"] for a in t["runs"][0]["agents"]}, {"Lint", "review:bugs"})
+        self.assertEqual([p["name"] for p in t["runs"][0]["steps"]], ["analyza", "plan"])
+        self.assertEqual({a["label"] for p in t["runs"][0]["steps"] for a in p["agents"]}, {"Lint", "review:bugs"})
         for key in ("branches", "state", "buckets", "models", "log", "first", "last"):
             self.assertTrue(t[key], key)
+
+    def test_ac09_steps_add_up_to_the_task(self):
+        s = self.session(4, "later").command(60, "feature:start", "BL-7").turn(61, flow("lint")).worked(62, 120)
+        s.agent("x", desc="Lint").turn(62).turn(65)
+        t = json.loads(self.get("/api/task?id=" + self.tasks()["BL-7"]["id"]))["task"]
+        steps = [p for r in t["runs"] for p in r["steps"]]
+        self.assertEqual(len(t["runs"]), 2)
+        self.assertEqual(sum(p["work"] for p in steps), t["work"])
+        self.assertEqual(t["work"], 120 + 300)
+        self.assertEqual([sum(v) for v in zip(*(p["own"] for p in steps), *(a["tokens"] for p in steps for a in p["agents"]))],
+                         t["tokens"])
+
+    def test_table_leaves_out_what_was_not_work(self):
+        """A question, a two-hour silence, an agent inside a turn and a second session overlapping the first."""
+        ask = use("AskUserQuestion", questions=[])
+        a = self.session(4, "first").command(0, "feature:start", "BL-50").turn(1, flow("plan")).turn(5, ask)
+        self.assertIn("BL-50", self.tasks())  # the dashboard is open while the question waits
+        a.result(25, ask).turn(26).worked(30, 1800)  # under 30 minutes, so it is not left out as a silence
+        a.prompt(31, "go on").turn(32, flow("implementace")).turn(40).turn(160).worked(165, 134 * 60)
+        a.agent("z", desc="Lint").turn(33).turn(38)
+        b = self.session(5, "second")
+        b.branch = "feature/BL-50-x"
+        b.prompt(163, "meanwhile").turn(164).worked(175, 12 * 60)
+        row = self.tasks()["BL-50"]
+        t = json.loads(self.get("/api/task?id=" + row["id"]))["task"]
+        kinds = [10, 100, 1000, 50]
+        self.assertEqual([(r["session"], [(p["name"], p["work"], p["wait"], p["own"], [x["tokens"] for x in p["agents"]])
+                                          for p in r["steps"]]) for r in t["runs"]],
+                         [("first", [("analyza", 60, 0, [0] * 4, []),
+                                     ("plan", 600, 1200, [3 * v for v in kinds], []),
+                                     ("implementace", 780, 0, [3 * v for v in kinds], [[2 * v for v in kinds]])]),
+                          ("second", [(None, 600, 0, kinds, [])])])
+        self.assertEqual((t["work"], row["work"]), (2040, 2040))
+        self.assertEqual((t["tokens"], row["tokens"]), ([9 * v for v in kinds],) * 2)
+
+    def test_page_has_the_table_and_not_the_axis(self):
+        page = self.get("/")
+        self.assertIn("<th>started</th><th>step</th><th>agents</th><th>time</th><th>tokens</th>", page)
+        self.assertNotIn("steps on top, agents under them", page)
+
+    def test_last_answer_of_an_agent(self):
+        """The answer the page opens under the agent's row, while the agent is still writing."""
+        s = self.session(4, "answers").command(0, "feature:start", "BL-60").turn(1, flow("lint"))
+        lint = s.agent("lint", desc="Lint").turn(2, {"type": "text", "text": "looking into it"})
+        s.agent("bugs", desc="review:bugs", workflow="wf_y").turn(3, use("StructuredOutput", verdict="ověřeno"))
+        tid = self.tasks()["BL-60"]["id"]
+
+        def answers():
+            t = json.loads(self.get("/api/task?id=" + tid))["task"]
+            return {a["label"]: (a["reply"], a["cut"]) for r in t["runs"] for p in r["steps"] for a in p["agents"]}
+
+        bugs = ('{\n  "verdict": "ověřeno"\n}', False)
+        self.assertEqual(answers(), {"Lint": ("looking into it", False), "review:bugs": bugs})
+        last = "VERDICT: PASS\n<img src=x onerror=alert(1)>"
+        lint.turn(4, {"type": "text", "text": last})
+        self.tasks()
+        self.assertEqual(answers(), {"Lint": (last, False), "review:bugs": bugs})
 
     def test_two_sessions_of_a_ticket_are_one_row(self):
         s = self.session(4, "again")

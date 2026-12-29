@@ -34,6 +34,7 @@ AUTO = [(re.compile(p), name) for p, name in (
 )]
 FLOW = "mcp__flow-status__update"
 START = "feature:start"
+ASK = "AskUserQuestion"  # the turn goes on while the question waits for the user, the work does not
 # the input that names what a tool launches
 LAUNCH = {"Agent": "subagent_type", "Task": "subagent_type", "Skill": "skill", "Workflow": "name"}
 
@@ -50,7 +51,8 @@ HARNESS_RE = re.compile(r"\s*(<(system-reminder|task-notification|local-command|
 COMMIT_RE = re.compile(r"\bgit\b[^|;&\n]*\scommit\b")
 
 TITLE_MAX = 120
-PAUSE = 30 * 60  # a longer silence is cut out of the timeline
+REPLY_MAX = 8000  # characters of an agent's answer; one in a hundred is longer
+PAUSE = 30 * 60  # a longer silence is not work
 SYNTHETIC = "<synthetic>"  # Claude Code's own lines written in the model's name, no request behind them
 # How a price is divided between two tasks of one session: input, output, cache read, cache write.
 # A ratio of the kinds of tokens to each other, not a price list - the sum comes from Claude Code.
@@ -100,6 +102,30 @@ def text_of(content) -> str | None:
 
 
 # --- reading one file ---
+
+def said(msg) -> tuple[str | None, bool]:
+    """What a line of an agent answers with - its text, or what it hands over through a tool - and
+    whether it was the tool."""
+    out, handed = None, False
+    content = msg.get("content") if isinstance(msg, dict) else None
+    for b in content if isinstance(content, list) else []:
+        if not isinstance(b, dict):
+            continue
+        given = b.get("input")
+        tool = b.get("type") == "tool_use"
+        if b.get("type") == "text":
+            text = b.get("text")
+        elif b.get("name") == "SubagentHandback" and isinstance(given, dict):
+            text = given.get("message")
+        elif b.get("name") == "StructuredOutput":
+            text = json.dumps(given, ensure_ascii=False, indent=2)
+        else:
+            continue
+        text = str(text or "").strip()[:REPLY_MAX + 1]  # one more tells that it was cut
+        if text and (tool or not handed):
+            out, handed = text, tool
+    return out, handed
+
 
 class Reader:
     """Reads a growing .jsonl from where the last pass stopped. Everything read is kept in memory
@@ -160,6 +186,9 @@ class AgentReader(Reader):
         super().clear()
         self.first = self.last = 0.0
         self.replied = False
+        self.gaps = []           # (from, to) of each silence longer than PAUSE
+        self.reply = None        # what its launcher got: the last thing handed over, or said
+        self.handed = False      # through a tool; what it says after that is not the answer
         self.reqs = []
 
     def feed(self, raw):
@@ -174,10 +203,16 @@ class AgentReader(Reader):
         if not self.replied:
             self.replied = e.get("type") == "assistant"
             self.first = self.first if self.replied and self.first else at
+        if self.last and at - self.last > PAUSE:
+            self.gaps.append((self.last, at))
         self.last = max(self.last, at)
         r = self.usage(e, at)
         if r:
             self.reqs.append(r)
+        if e.get("type") == "assistant":
+            text, handed = said(e.get("message"))
+            if text and (handed or not self.handed):
+                self.reply, self.handed = text, handed
 
     def snapshot(self):
         try:
@@ -185,7 +220,8 @@ class AgentReader(Reader):
         except (OSError, ValueError):
             meta = {}
         kind = str(meta.get("agentType") or "")
-        return {"start": self.first, "end": self.last, "reqs": tuple(self.reqs), "type": kind,
+        return {"start": self.first, "end": self.last, "reqs": tuple(self.reqs), "gaps": tuple(self.gaps), "type": kind,
+                "reply": self.reply,
                 "label": str(meta.get("description") or meta.get("workflowPhase") or kind or "agent")}
 
 
@@ -215,6 +251,10 @@ class SessionReader(Reader):
         self.segs: list[Segment] = []
         self.branch = self.cwd = ""
         self.work = []           # (from, to) of each turn; it can span a change of the ticket
+        self.off = []            # (from, to) when a turn was not work: a silence longer than PAUSE, or a wait
+        self.waits = []          # (from, to) of each wait for the user's answer
+        self.asked = {}          # id of a question -> when it was asked; it can be answered in a later read
+        self.began = 0.0         # when the request being read started, or the time of a line without one
         self.last = 0.0
         self.flow = False        # flow-status reports in this session, so nothing has to be guessed
         self.cost = None         # {"models": {model: usd}, "unknown": bool} of the last cost-state
@@ -223,7 +263,7 @@ class SessionReader(Reader):
 
     def snapshot(self):
         return {"id": self.path.stem, "segments": tuple(s.copy() for s in self.segs), "work": tuple(self.work),
-                "cost": self.cost,
+                "off": tuple(self.off), "waits": tuple(self.waits), "cost": self.cost,
                 "cost_at": self.cost_at, "unpriced": self.unpriced}
 
     def feed(self, raw):
@@ -245,6 +285,10 @@ class SessionReader(Reader):
         kind, at = e.get("type"), seconds(e.get("timestamp"))
         if not at or e.get("isSidechain") or kind not in ("user", "assistant", "system"):
             return
+        # other kinds of line do not break a silence: a sleeping laptop wakes up for a second now and
+        # then and writes `api-request` retries through the night
+        if self.last and at - self.last > PAUSE:
+            self.off.append((self.last, at))
         self.last = max(self.last, at)
         self.cwd = e.get("cwd") or self.cwd
         msg = e.get("message") if isinstance(e.get("message"), dict) else {}
@@ -261,13 +305,24 @@ class SessionReader(Reader):
             self.typed(text_of(msg.get("content")), at)
         self.on_branch(e.get("gitBranch") or "", at)
         self.segs[-1].end = max(self.segs[-1].end, at)
+        blocks = [b for b in msg["content"] if isinstance(b, dict)] if isinstance(msg.get("content"), list) else []
+        for b in blocks:
+            if b.get("type") == "tool_use" and b.get("name") == ASK:
+                self.asked[b.get("id")] = at
+            elif b.get("type") == "tool_result" and b.get("tool_use_id") in self.asked:
+                self.waits.append((self.asked.pop(b["tool_use_id"]), at))
+                self.off.append(self.waits[-1])
+        self.began = at
         if kind == "assistant":
             r = self.usage(e, at)
             if r:
                 self.segs[-1].reqs.append(r)
                 self.unpriced = True
-            for b in msg.get("content") if isinstance(msg.get("content"), list) else []:
-                if isinstance(b, dict) and b.get("type") == "tool_use":
+            reqs = self.segs[-1].reqs
+            if reqs and reqs[-1][0] and reqs[-1][0] == e.get("requestId"):
+                self.began = reqs[-1][1]
+            for b in blocks:
+                if b.get("type") == "tool_use":
                     self.tool(str(b.get("name")), b.get("input") if isinstance(b.get("input"), dict) else {}, at)
 
     # --- what a line says about the work ---
@@ -338,7 +393,7 @@ class SessionReader(Reader):
         if last and last["name"] == name:
             last["estimated"] = last["estimated"] and estimated
             return
-        s.phases.append({"name": name, "at": at, "estimated": estimated})
+        s.phases.append({"name": name, "at": at, "began": self.began or at, "estimated": estimated})
         s.log.append((at, "step", ("~" if estimated else "") + name))
 
     # --- what the work is ---
@@ -547,7 +602,8 @@ def build(sessions: list[dict], root_of, backlog=lambda root: {}, live=None) -> 
             t["topics"] += [topic] if topic else []
             t["prompts"] += [g["prompt"]] if g["prompt"] else []
             t["parts"].append({"session": s, "seg": g, "agents": ag, "usd": prices[i],
-                               "work": sum(max(0.0, min(b, end) - max(a, g["start"])) for a, b in s["work"]),
+                               "work": without(clip(s["work"], g["start"], end), s["off"]),
+                               "waits": clip(s["waits"], g["start"], end),
                                "now": live.get(s["id"]) if i == len(segs) - 1 else None})
             in_session.add((root, key))
         for k in in_session:
@@ -557,16 +613,28 @@ def build(sessions: list[dict], root_of, backlog=lambda root: {}, live=None) -> 
                   key=lambda t: -t["last"])
 
 
-def merged(moments: list) -> list[list[float]]:
-    """The stretches with something going on - a session left open overnight would otherwise be a
-    timeline of nothing with a sliver of work at either end."""
-    out: list[list[float]] = []
-    for a, b in sorted(moments):
-        if out and a - out[-1][1] <= PAUSE:
-            out[-1][1] = max(out[-1][1], b)
+def clip(spans, start: float, end: float) -> list[tuple[float, float]]:
+    return [(max(a, start), min(b, end)) for a, b in spans if b > start and a < end]
+
+
+def merged(spans) -> list[tuple[float, float]]:
+    out: list[tuple[float, float]] = []
+    for a, b in sorted(spans):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
         else:
-            out.append([a, b])
+            out.append((a, b))
     return out
+
+
+def without(spans, holes) -> list[tuple[float, float]]:
+    for a, b in holes:
+        spans = [x for s, e in spans for x in ((s, min(e, a)), (max(s, b), e)) if x[1] > x[0]]
+    return spans
+
+
+def length(spans) -> int:
+    return round(sum(b - a for a, b in spans))
 
 
 def finish(t: dict, backlog) -> dict:
@@ -578,48 +646,69 @@ def finish(t: dict, backlog) -> dict:
 
     def count(reqs, sid, agent):
         nonlocal copied
-        total = 0
+        total = [0, 0, 0, 0]
         for r in reqs:
             if r[0]:
                 if r[0] in seen:
                     copied = copied or seen[r[0]] != sid
                     continue
                 seen[r[0]] = sid
-            n = sum(r[3:])
-            total += n
             for i in range(4):
                 tokens[i] += r[3 + i]
+                total[i] += r[3 + i]
+            n = sum(r[3:])
             models[normal(r[2])] = models.get(normal(r[2]), 0) + n
             minutes.setdefault(int(r[1] // 60) * 60, [0, 0])[agent] += n
         return total
 
     runs: list[dict] = []
     log = []
+    rows: list[tuple[dict, list, list]] = []  # (step, its work, its waits), still overlapping
     for p in parts:
-        g, sid = p["seg"], p["session"]["id"]
-        count(g["reqs"], sid, 0)
-        bars = [{"label": a["label"], "type": a["type"], "from": a["start"],
-                 "to": a["end"], "tokens": count(a["reqs"], sid, 1)} for a in p["agents"]]
-        end = max([g["end"], *(b["to"] for b in bars)])
-        phases = [{"name": x["name"], "estimated": x["estimated"], "from": x["at"], "to": end} for x in g["phases"]]
-        for a, b in zip(phases, phases[1:]):
-            a["to"] = b["from"]
-        for x in phases:
-            if x["name"] == DONE:  # a moment, not a stretch of work
-                x["to"] = x["from"]
-        # a session left open goes on for days after its task ended: none of that is a step, and
-        # drawn to scale it would squeeze the task itself into a sliver
-        done = phases[-1]["from"] if phases and phases[-1]["name"] == DONE else None
-        moments = [(r[1], r[1]) for r in g["reqs"]] + [(x[0], x[0]) for x in g["log"]]
-        if done is not None:
-            bars = [{**b, "to": min(b["to"], done)} for b in bars if b["from"] < done]
-            moments = [m for m in moments if m[0] < done] + [(done, done)]
-        runs.append({"session": sid, "from": g["start"], "to": end, "done": done, "phases": phases,
-                     "busy": merged(moments + [(b["from"], b["to"]) for b in bars] or [(g["start"], end)]),
-                     "agents": sorted(bars, key=lambda b: b["from"])})
+        g, s = p["seg"], p["session"]
+        # a step starts with the request that reported it, not with the line of the call: the text
+        # before the call is a line of its own, and by its time the request would be the step before
+        steps = [{"name": x["name"], "estimated": x["estimated"], "from": max(x["began"], g["start"])} for x in g["phases"]]
+        if not steps or steps[0]["from"] > g["start"]:
+            steps.insert(0, {"name": None, "estimated": False, "from": g["start"]})
+        starts = [x["from"] for x in steps]
+
+        def step_of(at):
+            return max(0, bisect_right(starts, at) - 1)
+
+        own: list[list] = [[] for _ in steps]
+        agents: list[list[dict]] = [[] for _ in steps]
+        for r in g["reqs"]:
+            own[step_of(r[1])].append(r)
+        busy = list(p["work"])
+        for a in sorted(p["agents"], key=lambda a: a["start"]):
+            spans = without([(a["start"], a["end"])], a["gaps"])
+            busy += spans
+            agents[step_of(a["start"])].append({**a, "spans": spans})
+        end = max([g["end"], *(a["end"] for a in p["agents"])])
+        for i, x in enumerate(steps):
+            last = i + 1 == len(steps)
+            x["to"] = end if last else starts[i + 1]
+            until = float("inf") if last else x["to"]
+            rows.append((x, clip(busy, x["from"], until), clip(p["waits"], x["from"], until)))
+            x["own"] = count(own[i], s["id"], 0)
+            x["agents"] = [{"label": a["label"], "type": a["type"], "from": a["start"], "to": a["end"],
+                            "work": length(a["spans"]), "tokens": count(a["reqs"], s["id"], 1),
+                            "reply": a["reply"] and a["reply"][:REPLY_MAX],
+                            "cut": len(a["reply"] or "") > REPLY_MAX} for a in agents[i]]
+        runs.append({"session": s["id"], "from": g["start"], "to": end, "steps": steps})
         log += [{"at": at, "kind": kind, "text": text} for at, kind, text in g["log"]]
-    steps = sorted((x for r in runs for x in r["phases"]), key=lambda x: x["from"])
-    step = steps[-1] if steps else None
+    # two sessions at once are one hour, not two: the row that started first has it
+    worked: list[tuple[float, float]] = []
+    waited: list[tuple[float, float]] = []
+    for x, work, waits in sorted(rows, key=lambda r: r[0]["from"]):
+        work, waits = without(merged(work), worked), without(merged(waits), waited)
+        x["work"], x["wait"] = length(work), length(waits)
+        worked, waited = merged(worked + work), merged(waited + waits)
+    for r in runs:
+        r["steps"] = [x for x in r["steps"] if x["name"] == DONE or x["agents"] or x["work"] or x["wait"] or sum(x["own"])]
+    phases = sorted((x for p in parts for x in p["seg"]["phases"]), key=lambda x: x["at"])
+    step = phases[-1] if phases else None
     branches = list(dict.fromkeys(b for p in parts for b in p["seg"]["branches"]))
     now = {p["now"] for p in parts}
     state = ("running" if "running" in now else "waiting" if "waiting" in now
@@ -633,9 +722,9 @@ def finish(t: dict, backlog) -> dict:
         "sessions": len({p["session"]["id"] for p in parts}),
         "first": runs[0]["from"], "last": max(r["to"] for r in runs),
         "tokens": tokens, "models": models, "cost": price(parts, any(t["shared"]) or copied),
-        "work": round(sum(p["work"] for p in parts)),
+        "work": sum(x["work"] for r in runs for x in r["steps"]),
         "buckets": [[m, *v] for m, v in sorted(minutes.items())],
-        "runs": runs, "log": sorted(log, key=lambda x: x["at"]),
+        "runs": [r for r in runs if r["steps"]], "log": sorted(log, key=lambda x: x["at"]),
     }
 
 
