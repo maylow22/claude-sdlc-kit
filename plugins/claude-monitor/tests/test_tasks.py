@@ -329,6 +329,31 @@ class Phases(Base):
         self.assertEqual(tasks.DONE, re.search(r"const DONE = '(.+?)'", js)[1])
 
 
+class Timeline(Base):
+    def test_done_ends_the_axis(self):
+        s = self.session("a").command(0, "feature:start", "BL-7").turn(1, flow("plan")).turn(10, flow("hotovo"))
+        s.agent("x").turn(5).turn(15)
+        s.agent("late", "Explore").turn(300)
+        s.prompt(300, "one more thing").turn(301)
+        t = self.one()
+        [r] = t["runs"]
+        at = lambda minute: r["from"] + minute * 60
+        self.assertEqual(r["done"], at(10))
+        self.assertEqual([(p["name"], p["from"], p["to"]) for p in r["phases"]][-2:],
+                         [("plan", at(1), at(10)), ("hotovo", at(10), at(10))])
+        self.assertEqual(r["busy"], [[at(0), at(10)]])
+        self.assertEqual([(a["from"], a["to"]) for a in r["agents"]], [(at(5), at(10))])
+        # the work after it is off the axis, not out of the task
+        self.assertEqual((r["to"], t["last"], t["tokens"]), (at(301), at(301), times(6)))
+
+    def test_done_in_the_middle_is_a_moment(self):
+        self.session("a").command(0, "feature:start", "BL-7").turn(1, flow("hotovo")).turn(5, flow("opravy")).turn(9)
+        [r] = self.one()["runs"]
+        self.assertIsNone(r["done"])
+        self.assertEqual([(p["name"], p["to"] - p["from"]) for p in r["phases"]][-2:], [("hotovo", 0), ("opravy", 240)])
+        self.assertEqual(r["busy"], [[r["from"], r["to"]]])
+
+
 class State(Base):
     def test_ac26_states(self):
         for i in range(5):

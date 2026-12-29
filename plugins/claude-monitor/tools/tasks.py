@@ -604,8 +604,17 @@ def finish(t: dict, backlog) -> dict:
         phases = [{"name": x["name"], "estimated": x["estimated"], "from": x["at"], "to": end} for x in g["phases"]]
         for a, b in zip(phases, phases[1:]):
             a["to"] = b["from"]
+        for x in phases:
+            if x["name"] == DONE:  # a moment, not a stretch of work
+                x["to"] = x["from"]
+        # a session left open goes on for days after its task ended: none of that is a step, and
+        # drawn to scale it would squeeze the task itself into a sliver
+        done = phases[-1]["from"] if phases and phases[-1]["name"] == DONE else None
         moments = [(r[1], r[1]) for r in g["reqs"]] + [(x[0], x[0]) for x in g["log"]]
-        runs.append({"session": sid, "from": g["start"], "to": end, "phases": phases,
+        if done is not None:
+            bars = [{**b, "to": min(b["to"], done)} for b in bars if b["from"] < done]
+            moments = [m for m in moments if m[0] < done] + [(done, done)]
+        runs.append({"session": sid, "from": g["start"], "to": end, "done": done, "phases": phases,
                      "busy": merged(moments + [(b["from"], b["to"]) for b in bars] or [(g["start"], end)]),
                      "agents": sorted(bars, key=lambda b: b["from"])})
         log += [{"at": at, "kind": kind, "text": text} for at, kind, text in g["log"]]

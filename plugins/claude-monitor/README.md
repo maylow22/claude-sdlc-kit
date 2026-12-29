@@ -264,7 +264,9 @@ it, `done` once its last step is `hotovo` or its backlog ticket is closed, and `
 skills and workflows give them away. In a session where `flow-status` has not reported, file edits
 and `git commit` stand in for the steps that launch nothing. Such a step is a guess: it carries a
 `~` and a dashed frame in the timeline. The timeline has the steps on top and the agents as bars
-under them, one block per stretch of a session, with pauses over 30 minutes cut out.
+under them, one block per stretch of a session, with pauses over 30 minutes cut out. It ends when
+the task was reported done; if the session went on after that, the block only says until when, while
+the tokens and the price still count that work.
 
 **Tokens** are input, output, cache read and cache write added up, the agents' and their workflows'
 included. **The price** is not computed from them: it is the figure Claude Code itself writes into

@@ -1709,6 +1709,10 @@ h1{font-size:16px;margin:0 0 16px;font-weight:650}
 .tl-p{background:var(--bar);color:var(--card);font-size:11px;line-height:20px}
 .tl-p.est{background:none;border:1px dashed var(--bar);color:var(--fg);line-height:18px}
 .tl-a{background:var(--bar2);color:var(--fg);font-size:10px;line-height:15px}
+.tl-p.fin{background:var(--fg);width:3px;padding:0;border:0}
+.tl-b{position:relative}
+.tl-b.fin{padding-right:78px}
+.tl-e{position:absolute;right:0;top:0;width:72px;font-size:11.5px;line-height:20px;white-space:nowrap}
 </style>
 <script>
 // The root has to carry the theme before the first paint, otherwise a light-mode reload
@@ -2546,7 +2550,8 @@ function tkTokens(t){
 }
 
 // One session's stretch: its steps on top, its agents as bars under them. Long pauses are cut
-// out by the server (`busy`), here each cut is a gap of a fixed width.
+// out by the server (`busy`), here each cut is a gap of a fixed width. A run that ended as done
+// (`done`) stops there, with the final step written behind the axis.
 function tkRun(r){
   const GAP = 1.5, len = r.busy.reduce((s, b) => s + Math.max(60, b[1] - b[0]), 0);
   const k = (100 - GAP * (r.busy.length - 1)) / len, at = [];
@@ -2574,12 +2579,18 @@ function tkRun(r){
     return [i, bar("tl-a", a.from, a.to, a.label, tipOf(a.label, a.from, a.to,
       `<div><span>${esc(a.type)}</span><em>${n(a.tokens)} tokens</em></div>`))];
   });
-  return `<div class="tl"><div class="tl-h">${esc(when(r.from))} \u2013 ${esc(when(r.to))}
-      <span>session ${esc(r.session.slice(0, 8))}${r.busy.length > 1 ? " \u00b7 pauses over 30 min left out" : ""}</span></div>
-    <div class="tl-l">${r.phases.length ? r.phases.map(p => bar("tl-p" + (p.estimated ? " est" : ""), p.from, p.to,
-      tkStep(p), tipOf(tkStep(p), p.from, p.to, p.estimated ? `<div><span>estimated from edits and commits</span></div>` : ""))).join("")
+  const fin = r.done != null, last = r.phases[r.phases.length - 1];
+  const steps = fin ? r.phases.slice(0, -1) : r.phases;
+  return `<div class="tl"><div class="tl-h">${esc(when(r.from))} \u2013 ${esc(when(fin ? r.done : r.to))}
+      <span>session ${esc(r.session.slice(0, 8))}${r.busy.length > 1 ? " \u00b7 pauses over 30 min left out" : ""}${
+      fin && r.to - r.done > 300 ? ` \u00b7 the session went on until ${esc(when(r.to))}` : ""}</span></div>
+    <div class="tl-b${fin ? " fin" : ""}">${fin ? `<div class="tl-e">\u2713 ${esc(last.name)}</div>` : ""}
+    <div class="tl-l">${steps.length ? steps.map(p => p.to === p.from && p.name === "hotovo"
+      ? `<div class="tl-p fin" style="left:${Math.min(pos(p.from), 99.6).toFixed(2)}%" data-tip="${
+        esc(tipOf(p.name, p.from, p.to))}"></div>`
+      : bar("tl-p" + (p.estimated ? " est" : ""), p.from, p.to, tkStep(p), tipOf(tkStep(p), p.from, p.to, p.estimated ? `<div><span>estimated from edits and commits</span></div>` : ""))).join("")
       : `<span class="tl-n">no step recorded</span>`}</div>
-    ${lanes.map((_, i) => `<div class="tl-l a">${agents.filter(a => a[0] === i).map(a => a[1]).join("")}</div>`).join("")}</div>`;
+    ${lanes.map((_, i) => `<div class="tl-l a">${agents.filter(a => a[0] === i).map(a => a[1]).join("")}</div>`).join("")}</div></div>`;
 }
 
 function tkDetail(t, now){
