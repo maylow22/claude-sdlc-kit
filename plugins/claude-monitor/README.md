@@ -265,10 +265,25 @@ it, `done` once its last step is `hotovo` or its backlog ticket is closed, and `
 **Steps** are those of `/feature:start`, as `flow-status` reported them or as the launched agents,
 skills and workflows give them away. In a session where `flow-status` has not reported, file edits
 and `git commit` stand in for the steps that launch nothing. Such a step is a guess: it carries a
-`~` and a dashed frame in the timeline. The timeline has the steps on top and the agents as bars
-under them, one block per stretch of a session, with pauses over 30 minutes cut out. It ends when
-the task was reported done; if the session went on after that, the block only says until when, while
-the tokens and the price still count that work.
+`~` in the timeline.
+
+**The timeline** is a table: a row for each stretch of a session with its totals, under it a row per
+step with when it started, how many agents it launched, its time and its tokens. A click on a step
+shows its agents, a click on an agent the last thing it answered (the first 8,000 characters), a
+click on a session folds it away. Time and tokens are drawn in the cell as a bar;
+a full one is the biggest step of the task, on a session row the whole task. An agent's tokens
+belong to the step it started in, even if it ran on into the next. What came before the first
+step has a row of its own, what came after the task was reported done counts to `hotovo`.
+
+**Time** is the turns of the sessions and the runs of their agents, each minute once: agents side by
+side, or two sessions on the same task, do not add up, and the shared minutes go to the row that
+started first. Two things inside a turn are not work and are left out: waiting for your answer to
+a question (`◔` marks the step, the tooltip says how long) and a silence of over 30 minutes, with
+nothing from you or the agent in the transcript, such as a laptop put to sleep. A shorter one
+counts, an agent resumed after 20 minutes included. A `–` means there was nothing to count: the turn is still
+running, it was interrupted, or its minutes are on another row. The steps add up to the task's time and
+tokens. An agent's own row shows its whole run, so those times can add up to more than the step's:
+agents overlap, and one that runs on into the next step has its later minutes counted there.
 
 **Tokens** are input, output, cache read and cache write added up, the agents' and their workflows'
 included. **The price** is not computed from them: it is the figure Claude Code itself writes into
@@ -424,7 +439,8 @@ too old to log `turn_duration` contribute nothing, so the earlier archive under-
 
 The sessions view shows `worked today`, with `worked today netto` behind **show more** (read from the
 transcripts written to today, every tick); the statistics view has both over the range as tiles
-and work time per project in the table. The detail of a task shows its work time, not the netto.
+and work time per project in the table. The time of a task is counted differently, see
+[the tasks view](#the-tasks-view).
 
 ## Who may talk to the server
 
@@ -448,10 +464,11 @@ sitting there.
 every project a transcript is left of. `/api/tasks` lists the tasks with the project's absolute
 path, branches, tokens, price and a title — the beginning of a prompt wherever neither the backlog
 nor a topic gives a better one. `/api/task?id=…` adds the log of one task: the first line of
-every prompt, cut at 120 characters, the description of every agent launched, and the session
-ids. A secret pasted at the start of a prompt is therefore readable there for as long as its
-transcript exists. The `id` is only compared with those of the known tasks, never used as a
-path; an unknown one is a `404`.
+every prompt, cut at 120 characters, the description of every agent launched and the last thing it
+answered, up to 8,000 characters, and the session ids. A secret pasted at the start of a prompt, or
+quoted in such an answer, is therefore readable there for as long as its transcript exists.
+The `id` is only compared with those of the known tasks, never used as a path; an unknown one is a
+`404`.
 
 `POST /api/focus` and `POST /api/quit` are the routes that act on the machine
 rather than reporting on it, and they add two legs: `Content-Type` has to be
@@ -487,8 +504,10 @@ not run the dashboard (`CLAUDE_MONITOR_AUTOSTART=0`).
 | restart + URL into the session | `hooks/session-start.sh` → `tools/restart.sh` (SessionStart hook) |
 | the reason for waiting on the user | `hooks/notification.py` → `~/.claude/monitor/notify/<sessionId>.json` |
 | per-project statistics | every `*.jsonl` under `~/.claude/projects` (the nested subagent and workflow transcripts included) → `.message.usage` by `.timestamp`, grouped by the repository root of `.cwd` |
-| worked time | session transcripts only → `system` lines with `subtype: turn_duration` (`.durationMs` ending at `.timestamp`) |
+| worked time (sessions, statistics) | session transcripts only → `system` lines with `subtype: turn_duration` (`.durationMs` ending at `.timestamp`) |
 | the ticket and the step (card, tasks) | session transcripts → `/feature:start` and its argument, `gitBranch`, calls of `mcp__flow-status__update`, `Agent`, `Skill` and `Workflow`; guessed steps from `Write`, `Edit`, `NotebookEdit` and `git commit` |
+| time of a task | the same `turn_duration` lines and the first and last line of every `agent-*.jsonl`, less the `AskUserQuestion` calls up to their `tool_result` and the silences over 30 minutes |
+| answer of an agent | its `agent-*.jsonl` → the last `SubagentHandback` or `StructuredOutput` call, otherwise its last text |
 | tokens of a task | the session's transcript and every `agent-*.jsonl` under its `subagents/`, workflows included → `.message.usage`, each `requestId` once per task |
 | price of a task | the last `cost-state` line of each session transcript → `modelUsage.<model>.costUSD` |
 | title and closing of a backlog ticket (tasks) | the backlog in the root of the task's repository, open session or not |
@@ -545,6 +564,7 @@ whether the file is small or several megabytes.
   `ssh -L 127.0.0.1:8787:127.0.0.1:8787 <host>` — and open it as `localhost`. Never `-g`, never
   `GatewayPorts yes`, never `-L '*:8787:...'`: the forward satisfies the **only** access control
   this server has, and it authorizes by origin, not by identity. Whoever reaches the far end of
-  a forward opened to the LAN reads every project path, branch, backlog, session `pid`/`cwd`
-  and the beginnings of your prompts, and gets an unauthenticated `POST /api/focus` with it. Take
+  a forward opened to the LAN reads every project path, branch, backlog, session `pid`/`cwd`,
+  the beginnings of your prompts and the last answers of your agents, up to 8,000 characters
+  each, archived tasks included, and gets an unauthenticated `POST /api/focus` with it. Take
   the tunnel down when you are done.

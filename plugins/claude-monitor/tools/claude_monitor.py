@@ -1703,20 +1703,35 @@ h1{font-size:16px;margin:0 0 16px;font-weight:650}
 .tk-l span:first-child,.tk-l i{flex:none;color:var(--dim);font-style:normal;font-variant-numeric:tabular-nums}
 .tk-l i{width:58px}
 .tk-l span:last-child{min-width:0;overflow-wrap:anywhere}
-.tl{margin-bottom:14px}
-.tl-h{font-size:12px;margin-bottom:4px}
-.tl-h span,.tl-n{color:var(--dim);font-size:11.5px}
-.tl-l{position:relative;height:20px;margin-bottom:2px;background:var(--bg);border-radius:4px;overflow:hidden}
-.tl-l.a{height:15px}
-.tl-p,.tl-a{position:absolute;top:0;bottom:0;border-radius:3px;overflow:hidden;white-space:nowrap;
-            text-overflow:ellipsis;padding:0 4px;box-sizing:border-box;border-left:1px solid var(--card)}
-.tl-p{background:var(--bar);color:var(--card);font-size:11px;line-height:20px}
-.tl-p.est{background:none;border:1px dashed var(--bar);color:var(--fg);line-height:18px}
-.tl-a{background:var(--bar2);color:var(--fg);font-size:10px;line-height:15px}
-.tl-p.fin{background:var(--fg);width:3px;padding:0;border:0}
-.tl-b{position:relative}
-.tl-b.fin{padding-right:78px}
-.tl-e{position:absolute;right:0;top:0;width:72px;font-size:11.5px;line-height:20px;white-space:nowrap}
+/* the timeline: a session, its steps and their agents as rows. Time and tokens are drawn in the
+   cell itself, a full bar being the biggest step of the task (of the whole task on a session row) */
+.tl-w{overflow-x:auto}
+.tl{width:100%;min-width:560px;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+.tl th{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim);font-weight:600;
+       text-align:left;padding:0 10px 7px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+.tl td{padding:5px 10px 5px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+.tl tr:last-child td{border-bottom:none}
+.tl th:nth-last-child(2){width:26%}
+.tl th:last-child{width:31%}
+.tl .d{color:var(--dim)}
+.tl .o{display:inline-block;width:14px;color:var(--dim);font-weight:400}
+.tl [data-tl]{cursor:pointer}
+.tl .s td{background:var(--bg);font-weight:600;padding-top:7px;padding-bottom:7px}
+.tl .s .d{font-weight:400}
+.tl .st{font-weight:550}
+.tl .fin{color:var(--idle)}
+.tl .a td{color:var(--dim);font-size:11.5px;padding-top:3px;padding-bottom:3px}
+.tl .a .nm{padding-left:14px;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.tl .r td{white-space:normal;padding:4px 0 10px}
+.tl pre{margin:0;padding:8px 10px;background:var(--bg);border-radius:5px;font-size:11.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tl-m{display:flex;align-items:center;gap:8px}
+.tl-m span{flex:none;width:62px;text-align:right}
+.tl-m div{flex:1;height:14px;display:flex;background:var(--bg);border-radius:3px;overflow:hidden}
+.tl .s .tl-m div{height:8px;background:var(--card)}
+.tl .a .tl-m div{height:7px}
+.tl-m i{flex:none;min-width:2px;background:var(--bar)}
+.tl-m i.ag{background:var(--rest)}
+.tl-q{color:var(--att-ink);font-weight:400}
 </style>
 <script>
 // The root has to carry the theme before the first paint, otherwise a light-mode reload
@@ -2598,48 +2613,56 @@ function tkTokens(t){
     esc(dur(step))}</span><span>${esc(when(base + cols.length * step))}</span></div>`;
 }
 
-// One session's stretch: its steps on top, its agents as bars under them. Long pauses are cut
-// out by the server (`busy`), here each cut is a gap of a fixed width. A run that ended as done
-// (`done`) stops there, with the final step written behind the axis.
-function tkRun(r){
-  const GAP = 1.5, len = r.busy.reduce((s, b) => s + Math.max(60, b[1] - b[0]), 0);
-  const k = (100 - GAP * (r.busy.length - 1)) / len, at = [];
-  let x = 0;
-  for(const [a, b] of r.busy){ const w = Math.max(60, b - a) * k; at.push([a, b, x, w]); x += w + GAP; }
-  const pos = t => {
-    for(const [a, b, x, w] of at){
-      if(t < a) return x;
-      if(t <= b) return x + (b > a ? w * (t - a) / Math.max(60, b - a) : 0);
-    }
-    const z = at[at.length - 1];
-    return z[2] + z[3];
+// The timeline as a table: a row per stretch of a session, under it a row per step and, once opened,
+// a row per agent. What is open lives out here, keyed by times rather than by order - the detail is
+// rebuilt every minute and a new row must not open a different one.
+const tlOpen = new Set(), tlShut = new Set();
+const tlSum = l => l.reduce((a, b) => a.map((v, i) => v + b[i]), [0, 0, 0, 0]);
+function tkTimeline(t){
+  const own = x => sum4(x.own), ag = x => sum4(tlSum(x.agents.map(a => a.tokens)));
+  const steps = t.runs.flatMap(r => r.steps), total = sum4(t.tokens);
+  const maxW = Math.max(1, ...steps.map(x => x.work)), maxT = Math.max(1, ...steps.map(x => own(x) + ag(x)));
+  const cell = (text, a, b, max, tip) => `<td data-tip="${esc(tip)}"><div class="tl-m"><span>${text}</span><div>${
+    [[a, ""], [b, ` class="ag"`]].map(([v, c]) => v ? `<i${c} style="width:${(100 * v / max).toFixed(2)}%"></i>` : "").join("")}</div></div></td>`;
+  const line = (k, v) => `<div><span>${k}</span><em>${v}</em></div>`;
+  const kinds = k => ["input", "output", "cache read", "cache write"].map((l, i) => line(l, n(k[i]))).join("");
+  const time = (x, max) => cell((x.wait ? `<b class="tl-q">\u25d4</b> ` : "") + (x.work ? esc(dur(x.work)) : "\u2013"), x.work, 0, max,
+    `<b>${esc(when(x.from))} \u2013 ${esc(when(x.to))}</b>` + (x.work ? line("work", esc(dur(x.work))) : line("no length recorded, or counted in another session", ""))
+    + (x.wait ? line("waiting for your answer", esc(dur(x.wait))) : ""));
+  const toks = (x, max) => cell(n(own(x) + ag(x)), own(x), ag(x), max,
+    `<b>${total ? Math.round(100 * (own(x) + ag(x)) / total) : 0} % of the task</b>` + line("session", n(own(x))) + line("agents", n(ag(x)))
+    + kinds(tlSum([x.own, ...x.agents.map(a => a.tokens)])));
+  const arrow = (has, open) => `<span class="o">${has ? open ? "\u25be" : "\u25b8" : ""}</span>`;
+  const agent = (a, key) => {
+    const open = a.reply && tlOpen.has(key);
+    return `<tr class="a"${a.reply ? ` data-tl="${esc(key)}"` : ""}><td>${esc(when(a.from))}</td><td class="nm" title="${
+      esc(a.label + (a.type ? " \u00b7 " + a.type : ""))}">${arrow(a.reply, open)}${esc(a.label)}</td><td></td>${
+      cell(esc(dur(a.work)), 0, Math.min(a.work, maxW), maxW, `<b>${esc(when(a.from))} \u2013 ${esc(when(a.to))}</b>` + line("work", esc(dur(a.work))))}${
+      cell(n(sum4(a.tokens)), 0, sum4(a.tokens), maxT, `<b>${esc(a.label)}</b>` + kinds(a.tokens))}</tr>`
+      + (open ? `<tr class="r"><td></td><td colspan="4"><pre>${esc(a.reply)}</pre>${
+        a.cut ? `<div class="d">the rest is only in the transcript</div>` : ""}</td></tr>` : "");
   };
-  const bar = (cls, a, b, label, tip) => { const l = pos(a), w = Math.max(.4, pos(b) - l);
-    return `<div class="${cls}" style="left:${Math.min(l, 99.6).toFixed(2)}%;width:${w.toFixed(2)}%" data-tip="${
-      esc(tip)}">${esc(label)}</div>`; };
-  const tipOf = (name, a, b, rest) => `<b>${esc(name)}</b><div><span>${esc(when(a))}</span><em>${
-    esc(dur(b - a))}</em></div>${rest || ""}`;
-  const lanes = [];  // the end of the last bar in each lane; an agent takes the first free one
-  const agents = r.agents.map(a => {
-    const l = pos(a.from), e = Math.max(pos(a.to), l + .4);
-    let i = lanes.findIndex(end => end <= l);
-    if(i < 0) i = lanes.push(0) - 1;
-    lanes[i] = e;
-    return [i, bar("tl-a", a.from, a.to, a.label, tipOf(a.label, a.from, a.to,
-      `<div><span>${esc(a.type)}</span><em>${n(a.tokens)} tokens</em></div>`))];
-  });
-  const fin = r.done != null, last = r.phases[r.phases.length - 1];
-  const steps = fin ? r.phases.slice(0, -1) : r.phases;
-  return `<div class="tl"><div class="tl-h">${esc(when(r.from))} \u2013 ${esc(when(fin ? r.done : r.to))}
-      <span>session ${esc(r.session.slice(0, 8))}${r.busy.length > 1 ? " \u00b7 pauses over 30 min left out" : ""}${
-      fin && r.to - r.done > 300 ? ` \u00b7 the session went on until ${esc(when(r.to))}` : ""}</span></div>
-    <div class="tl-b${fin ? " fin" : ""}">${fin ? `<div class="tl-e">\u2713 ${esc(last.name)}</div>` : ""}
-    <div class="tl-l">${steps.length ? steps.map(p => p.to === p.from && p.name === "hotovo"
-      ? `<div class="tl-p fin" style="left:${Math.min(pos(p.from), 99.6).toFixed(2)}%" data-tip="${
-        esc(tipOf(p.name, p.from, p.to))}"></div>`
-      : bar("tl-p" + (p.estimated ? " est" : ""), p.from, p.to, tkStep(p), tipOf(tkStep(p), p.from, p.to, p.estimated ? `<div><span>estimated from edits and commits</span></div>` : ""))).join("")
-      : `<span class="tl-n">no step recorded</span>`}</div>
-    ${lanes.map((_, i) => `<div class="tl-l a">${agents.filter(a => a[0] === i).map(a => a[1]).join("")}</div>`).join("")}</div></div>`;
+  const row = (r, x) => {
+    const key = [t.id, r.session, r.from, x.from, x.name].join(" "), has = x.agents.length > 0, open = has && tlOpen.has(key);
+    return `<tr${has ? ` data-tl="${esc(key)}"` : ""}><td class="d">${esc(when(x.from))}</td><td>${arrow(has, open)}${
+      x.name === null ? `<span class="d">${r.steps.length > 1 ? "before the first step" : "no step recorded"}</span>` : x.name === "hotovo" ? `<span class="st fin">\u2713 ${esc(x.name)}</span>`
+        : `<span class="${x.estimated ? "d" : "st"}">${esc(tkStep(x))}</span>`}</td><td class="d">${x.agents.length || ""}</td>${
+      time(x, maxW)}${toks(x, maxT)}</tr>` + (open ? x.agents.map((a, i) => agent(a, key + " " + a.from + " " + i)).join("") : "");
+  };
+  const run = r => {
+    const key = [t.id, r.session, r.from].join(" "), plain = r.steps.length === 1 && r.steps[0].name === null && !r.steps[0].agents.length;
+    const all = {from: r.from, to: r.to, own: tlSum(r.steps.map(x => x.own)), agents: r.steps.flatMap(x => x.agents),
+      work: r.steps.reduce((s, x) => s + x.work, 0), wait: r.steps.reduce((s, x) => s + x.wait, 0)};
+    const open = !plain && !tlShut.has(key);
+    return `<tr class="s"${plain ? "" : ` data-tl="${esc(key)}" data-run`}><td colspan="2">${arrow(!plain, open)}${esc(when(r.from))}
+      <span class="d">\u00b7 session ${esc(r.session.slice(0, 8))} \u00b7 ${r.steps.length === 1 && r.steps[0].name === null ? "no step recorded"
+        : r.steps.length + " step" + (r.steps.length > 1 ? "s" : "")}</span></td><td class="d">${all.agents.length || ""}</td>${
+      time(all, Math.max(1, t.work))}${toks(all, Math.max(1, total))}</tr>` + (open ? r.steps.map(x => row(r, x)).join("") : "");
+  };
+  return `<div class="tl-w"><table class="tl"><thead><tr><th>started</th><th>step</th><th>agents</th><th>time</th><th>tokens</th></tr></thead>
+    <tbody>${t.runs.map(run).join("")}</tbody></table></div>
+    <div class="lg"><span><i style="background:var(--bar)"></i>session</span><span><i style="background:var(--rest)"></i>agents</span>
+    <span><b class="tl-q">\u25d4</b> it also waited for your answer, not counted in the time</span></div>`;
 }
 
 function tkDetail(t, now){
@@ -2660,8 +2683,8 @@ function tkDetail(t, now){
     ${f("models", models)}
     ${f("time", `${esc(hrs(t.work))} of work <span class="tk-p">${esc(when(t.first))} \u2013 ${esc(when(t.last))}, ${
       t.sessions} session${t.sessions > 1 ? "s" : ""}</span>`)}</div>
-    <div class="pane"><h3>Timeline</h3><div class="cap">steps on top, agents under them \u00b7 ~ is an estimate</div>${
-      t.runs.map(tkRun).join("")}</div>
+    <div class="pane"><h3>Timeline</h3><div class="cap">a full bar is the biggest step of the task \u00b7 ~ is an estimate</div>${
+      tkTimeline(t)}</div>
     <div class="pane"><h3>Tokens over time</h3><div class="cap">everything sent and written</div>${tkTokens(t)}
       <div class="lg"><span><i style="background:var(--bar)"></i>session</span><span><i
         style="background:var(--rest)"></i>agents</span></div></div>
@@ -2725,6 +2748,11 @@ document.getElementById("tasks").addEventListener("click", async ev => {
   if(hit("[data-days]")){ tkDays = Number(hit("[data-days]").dataset.days); save("tk-days", tkDays); paintTasks(); tickTasks(true); }
   else if(hit("[data-re]")){ hit("[data-re]").disabled = true; tickTasks(true); }
   else if(hit("[data-all]")){ ev.preventDefault(); tkAll = true; paintTasks(); }
+  else if(hit("[data-tl]")){
+    const {tl, run} = hit("[data-tl]").dataset, set = run === undefined ? tlOpen : tlShut;
+    if(!set.delete(tl)) set.add(tl);
+    paintTasks();
+  }
   else if(hit(".tkr")){
     const id = hit(".tkr").dataset.id;
     tkPick(id);

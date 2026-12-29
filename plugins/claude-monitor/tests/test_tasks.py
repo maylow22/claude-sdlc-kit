@@ -25,6 +25,19 @@ def times(k):
     return [k * v for v in TURN]
 
 
+def steps(t):
+    return [x for r in t["runs"] for x in r["steps"]]
+
+
+def agents(t):
+    return [a for x in steps(t) for a in x["agents"]]
+
+
+def spent(x):
+    """Every token of a step, its agents' included, by kind."""
+    return [sum(v) for v in zip(x["own"], *(a["tokens"] for a in x["agents"]))]
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -214,7 +227,7 @@ class Tokens(Base):
         self.fill()
         t = self.one()
         self.assertEqual(t["tokens"], times(4))
-        self.assertEqual(sorted(a["label"] for a in t["runs"][0]["agents"]), ["Lint", "review:bugs"])
+        self.assertEqual(sorted(a["label"] for a in agents(t)), ["Lint", "review:bugs"])
         self.assertEqual(sum(b[1] + b[2] for b in t["buckets"]), sum(times(4)))
 
     def test_agent_without_meta(self):
@@ -222,7 +235,7 @@ class Tokens(Base):
         a = s.agent("x").turn(2)
         a.path.with_suffix(".meta.json").unlink()
         t = self.one()
-        self.assertEqual((t["tokens"], t["runs"][0]["agents"][0]["label"]), (times(2), "agent"))
+        self.assertEqual((t["tokens"], agents(t)[0]["label"]), (times(2), "agent"))
 
     def test_agent_starts_when_it_starts(self):
         """Its file can open with lines copied from the session, older than the agent itself."""
@@ -231,7 +244,7 @@ class Tokens(Base):
         s.agent("x").prompt(0, "copied").prompt(7, "do it").turn(8).turn(9)
         got = self.by_ticket()
         self.assertEqual({k: t["tokens"] for k, t in got.items()}, {"BL-7": times(1), "BL-8": times(3)})
-        [bar] = got["BL-8"]["runs"][0]["agents"]
+        [bar] = agents(got["BL-8"])
         self.assertEqual(bar["to"] - bar["from"], 120)
 
     def test_ac11_incremental(self):
@@ -298,7 +311,7 @@ class Cost(Base):
 
 class Phases(Base):
     def phases(self, t):
-        return [(p["name"], p["estimated"]) for r in t["runs"] for p in r["phases"]]
+        return [(p["name"], p["estimated"]) for p in steps(t) if p["name"]]
 
     def test_ac03_card_shows_only_a_documented_step(self):
         s = self.session("a", branch="feature/BL-7-x").prompt(0, "go").turn(1, use("Edit", file_path="/w/proj/a.py"))
@@ -314,7 +327,7 @@ class Phases(Base):
         self.assertEqual(self.phases(self.one()), [("plan", True), ("implementace", True)])
 
     def test_ac17_documented(self):
-        self.session("a").command(0, "feature:start", "BL-7").turn(1, flow("plan")) \
+        self.session("a").command(0, "feature:start", "BL-7").turn(0).turn(1, flow("plan")) \
             .turn(2, use("Edit", file_path="/w/proj/a.py")).turn(3, use("Agent", subagent_type="feature:linter")) \
             .turn(4, use("Workflow", name="feature:code-review"))
         self.assertEqual(self.phases(self.one()),
@@ -329,29 +342,160 @@ class Phases(Base):
         self.assertEqual(tasks.DONE, re.search(r"const DONE = '(.+?)'", js)[1])
 
 
-class Timeline(Base):
-    def test_done_ends_the_axis(self):
-        s = self.session("a").command(0, "feature:start", "BL-7").turn(1, flow("plan")).turn(10, flow("hotovo"))
-        s.agent("x").turn(5).turn(15)
-        s.agent("late", "Explore").turn(300)
-        s.prompt(300, "one more thing").turn(301)
-        t = self.one()
-        [r] = t["runs"]
-        at = lambda minute: r["from"] + minute * 60
-        self.assertEqual(r["done"], at(10))
-        self.assertEqual([(p["name"], p["from"], p["to"]) for p in r["phases"]][-2:],
-                         [("plan", at(1), at(10)), ("hotovo", at(10), at(10))])
-        self.assertEqual(r["busy"], [[at(0), at(10)]])
-        self.assertEqual([(a["from"], a["to"]) for a in r["agents"]], [(at(5), at(10))])
-        # the work after it is off the axis, not out of the task
-        self.assertEqual((r["to"], t["last"], t["tokens"]), (at(301), at(301), times(6)))
+class Steps(Base):
+    """The rows of the timeline. The scenarios here are those of backlog/BL-96.md."""
 
-    def test_done_in_the_middle_is_a_moment(self):
-        self.session("a").command(0, "feature:start", "BL-7").turn(1, flow("hotovo")).turn(5, flow("opravy")).turn(9)
-        [r] = self.one()["runs"]
-        self.assertIsNone(r["done"])
-        self.assertEqual([(p["name"], p["to"] - p["from"]) for p in r["phases"]][-2:], [("hotovo", 0), ("opravy", 240)])
-        self.assertEqual(r["busy"], [[r["from"], r["to"]]])
+    def assertAddsUp(self, t):
+        self.assertEqual([sum(v) for v in zip(*map(spent, steps(t)))], t["tokens"])
+        self.assertEqual(sum(x["work"] for x in steps(t)), t["work"])
+
+    def test_ac01_tokens_of_a_step(self):
+        s = self.session("a").command(0, "feature:start", "BL-7").turn(1, flow("plan")).turn(2, flow("lint"))
+        s.agent("x", desc="Lint").turn(3).turn(6)  # still running when the next step starts
+        s.turn(5, flow("konzultace"))
+        t = self.one()
+        self.assertEqual([(x["name"], x["own"], len(x["agents"])) for x in steps(t)],
+                         [("plan", times(1), 0), ("lint", times(1), 1),
+                          ("konzultace", times(1), 0)])
+        [a] = agents(t)
+        self.assertEqual((a["label"], a["type"], a["tokens"]), ("Lint", "feature:linter", times(2)))
+        self.assertAddsUp(t)
+
+    def test_ac01_request_that_opens_a_step_is_in_it(self):
+        """Its text is in the transcript a moment before the call that reports the step."""
+        self.session("a").command(0, "feature:start", "BL-7").turn(1, flow("plan"), late=.5) \
+            .turn(3, use("Read"), flow("lint"), late=.5).turn(6, flow("commit"), late=.5)
+        t = self.one()
+        self.assertEqual([(x["name"], x["own"]) for x in steps(t)],
+                         [("plan", times(1)), ("lint", times(1)), ("commit", times(1))])
+
+    def test_ac03_done_and_then_on(self):
+        self.session("a").command(0, "feature:start", "BL-7").turn(1, flow("hotovo")).turn(2) \
+            .turn(5, flow("opravy")).worked(9, 540)
+        t = self.one()
+        self.assertEqual([(x["name"], x["own"], x["work"]) for x in steps(t)],
+                         [("analyza", times(0), 60), ("hotovo", times(2), 240), ("opravy", times(1), 240)])
+        self.assertEqual((t["step"]["name"], t["state"]), ("opravy", "idle"))
+
+    def test_ac02_forked_session(self):
+        for sid in "ab":
+            self.session(sid).command(0, "feature:start", "BL-7").turn(1, flow("plan"), req="same").worked(2, 120)
+        t = self.one()
+        self.assertEqual((t["tokens"], t["work"]), (times(1), 120))
+        self.assertAddsUp(t)
+
+    def test_ac03_work_outside_the_steps(self):
+        s = self.session("a", branch="feature/BL-7-x").prompt(0, "go").turn(1).turn(2, flow("plan")).turn(10, flow("hotovo"))
+        s.agent("late", "Explore").turn(20).turn(23)
+        s.prompt(30, "one more thing").turn(31).worked(32, 120)
+        t = self.one()
+        self.assertEqual([(x["name"], spent(x), x["work"]) for x in steps(t)],
+                         [(None, times(1), 0), ("plan", times(1), 0), ("hotovo", times(4), 300)])
+        self.assertEqual((t["step"]["name"], t["state"]), ("hotovo", "done"))
+        self.assertAddsUp(t)
+
+    def test_ac03_session_without_a_step_keeps_the_last_one(self):
+        self.session("a").command(0, "feature:start", "BL-7").turn(1, flow("plan")).turn(2, flow("hotovo"))
+        self.session("b", branch="feature/BL-7-x").prompt(60, "one more thing").turn(61)
+        t = self.one()
+        self.assertEqual((t["step"]["name"], t["state"]), ("hotovo", "done"))
+        self.assertIsNone(steps(t)[-1]["name"])
+
+    def test_ac03_step_with_time_and_no_tokens_is_a_row(self):
+        self.session("a").command(0, "feature:start", "BL-7").turn(5, flow("plan")).worked(6, 360)
+        t = self.one()
+        self.assertEqual([(x["name"], x["work"]) for x in steps(t)], [("analyza", 300), ("plan", 60)])
+        self.assertAddsUp(t)
+
+    def test_ac04_turns_that_overlap(self):
+        self.session("a").command(0, "feature:start", "BL-7").turn(1).worked(10, 600).worked(12, 300)
+        self.assertEqual(self.one()["work"], 720)
+
+    def test_ac05_waiting_for_an_answer(self):
+        ask = use("AskUserQuestion", questions=[])
+        s = self.session("a").command(0, "feature:start", "BL-7").turn(5, ask)
+        self.one()  # the question and its answer come in two reads
+        s.result(25, ask).turn(26).worked(30, 1800)
+        t = self.one()
+        [x] = steps(t)
+        self.assertEqual((x["work"], x["wait"], t["work"]), (600, 1200, 600))
+
+    def test_ac05_wait_is_counted_once_and_where_it_was(self):
+        ask = use("AskUserQuestion", questions=[])
+        s = self.session("a").command(0, "feature:start", "BL-7").turn(1)
+        s.agent("x").turn(1).turn(20)  # outlives its ticket
+        s.command(5, "feature:start", "BL-8").turn(6, ask).result(16, ask)
+        self.session("b").command(5, "feature:start", "BL-8").turn(6, ask, req="copy").result(16, ask)
+        got = self.by_ticket()
+        self.assertEqual({k: sum(x["wait"] for x in steps(t)) for k, t in got.items()}, {"BL-7": 0, "BL-8": 600})
+
+    def test_ac05_another_tool_is_not_waiting(self):
+        call = use("Bash", command="make")
+        self.session("a").command(0, "feature:start", "BL-7").turn(5, call).result(25, call).worked(30, 1800)
+        [x] = steps(self.one())
+        self.assertEqual((x["work"], x["wait"]), (1800, 0))
+
+    def test_ac06_silence(self):
+        s = self.session("a").command(0, "feature:start", "BL-7").turn(5).line("api-request", 60).line("api-request", 90).turn(125).worked(130, 7800)
+        self.assertEqual(self.one()["work"], 600)
+        # Claude Code retrying on a laptop that wakes up for a second is still a silence
+        s.turn(135).turn(155).worked(160, 1500)
+        self.assertEqual(self.one()["work"], 600 + 1500)
+
+    def test_ac07_agents_in_the_background(self):
+        s = self.session("a").command(0, "feature:start", "BL-7").turn(1).worked(2, 120)
+        s.agent("x").turn(1).turn(11)
+        s.agent("y").turn(6).turn(16)
+        t = self.one()
+        self.assertEqual((t["work"], [a["work"] for a in agents(t)]), (960, [600, 600]))
+
+    def test_ac08_turn_without_its_length(self):
+        self.session("a").command(0, "feature:start", "BL-7").turn(1).turn(5)
+        t = self.one()
+        self.assertEqual((t["work"], t["tokens"]), (0, times(2)))
+        self.assertAddsUp(t)
+
+    def test_ac12_silence_of_an_agent(self):
+        s = self.session("a").command(0, "feature:start", "BL-7").turn(1).worked(1, 60)
+        a = s.agent("x").turn(1).turn(6)
+        self.one()  # the silence falls between two reads
+        a.turn(126).turn(130)
+        t = self.one()
+        self.assertEqual((t["work"], agents(t)[0]["work"]), (600, 540))
+
+    def test_ac15_reply_of_an_agent(self):
+        s = self.session("a").command(0, "feature:start", "BL-7").turn(1)
+        s.agent("text").turn(2).turn(3, {"type": "text", "text": "VERDICT: PASS"})
+        s.agent("tool").turn(4, {"type": "text", "text": "almost"}, use("SubagentHandback", message="handed back"))
+        s.agent("json").turn(5, use("StructuredOutput", verdicts=[{"why": "ověřeno"}]))
+        s.agent("long").turn(6, {"type": "text", "text": "x" * (tasks.REPLY_MAX + 1)})
+        s.agent("tail").turn(6.5, use("SubagentHandback", message="the report")).turn(6.6, {"type": "text", "text": "Done."})
+        a = s.agent("none").turn(7, {"type": "text", "text": "  "})
+        a.path.write_text(a.path.read_text().replace('"ok"', '""'))
+        got = [(a["reply"], a["cut"]) for a in agents(self.one())]
+        self.assertEqual(got, [("VERDICT: PASS", False), ("handed back", False),
+                               ('{\n  "verdicts": [\n    {\n      "why": "ověřeno"\n    }\n  ]\n}', False),
+                               ("x" * tasks.REPLY_MAX, True), ("the report", False), (None, False)])
+
+    def test_ac13_sessions_side_by_side(self):
+        self.session("a").command(0, "feature:start", "BL-7").turn(1).worked(10, 600)
+        self.session("b", branch="feature/BL-7-x").prompt(5, "go").turn(6).worked(15, 600)
+        t = self.one()
+        self.assertEqual([x["work"] for x in steps(t)], [600, 300])
+        self.assertAddsUp(t)
+
+    def test_ac13_the_row_that_started_first_takes_the_time(self):
+        self.session("a").command(0, "feature:start", "BL-7").turn(1).turn(20, flow("lint")).turn(39).worked(40, 2400)
+        self.session("b", branch="feature/BL-7-x").prompt(10, "go").turn(11).turn(29).worked(30, 1200)
+        self.assertEqual([(x["name"], x["work"]) for x in steps(self.one())],
+                         [("analyza", 1200), ("lint", 600), (None, 600)])
+
+    def test_ac14_agent_that_outlives_its_ticket(self):
+        s = self.session("a").command(0, "feature:start", "BL-7").turn(1).worked(2, 120)
+        s.agent("x").turn(1).turn(20)
+        s.command(5, "feature:start", "BL-8").turn(6).worked(30, 1500)
+        got = self.by_ticket()
+        self.assertEqual({k: t["work"] for k, t in got.items()}, {"BL-7": 1200, "BL-8": 1500})
 
 
 class State(Base):

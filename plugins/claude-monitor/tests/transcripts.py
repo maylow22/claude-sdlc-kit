@@ -1,6 +1,7 @@
 """Builds a ~/.claude/projects the way Claude Code writes it, for the tests of the tasks view."""
 import json
 from datetime import datetime, timedelta, timezone
+from itertools import count
 from pathlib import Path
 
 START = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
@@ -11,8 +12,11 @@ def stamp(minute):
     return (START + timedelta(minutes=minute)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
+ids = count(1)
+
+
 def use(name, /, **inp):
-    return {"type": "tool_use", "id": "t", "name": name, "input": inp}
+    return {"type": "tool_use", "id": f"toolu_{next(ids)}", "name": name, "input": inp}
 
 
 def flow(phase=None, topic=None):
@@ -48,16 +52,22 @@ class Transcript:
         return self.prompt(minute, f"<command-message>{name}</command-message>\n<command-name>/{name}"
                                    f"</command-name>\n<command-args>{args}</command-args>")
 
-    def turn(self, minute, *blocks, tokens=(10, 100, 1000, 50), model=OPUS, req=None):
-        """One request: a line for its text and one more per tool call, `usage` repeated on each."""
+    def turn(self, minute, *blocks, tokens=(10, 100, 1000, 50), model=OPUS, req=None, late=0):
+        """One request: a line for its text and one more per tool call, `usage` repeated on each.
+        The calls are written `late` minutes after the text."""
         Transcript.count += 1
         req = req or f"req_{Transcript.count}"
         u = dict(zip(("input_tokens", "output_tokens", "cache_read_input_tokens",
                       "cache_creation_input_tokens"), tokens))
-        for b in ({"type": "text", "text": "ok"}, *blocks):
-            self.line("assistant", minute, requestId=req,
+        for i, b in enumerate(({"type": "text", "text": "ok"}, *blocks)):
+            self.line("assistant", minute + (late if i else 0), requestId=req,
                       message={"role": "assistant", "model": model, "content": [b], "usage": u})
         return self
+
+    def result(self, minute, call):
+        """The answer to a tool call made with use()."""
+        return self.line("user", minute, message={"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": call["id"], "content": "ok"}]})
 
     def worked(self, minute, seconds):
         return self.line("system", minute, subtype="turn_duration", durationMs=seconds * 1000)
