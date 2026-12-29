@@ -1,7 +1,8 @@
 // The topic being worked on, the step of the feature flow it stands at and the address of
 // what the session started, as this plugin's status line under the prompt. The model
-// reports the topic, the address and its own steps through a tool; the steps the feature plugin runs in subagents and skills are read
-// off the calls themselves, so the model does not have to remember them.
+// reports the topic, the address and its own steps through a tool; the steps the feature
+// plugin runs in subagents, skills and workflows are read off the calls themselves, so the
+// model does not have to remember them.
 
 const TOOL = 'mcp__flow-status__update'
 
@@ -22,7 +23,15 @@ const PHASES = [
 ]
 const DONE = 'hotovo'
 
-// A subagent_type or skill name -> the step it runs.
+// Tool -> the input field naming what it launches. Per tool, because an Agent call has a `name`
+// too: a label the model makes up, which says nothing about the step.
+const LAUNCH = new Map([
+  ['Agent', 'subagent_type'],
+  ['Skill', 'skill'],
+  ['Workflow', 'name'],
+])
+
+// The name of a subagent type, a skill or a workflow -> the step it runs.
 const AUTO = [
   [/^feature:start$/, 'analyza'],
   [/plan-review/, 'plan-review'],
@@ -44,7 +53,7 @@ const DESCRIPTION = [
   '- topic: a few words in Czech naming what is being solved (or the feature branch name when nothing better fits); pass it again only when the topic changes.',
   `- phase: one of ${[...PHASES, DONE].join(', ')}. Use "${DONE}" when the task is finished.`,
   `- url: the one address the user opens to try out what you started (a dev server, a local stack: the web, not its API), e.g. http://localhost:5176. Pass it whenever you start such a thing, also on a port of its own and also outside any task, even as the only field; pass "" when you stop it. "${DONE}" keeps it.`,
-  'Steps run by feature:* subagents and skills (plan review, E2E, lint, code review, docs, security) are tracked automatically. Do not report a topic or phase for one-off questions.',
+  'Steps run by feature:* subagents, skills and workflows (plan review, E2E, lint, code review, docs, security) are tracked automatically. Do not report a topic or phase for one-off questions.',
 ].join('\n')
 
 // Module state: a reload of the module starts the line over, which only matters while
@@ -115,8 +124,8 @@ export const register = on => {
 
   on('tool.call', ($, e, next) => {
     // Only the main loop: a workflow's own agents would report steps of their own.
-    if (e.agentId === undefined && (e.tool === 'Agent' || e.tool === 'Skill')) {
-      const name = String(e.subagent_type ?? e.skill ?? '')
+    if (e.agentId === undefined && LAUNCH.has(e.tool)) {
+      const name = String(e[LAUNCH.get(e.tool)] ?? '')
       const hit = AUTO.find(([pattern]) => pattern.test(name))
       if (hit) {
         // A new /feature:start is a new topic.
