@@ -59,6 +59,32 @@ test('the feature plugin’s subagents move the step on their own', async ($, on
   expect(lines.at(-1)).toBe('◆ Export  │  ▸ security 10/12')
 })
 
+for (const [name, before, after] of [
+  ['feature:plan-review', 'plan', 'plan-review 3/12'],
+  ['feature:code-review', 'implementace', 'code-review 7/12'],
+  ['feature:security-review', 'dokumentace', 'security 10/12'],
+]) {
+  test(`the workflow ${name} moves the step on its own`, async ($, on) => {
+    const lines = engine(on, 'develop')
+    await start($)
+    await $.tool.call({ tool: TOOL, topic: 'Export', phase: before })
+
+    await $.tool.call({ tool: 'Workflow', name })
+    expect(lines.at(-1)).toBe(`◆ Export  │  ▸ ${after}`)
+  })
+}
+
+test('a workflow of another name or none, and an agent’s own name, leave the step', async ($, on) => {
+  const lines = engine(on, 'develop')
+  await start($)
+  await $.tool.call({ tool: TOOL, topic: 'Export', phase: 'implementace' })
+
+  await $.tool.call({ tool: 'Workflow', name: 'deep-research' })
+  await $.tool.call({ tool: 'Workflow', script: 'export const meta = {}' })
+  await $.tool.call({ tool: 'Agent', name: 'code-review', prompt: 'x', description: 'x' })
+  expect(lines.at(-1)).toBe('◆ Export  │  ▸ implementace 4/12')
+})
+
 test('a new /feature:start drops the previous topic', async ($, on) => {
   const lines = engine(on, 'develop')
   await start($)

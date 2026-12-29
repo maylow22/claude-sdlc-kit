@@ -16,9 +16,11 @@ the address of what the session started for you to try out.
 - **The step** is one of the steps of `/feature:start` in its order — `analyza`, `plan`,
   `plan-review`, `implementace`, `e2e`, `lint`, `code-review`, `opravy`, `dokumentace`,
   `security`, `konzultace`, `commit` — shown as `n/12`, and `hotovo` once the task is done.
-  - The steps the `feature` plugin runs in subagents and skills (plan review, E2E, lint, code
-    review, docs, security) are read off the `Agent` and `Skill` calls of the main loop, so the
-    model does not have to report them. A `Skill` call of `feature:start` starts a new topic.
+  - The steps the `feature` plugin runs in subagents, skills and workflows (plan review, E2E,
+    lint, code review, docs, security) are read off the `Agent`, `Skill` and `Workflow` calls of
+    the main loop, so the model does not have to report them. A workflow is known by its `name`;
+    one started from a script of its own leaves the step as it is. A `Skill` call of
+    `feature:start` starts a new topic.
   - The steps done in the main context (analysis, plan, implementation, fixes, consultation,
     commit) the model reports through the tool.
 - **The address** is the one URL the model passes in the tool's `url` field when it starts

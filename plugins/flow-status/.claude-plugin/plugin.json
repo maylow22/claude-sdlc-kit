@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "flow-status",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A status line under the prompt with the topic being worked on, the step of the feature flow it stands at and the address of what the session started.",
   "author": {
     "name": "Miloslav Marel",
