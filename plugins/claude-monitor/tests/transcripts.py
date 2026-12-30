@@ -38,7 +38,7 @@ class Transcript:
 
     def raw(self, line, end="\n"):
         with open(self.path, "a", encoding="utf-8") as f:
-            f.write((line if isinstance(line, str) else json.dumps(line)) + end)
+            f.write((line if isinstance(line, str) else json.dumps(line, separators=(",", ":"))) + end)
         return self
 
     def line(self, kind, minute, **rest):

@@ -877,10 +877,10 @@ def build_state() -> dict:
 # written under ~/.claude/projects, the subagent and workflow ones nested under a session
 # included - those tokens were spent on the project like any other.
 #
-# The archive is ~500 MB and a cold pass over it takes about a second, which is why the
+# The archive can run to gigabytes and a cold pass over it takes seconds, which is why the
 # aggregate per file is kept: a transcript only ever grows, so every later pass reads the
 # tail that arrived since. What is kept per file is small - one row per calendar day.
-_stats: dict[str, dict] = {}  # transcript path -> {offset, req, cwd, days, work}
+_stats: dict[str, dict] = {}  # transcript path -> {offset, req, cwd, days, work, asks}
 _stats_proj: dict[str, tuple[str, str]] = {}  # cwd -> (repository root, name)
 _day_of: dict[str, str] = {}  # timestamp hour -> local calendar day
 
@@ -924,6 +924,11 @@ def project_of(cwd: str, cache: dict[str, tuple[str, str]]) -> tuple[str, str]:
     return out
 
 
+# a call of the question dialog as it stands in a transcript; the bare name is also in the lists
+# of tools, which nearly every transcript has
+ASKS = f'"name":"{tasks.ASK}","input"'.encode()
+
+
 def stats_scan(path: Path) -> dict:
     """Tokens per calendar day in one transcript, read forward from where the last call
     stopped.
@@ -938,9 +943,9 @@ def stats_scan(path: Path) -> dict:
     try:
         size = path.stat().st_size
     except OSError:
-        return c or {"offset": 0, "req": None, "cwd": "", "days": {}, "work": {}}
+        return c or {"offset": 0, "req": None, "cwd": "", "days": {}, "work": {}, "asks": False}
     if c is None or size < c["offset"]:  # new file or truncation
-        c = _stats[key] = {"offset": 0, "req": None, "cwd": "", "days": {}, "work": {}}
+        c = _stats[key] = {"offset": 0, "req": None, "cwd": "", "days": {}, "work": {}, "asks": False}
     if size == c["offset"]:
         return c
 
@@ -968,6 +973,11 @@ def stats_scan(path: Path) -> dict:
                 c["work"].setdefault(span[0], []).append(span[1:])
             continue
         if b'"usage"' not in raw:  # most lines are prompts and tool results
+            continue
+        if not c["asks"] and ASKS in raw:
+            c["asks"] = True
+        # a copy; the check below would drop it too, this one saves decoding it first
+        if c["req"] and f'"requestId":"{c["req"]}"'.encode() in raw:
             continue
         try:
             e = json.loads(raw)
@@ -1000,7 +1010,8 @@ def stats_scan(path: Path) -> dict:
 def turn_span(raw: bytes) -> tuple[str, float, float] | None:
     """(local day, start, end) of one turn, from the `turn_duration` line Claude Code
     writes when the turn ends - which is what makes the time an agent actually worked
-    readable at all: the time between prompts, spent waiting on the user, is not in it."""
+    readable at all: the time between prompts, spent waiting on the user, is not in it. The
+    waiting and the silence inside a turn are, and worked() takes them out."""
     try:
         e = json.loads(raw)
         ts = e["timestamp"]
@@ -1010,6 +1021,17 @@ def turn_span(raw: bytes) -> tuple[str, float, float] | None:
         return None
     day = day_of(ts)
     return (day, end - ms / 1000, end) if day else None
+
+
+def worked(path: Path) -> dict[str, list]:
+    """day -> spans of the turns in one session, without the time nobody worked. That takes
+    decoding the whole transcript, so it is done only where there can be any: a question was
+    asked, or a turn is long enough to hold a silence."""
+    c = stats_scan(path)
+    if not c["asks"] and all(b - a <= tasks.PAUSE for v in c["work"].values() for a, b in v):
+        return c["work"]
+    idle = tasks.idle(path)
+    return {day: tasks.without(v, idle) for day, v in c["work"].items()}
 
 
 def work_of(spans: list) -> list[int]:
@@ -1041,7 +1063,7 @@ def work_today() -> list[int]:
                 continue
         except OSError:
             continue
-        spans += stats_scan(path)["work"].get(today, [])
+        spans += worked(path).get(today, [])
     return work_of(spans)
 
 
@@ -1061,7 +1083,7 @@ def build_stats() -> dict:
         # is a subagent or a workflow of one, and would count the same session again
         if path.parent.parent == PROJECTS:
             p["sessions"] += 1
-            for day, spans in c["work"].items():
+            for day, spans in worked(path).items():
                 p["work"].setdefault(day, []).extend(spans)
                 work.setdefault(day, []).extend(spans)
         for day, v in c["days"].items():
@@ -2451,7 +2473,8 @@ function paintStats(){
     + kpi(hit(T), "cache hit", "", "Share of the input side served from the prompt cache.")
     + kpi(n(sum[4]), "turns", "", "Requests made to the model in the range.")
     + kpi(hrs(W[0]), "work time", "", "How long agents worked in the range, every"
-      + " session's turns added up - three sessions busy through one hour are three hours.")
+      + " session's turns added up - three sessions busy through one hour are three hours. Waiting"
+      + " for your answer and silences over 30 minutes are not in it.")
     + kpi(hrs(W[1]), "work time netto", "", "How long in the range at least one agent was"
       + " working - the same hour with three sessions busy counts once.")
     + kpi(rows.length, "projects", "", "Projects with tokens in the range - a repository's"
@@ -2839,7 +2862,7 @@ async function tick(){
       planKpis(U, now)
       + kpi(hm(T.work[0]), "worked today", "", "How long agents worked today, every session's"
         + " turns added up - three sessions busy through one hour are three hours. Time spent"
-        + " waiting on you is not in it.")
+        + " waiting on you and silences over 30 minutes are not in it.")
       + kpi(hm(T.work[1]), "worked today netto", "more-only", "How long today at least one agent"
         + " was working - the same hour with three sessions busy counts once.")
       + kpi(T.sessions, "sessions", "more-only", "Claude Code sessions open on this machine.")
