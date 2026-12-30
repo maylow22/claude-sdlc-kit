@@ -305,6 +305,10 @@ The first pass over the archive takes a few seconds and starts with the server, 
 background; after that only what was added is read. The view is re-read once a minute, whenever you
 open the tab, and by its **refresh** button.
 
+The browser keeps the last list (`localStorage`), so a reload shows it at once, marked `as of 30/12,
+22:39 · reading transcripts…`, until the fresh one arrives. The detail of a task is not kept: the
+answers of its agents can quote anything, and would stay in the browser after the transcripts are gone.
+
 ## The backlog board
 
 The third view, behind the `backlog` tab: the project's backlog as a list to
