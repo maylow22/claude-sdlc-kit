@@ -2594,6 +2594,16 @@ let tkDays = load("tk-days", 7), tkSel = load("tk-sel", null);
 if(!TK_RANGES.some(r => r[0] === tkDays)) tkDays = 7;
 let tkList = null, tkOne = null, tkAt = 0, tkBusy = false, tkAgain = false, tkAll = false, tkErr = "";
 
+// The last list outlives a reload, because the first read after a restart of the server takes
+// seconds. It is only there to look at meanwhile: tkAt stays 0, so it is read again right away,
+// and until then the page says how old it is. The detail is not kept - it has the answers of
+// the agents, which can quote anything and would stay here after the transcripts are gone.
+let tkOld = false;  // the list on the page is the stored one
+{
+  const c = load("tk-list", null);
+  if(c && c.days === tkDays && c.data && Array.isArray(c.data.tasks)){ tkList = c.data; tkOld = true; }
+}
+
 const when = t => new Date(t*1000).toLocaleString([], {day:"numeric", month:"numeric",
   hour:"2-digit", minute:"2-digit", hour12:false});
 const sum4 = a => a[0] + a[1] + a[2] + a[3];
@@ -2719,12 +2729,12 @@ function tkDetail(t, now){
 function paintTasks(){
   const el = document.getElementById("tasks");
   if(!tkList){ el.innerHTML = `<div class="st-none">${tkErr ? esc(tkErr) : "reading transcripts\u2026"}</div>`; return; }
-  const now = tkList.now, live = tkList.tasks.filter(t => t.state === "running" || t.state === "waiting");
+  const now = tkOld ? Date.now()/1000 : tkList.now, live = tkList.tasks.filter(t => t.state === "running" || t.state === "waiting");
   const rest = tkList.tasks.filter(t => !live.includes(t));
   const grp = (name, ts) => ts.length ? `<div class="grp">${name} \u00b7 ${ts.length}</div>` + ts.map(t => tkRow(t, now)).join("") : "";
   el.innerHTML = `<div class="st-row"><span class="st-lbl">worked on in</span><div class="seg">${TK_RANGES.map(([v, l]) =>
       `<button data-days="${v}" class="${v === tkDays ? "on" : ""}">${l}</button>`).join("")}</div>
-      <span class="sub">${tkList.since ? "transcripts go back to " + esc(when(tkList.since)) : ""}</span>
+      <span class="sub">${tkOld ? esc(tkAge()) : tkList.since ? "transcripts go back to " + esc(when(tkList.since)) : ""}</span>
       <button class="rf" data-re title="read the transcripts again now"><b>\u21bb</b>refresh</button></div>`
     + (tkErr ? `<div class="st-none">${esc(tkErr)}</div>` : "")
     + `<div class="bl"><div>${grp("active", live) + grp("recent", rest) || `<div class="st-none">no tasks in this range.</div>`}</div>
@@ -2744,15 +2754,27 @@ async function tkFetch(){
 }
 function tkPick(id){ tkSel = id; tkAll = false; save("tk-sel", id); }
 
+const tkAge = () => "as of " + when(tkList.now) + (tkErr ? "" : " \u00b7 reading transcripts\u2026");
+function stampTasks(){
+  document.getElementById("sub").textContent = tkOld ? tkAge()
+    : "transcripts read " + new Date(tkAt).toLocaleTimeString() + " \u00b7 re-read every minute";
+}
+
 async function tickTasks(force){
   if(tkBusy){ tkAgain = tkAgain || !!force; return; }  // another range was picked during a read
   if(!force && Date.now() - tkAt < TASKS_TTL) return;
   tkBusy = true;
-  if(!tkList) paintTasks();
+  if(!tkAt){
+    // another version of the plugin may have stored rows of another shape
+    try { paintTasks(); if(tkOld) stampTasks(); }
+    catch (e) { tkList = null; tkOld = false; paintTasks(); }
+  }
   try {
-    const r = await fetch("/api/tasks?days=" + tkDays);
+    const days = tkDays, r = await fetch("/api/tasks?days=" + days);
     if(!r.ok) throw new Error("HTTP " + r.status);
     tkList = await r.json();
+    tkOld = false;
+    save("tk-list", {days, data: tkList});
     if(!tkSel && tkList.tasks.length) tkPick(tkList.tasks[0].id);
     await tkFetch();
     tkErr = "";
@@ -2760,8 +2782,7 @@ async function tickTasks(force){
   finally { tkBusy = false; tkAt = Date.now(); }
   if(tkAgain){ tkAgain = false; return tickTasks(true); }
   if(view !== "tasks") return;
-  document.getElementById("sub").textContent = "transcripts read " + new Date(tkAt).toLocaleTimeString()
-    + " \u00b7 re-read every minute";
+  stampTasks();
   if(tkList) document.title = (tkList.waiting ? `(${tkList.waiting}) ` : "") + "Claudemon";
   paintTasks();
 }
