@@ -532,15 +532,40 @@ def normal(model: str) -> str:
     return re.sub(r"(\[.*\]|-\d{8})+$", "", model)
 
 
+def agent_files(path: Path) -> list[Path]:
+    """The transcripts of a session's agents, those of its workflows included."""
+    nested = path.with_suffix("") / "subagents"
+    return sorted(nested.rglob("agent-*.jsonl")) if nested.is_dir() else []
+
+
+def idle(path: Path) -> list[tuple[float, float]]:
+    """When the turns of a session went on and nobody worked: the question waited for the user or
+    the laptop slept, and no agent was running either."""
+    s = scan_session(path)
+    off = merged(x for turn in s["work"] for x in clip(s["off"], *turn))
+    busy = []
+    for p in agent_files(path) if off else []:
+        # most agents ran at another time; the first line and the last write tell without reading it all
+        try:
+            with open(p, "rb") as f:
+                ran = seconds(parsed(f.readline()).get("timestamp")), p.stat().st_mtime
+        except OSError:
+            continue
+        if not clip(off, *ran):
+            continue
+        a = scan_agent(p)
+        busy += without([(a["start"], a["end"])], a["gaps"])
+    return without(off, busy)
+
+
 def collect(projects: Path) -> list[dict]:
-    """Every session under ~/.claude/projects with its agents, those of its workflows included."""
+    """Every session under ~/.claude/projects with its agents."""
     out = []
     for path in sorted(projects.glob("*/*.jsonl")):
         s = scan_session(path)
         if not s["segments"]:
             continue
-        nested = path.with_suffix("") / "subagents"
-        agents = [scan_agent(p) for p in sorted(nested.rglob("agent-*.jsonl"))] if nested.is_dir() else []
+        agents = [scan_agent(p) for p in agent_files(path)]
         out.append({**s, "agents": [a for a in agents if a["start"]]})
     return out
 

@@ -411,7 +411,7 @@ The axis starts at the first day anything was recorded and never earlier, and th
 are left as gaps: a day with no work is not a day to leave out. Hovering a column gives the
 exact numbers, which is what keeps the axis labels rounded to `331M`.
 
-The archive is around half a gigabyte; a cold read takes a second or so and is done once — the
+The archive can run to gigabytes; a cold read then takes several seconds and is done once — the
 aggregate per transcript is kept and every later pass reads only the tail that arrived since,
 the same way the session cards read a live transcript.
 
@@ -426,7 +426,11 @@ cached reads it too.
 
 Claude Code ends every turn with a `turn_duration` line — how long the turn ran, with the
 time it ended. Summed up, that is the time agents spent working; the time between prompts,
-waiting on you, is not in it. It is told two ways, because they answer different questions:
+waiting on you, is not in it. Two things inside a turn are taken out of it: waiting for your answer
+to a question the agent asked, and a silence of over 30 minutes, such as a laptop put to sleep. While
+a subagent is working the time counts either way; only its own silence of over 30 minutes does not.
+
+Worked time is told two ways, because they answer different questions:
 
 - **work time** — the turns added up. Three sessions working through the same hour are three
   hours.
@@ -439,7 +443,8 @@ too old to log `turn_duration` contribute nothing, so the earlier archive under-
 
 The sessions view shows `worked today`, with `worked today netto` behind **show more** (read from the
 transcripts written to today, every tick); the statistics view has both over the range as tiles
-and work time per project in the table. The time of a task is counted differently, see
+and work time per project in the table. The time of a task leaves out the same things, but it also
+has the agents that ran on in the background after the turn ended, see
 [the tasks view](#the-tasks-view).
 
 ## Who may talk to the server
@@ -504,7 +509,7 @@ not run the dashboard (`CLAUDE_MONITOR_AUTOSTART=0`).
 | restart + URL into the session | `hooks/session-start.sh` → `tools/restart.sh` (SessionStart hook) |
 | the reason for waiting on the user | `hooks/notification.py` → `~/.claude/monitor/notify/<sessionId>.json` |
 | per-project statistics | every `*.jsonl` under `~/.claude/projects` (the nested subagent and workflow transcripts included) → `.message.usage` by `.timestamp`, grouped by the repository root of `.cwd` |
-| worked time (sessions, statistics) | session transcripts only → `system` lines with `subtype: turn_duration` (`.durationMs` ending at `.timestamp`) |
+| worked time (sessions, statistics) | session transcripts only → `system` lines with `subtype: turn_duration` (`.durationMs` ending at `.timestamp`), less the `AskUserQuestion` calls up to their `tool_result` and the silences over 30 minutes, unless an `agent-*.jsonl` was being written then |
 | the ticket and the step (card, tasks) | session transcripts → `/feature:start` and its argument, `gitBranch`, calls of `mcp__flow-status__update`, `Agent`, `Skill` and `Workflow`; guessed steps from `Write`, `Edit`, `NotebookEdit` and `git commit` |
 | time of a task | the same `turn_duration` lines and the first and last line of every `agent-*.jsonl`, less the `AskUserQuestion` calls up to their `tool_result` and the silences over 30 minutes |
 | answer of an agent | its `agent-*.jsonl` → the last `SubagentHandback` or `StructuredOutput` call, otherwise its last text |

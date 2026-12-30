@@ -92,6 +92,31 @@ class TasksEndToEnd(unittest.TestCase):
         e.exception.close()
         return e.exception.code
 
+    def test_statistics_leave_out_the_wait_for_an_answer(self):
+        day = 2 * 1440  # away from what setUp() worked
+        ask = use("AskUserQuestion", questions=[])
+        s = Transcript(self.home / ".claude" / "projects" / "p" / "asked.jsonl", self.root)
+        s.prompt(day, "go").turn(day + 15, ask).result(day + 35, ask).turn(day + 59).worked(day + 60, 3600)
+        got = json.loads(self.get("/api/stats"))
+        date = time.strftime("%Y-%m-%d", time.localtime(START.timestamp() + (day + 60) * 60))
+        self.assertEqual([got["work"][date], got["projects"][0]["work"][date]], [[2400, 2400]] * 2)
+
+    def test_worked_today_and_statistics_count_only_work(self):
+        """A question, a two-hour silence and an agent working while its session is silent; a second, short
+        session overlaps the first. Both turns end now, a turn belongs to the day it ended on."""
+        now = int((time.time() - START.timestamp()) // 60)
+        ask, ask2 = use("AskUserQuestion", questions=[]), use("AskUserQuestion", questions=[])
+        a = self.session(4, "long").prompt(now - 240, "go").turn(now - 235, ask).result(now - 215, ask)
+        a.turn(now - 210).turn(now - 90)
+        a.agent("x").turn(now - 90).turn(now - 65).turn(now - 40)
+        a.turn(now - 40).turn(now - 20).worked(now, 240 * 60)
+        b = self.session(5, "short").prompt(now - 25, "go").turn(now - 20, ask2).result(now - 10, ask2)
+        b.turn(now - 5).worked(now, 25 * 60)
+        state, stats = json.loads(self.get("/api/state")), json.loads(self.get("/api/stats"))
+        date = time.strftime("%Y-%m-%d", time.localtime(START.timestamp() + now * 60))
+        self.assertEqual([state["totals"]["work"], stats["work"][date], stats["projects"][0]["work"][date]],
+                         [[(100 + 15) * 60, 100 * 60]] * 3)
+
     def test_ac01_ac02_card(self):
         got = {s["sessionId"]: s["task"] for s in json.loads(self.get("/api/state"))["sessions"]}
         self.assertEqual((got["typed"]["ticket"], got["typed"]["step"]), ("BL-7", "plan"))
